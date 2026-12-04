@@ -2,6 +2,17 @@
 
 實驗分支透過同一個 AgentProvider 介面支援 OpenAI Chat Completions 與 Claude Messages。兩者共用串流、審批、取消及工具結果回傳流程。現階段金鑰與端點由主程序讀取環境設定，正式註冊的 API provider 預設關閉所有工具，完整對話只保留在執行中的 session。
 
+## P0（最高優先級）：角色層與專案層隔離原則
+
+**適用範圍：API 模式與 CLI 模式皆適用。**
+
+分層判斷：凡是 Git project（worktree／專案層級）的東西，屬於整個 3D 寵物系統都要遵守的專案層，寫在 history.sqlite（pet_projects）；凡是角色專屬的東西，通通寫在 characters.sqlite。
+
+- 角色層（共用）：characters.sqlite 是共用的角色身分資料庫，開發版與正式版讀寫同一份。角色的個性、光影、物理特效（晃動幅度等外觀與行為參數）全部存在 characters.sqlite 的 document.parameters 中，兩邊必須保持一致、即時同步。模型路徑 vrmPath（及 modelHash）也屬於角色層，只存在 characters.sqlite 的 document 中。
+- 專案層（隔離）：history.sqlite 依 VRM_PET_DATA_DIR 環境變數分路徑，開發版走 3D-pet-dev-data/runtime_data，正式版走 Application Support/VRM Pet/runtime-data，兩份完全獨立，互不干擾。
+- pet_projects 表（寵物-專案綁定：petId、workspace、provider、sessionId、agent）必須從 live_settings 的 JSON 遷移到 history.sqlite 的 pet_projects 表，因為它描述的是寵物在某個工作區的運作狀態，屬於專案層，不應共用。pet_projects 移除 vrmPath 欄位：vrmPath 屬於角色層，只存在 characters.sqlite 的 document 裡；pet_projects 只保留 petId、workspace、provider、sessionId、agent 這類專案綁定資訊。
+- 禁止把工作區綁定寫入 characters.sqlite，否則開發版寫入會污染正式版正在使用的角色資料。
+
 ## 定案決策
 
 1. UI 分為地端（Codex、Claude Code、Antigravity）與 API（OpenAI、Claude）兩區，資料沿用單一 `kind` 欄位。

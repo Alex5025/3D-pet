@@ -40,6 +40,7 @@ export class HistoryStore {
           );
           CREATE INDEX IF NOT EXISTS turns_lookup ON turns(petId, workspace, conversation, at);
           CREATE INDEX IF NOT EXISTS turns_age ON turns(at);
+          CREATE INDEX IF NOT EXISTS idx_turns_provider ON turns(provider);
           CREATE TABLE IF NOT EXISTS settings_versions (id INTEGER PRIMARY KEY AUTOINCREMENT, content TEXT NOT NULL, at INTEGER NOT NULL);
           CREATE TABLE IF NOT EXISTS settings_pending (id INTEGER PRIMARY KEY CHECK(id=1), previous TEXT, next TEXT NOT NULL);
           CREATE TABLE IF NOT EXISTS imports (source TEXT PRIMARY KEY, at INTEGER NOT NULL);
