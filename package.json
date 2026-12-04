@@ -19,6 +19,7 @@
     "dist:win": "npm run build && electron-builder --win nsis --x64",
     "dist:mac": "npm run build && electron-builder --mac dmg zip",
     "typecheck": "tsc --noEmit",
+    "test:api": "node scripts/test-api-providers.mjs",
     "test": "node scripts/test.mjs",
     "test:characters": "node scripts/test-characters.mjs",
     "test:codex": "node scripts/test-codex-approvals.mjs",

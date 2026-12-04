@@ -1,3 +1,4 @@
+import { isAgentKind } from '../shared/agentEvents';
 import { appDialog } from './appDialog';
 import { DEFAULT_LIGHTING, DEFAULT_SWAY, type Lighting, type Sway } from './viewer';
 import type { AgentKind, AgentModelInfo, PetProfile, PetState, WardrobeItem } from '../preload/index';
@@ -245,7 +246,7 @@ const modelLists: Partial<Record<AgentKind, AgentModelInfo[]>> = {};
 
 function selectedKind(): AgentKind {
   const value = (el('agent-kind') as HTMLSelectElement).value;
-  return value === 'claude' || value === 'agy' ? value : 'codex'; // 未知值退回 codex(與 bridge DEFAULT_KIND 一致)
+  return isAgentKind(value) ? value : 'codex'; // 未知值退回 codex(與 bridge DEFAULT_KIND 一致)
 }
 
 /** 依所選模型重建力度選項(codex 由 model/list 逐模型回報,含 ultra;沒資料退回通用清單)。 */

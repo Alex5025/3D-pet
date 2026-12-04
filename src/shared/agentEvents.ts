@@ -5,7 +5,18 @@
 
 import type { ChatImage } from './chat';
 
-export type AgentKind = 'codex' | 'claude' | 'agy';
+export const agentKindLabels = {
+  codex: 'Codex',
+  claude: 'Claude',
+  agy: 'Antigravity',
+  'openai-api': 'OpenAI API',
+  'claude-api': 'Claude API',
+} as const;
+export type AgentKind = keyof typeof agentKindLabels;
+
+export function isAgentKind(value: unknown): value is AgentKind {
+  return typeof value === 'string' && Object.prototype.hasOwnProperty.call(agentKindLabels, value);
+}
 
 /** 權限等級:readonly=唯讀只回答(預設)/ ask=可寫工作目錄、危險操作經泡泡核准 / auto=自動執行並核准工具操作,不授予沙盒外權限(Codex) */
 /** 權限等級。plan = 先出計畫不動手(Claude 有原生 permission-mode;Codex 無對應旗標,

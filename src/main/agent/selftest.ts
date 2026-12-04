@@ -1,3 +1,4 @@
+import type { AgentKind } from './types';
 import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -22,7 +23,7 @@ import { sanitizePetMeta } from '../petIpc';
  * 仿 [hit] selftest 慣例:終端機印 [agent-selftest] PASS/FAIL,exit code 供 CI 化。
  */
 /** 真 provider 的 headless e2e 骨架:一隻假寵物 + 事件收集,回傳操作句柄。 */
-function makeHarness(kind: 'codex' | 'claude' | 'agy', provider: Parameters<typeof createAgentBridge>[0]['providers']['claude']): {
+function makeHarness(kind: AgentKind, provider: Parameters<typeof createAgentBridge>[0]['providers']['claude']): {
   profile: AgentPetProfile;
   events: AgentEvent[];
   bridge: ReturnType<typeof createAgentBridge>;
@@ -42,7 +43,8 @@ function makeHarness(kind: 'codex' | 'claude' | 'agy', provider: Parameters<type
       return profile;
     },
     send: (_petId, event) => events.push(event),
-    providers: { codex: provider, claude: provider, agy: provider }
+    providers: { codex: provider, claude: provider, agy: provider,
+      'openai-api': provider, 'claude-api': provider }
   });
   const terminalCount = (): number => events.filter((e) => e.kind === 'done' || e.kind === 'error').length;
   return {
@@ -451,7 +453,8 @@ export async function runAgentSelftest(): Promise<boolean> {
       return profile;
     },
     send: (_petId, event) => events.push(event),
-    providers: { claude: mockClaude, codex: mockCodex, agy: mockClaude }
+    providers: { claude: mockClaude, codex: mockCodex, agy: mockClaude,
+      'openai-api': mockClaude, 'claude-api': mockClaude }
   });
 
   const terminalCount = (): number => events.filter((e) => e.kind === 'done' || e.kind === 'error').length;
@@ -636,7 +639,8 @@ export async function runAgentSelftest(): Promise<boolean> {
       getPet: (id) => (id === qProfile.id ? qProfile : null),
       updatePet: (_id, patch) => { qProfile.agent = patch.agent; return qProfile; },
       send: (_petId, event) => qEvents.push(event),
-      providers: { claude: qMock, codex: qMock, agy: qMock },
+      providers: { claude: qMock, codex: qMock, agy: qMock,
+      'openai-api': qMock, 'claude-api': qMock },
       onTurnFinished: () => dispatcher.dispatchAll()
     });
     const qTerminal = (): number => qEvents.filter((e) => e.kind === 'done' || e.kind === 'error').length;

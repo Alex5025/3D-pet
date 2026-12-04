@@ -1,3 +1,4 @@
+import { isAgentKind } from '../shared/agentEvents';
 import { ipcMain, type IpcMainInvokeEvent } from 'electron';
 import type { AgentBinding } from '../shared/agentEvents';
 
@@ -46,7 +47,7 @@ export function sanitizePetMeta<TProfile extends { name: string; agent?: AgentBi
     const files = [...new Set(patch.idleMotions.filter((file): file is string => typeof file === 'string'))].slice(0, 50);
     next['idleMotions'] = files.length ? files : undefined;
   }
-  if (patch.agent && (patch.agent.kind === 'codex' || patch.agent.kind === 'claude' || patch.agent.kind === 'agy')) {
+  if (patch.agent && isAgentKind(patch.agent.kind)) {
     const sessionId = typeof patch.agent.sessionId === 'string' ? patch.agent.sessionId.trim() : '';
     const model = typeof patch.agent.model === 'string' ? patch.agent.model.trim() : '';
     const effort = typeof patch.agent.effort === 'string' && EFFORTS.includes(patch.agent.effort)

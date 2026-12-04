@@ -1,0 +1,157 @@
+import type { ChatImage } from '../../shared/chat';
+import type { AgentModelInfo, AgentProvider } from './types';
+import type { PetToolsHub } from './petToolsHub';
+import {
+  ApiStreamError, createApiProvider, httpErrorFrom, loadCommonTunables, readSse,
+  type ApiCommonConfig, type ApiWire, type SessionStore, type ToolCallReq,
+} from './apiShared';
+
+/**
+ * ClaudeApiProvider:Anthropic Messages API(POST {base}/v1/messages,stream:true SSE,tool_use)。
+ * env(名稱固定,見 docs/DESIGN-API-MODE.md):ANTHROPIC_API_KEY / ANTHROPIC_BASE_URL(預設 https://api.anthropic.com)/ ANTHROPIC_MODEL
+ *
+ * ⚠ 與既有 claudeProvider.ts(CLI)的互動:CLI provider 在 spawn 前 `delete env['ANTHROPIC_API_KEY']`
+ *   (「硬性約束:不用計費 API」,claudeProvider.ts:173)。那只作用在子行程的 env 副本({...process.env}),
+ *   不會改動 Electron main 的 process.env——所以本 provider 讀 process.env['ANTHROPIC_API_KEY'] 不受影響,
+ *   而 CLI provider 仍保證不會因為你設了這把 key 就悄悄改走計費 API。兩者必須保持這個分工,別在 main 啟動時 delete process.env 的 key。
+ */
+
+export const ANTHROPIC_DEFAULT_BASE_URL = 'https://api.anthropic.com';
+const ANTHROPIC_VERSION = '2023-06-01';   // TODO: 確認目前建議版本;需要新功能(如 beta)時再用 anthropic-beta header
+
+export function loadClaudeApiConfig(env: NodeJS.ProcessEnv = process.env): ApiCommonConfig {
+  return {
+    ...loadCommonTunables(env),
+    baseUrl: (env['ANTHROPIC_BASE_URL'] || ANTHROPIC_DEFAULT_BASE_URL).replace(/\/+$/, ''),
+    apiKey: env['ANTHROPIC_API_KEY'] || undefined,
+    model: env['ANTHROPIC_MODEL'] || undefined,
+  };
+}
+
+/* ── wire types ── */
+type AnBlock =
+  | { type: 'text'; text: string }
+  | { type: 'image'; source: { type: 'base64'; media_type: string; data: string } }
+  | { type: 'tool_use'; id: string; name: string; input: Record<string, unknown> }
+  | { type: 'tool_result'; tool_use_id: string; content: AnBlock[]; is_error?: boolean }
+  | { type: 'thinking'; thinking: string; signature: string }       // 啟用 thinking 後,下一輪必須原樣回傳(含 signature)
+  | { type: 'redacted_thinking'; data: string };
+export interface AnMessage { role: 'user' | 'assistant'; content: string | AnBlock[] }
+
+const imageBlock = (i: ChatImage): AnBlock => ({ type: 'image', source: { type: 'base64', media_type: i.mimeType, data: i.data } });
+/** effort → thinking 預算(TODO: 新款模型可能改用 adaptive/effort 參數,依實際模型文件調整)。 */
+const THINKING_BUDGET: Record<string, number> = { low: 1024, medium: 4096, high: 10_000, xhigh: 20_000, max: 32_000 };
+
+function messagesUrl(base: string): string {
+  return base.endsWith('/v1') ? `${base}/messages` : `${base}/v1/messages`;   // 容忍使用者把 /v1 寫進 base URL
+}
+
+function createAnthropicWire(config: ApiCommonConfig): ApiWire<AnMessage> {
+  const headers = (): Record<string, string> => ({
+    'Content-Type': 'application/json', 'anthropic-version': ANTHROPIC_VERSION,
+    ...(config.apiKey ? { 'x-api-key': config.apiKey } : {}),
+  });
+
+  return {
+    missingConfig(model) {
+      if (!model) return 'ANTHROPIC_MODEL';
+      if (!config.apiKey && config.baseUrl === ANTHROPIC_DEFAULT_BASE_URL) return 'ANTHROPIC_API_KEY';
+      return null;
+    },
+
+    async *stream(req, signal, touch) {
+      // CLI 的別名(opus/sonnet/haiku)API 不認得:設定面板切到 claude-api 時 renderer 會清掉 model(換家即清),
+      // 但保險起見 TODO: 若 req.model 是別名 → 以 listModels() 或內建對照表解析成完整 id。
+      const budget = THINKING_BUDGET[req.effort ?? ''];
+      const body: Record<string, unknown> = {
+        model: req.model, stream: true, system: req.system, messages: req.history,
+        max_tokens: Math.max(req.maxTokens ?? 8192, budget ? budget + 4096 : 0),   // max_tokens 為必填;thinking 時須大於 budget
+        ...(budget ? { thinking: { type: 'enabled', budget_tokens: budget } } : {}),
+        ...(req.tools.length ? { tools: req.tools.map((d) => ({ name: d.name, description: d.description, input_schema: d.parameters })) } : {}),
+      };
+      // TODO: system 改成 [{type:'text', text, cache_control:{type:'ephemeral'}}] 啟用 prompt caching(長對話省錢)
+
+      const res = await fetch(messagesUrl(config.baseUrl), { method: 'POST', signal, redirect: 'error', headers: headers(), body: JSON.stringify(body) });
+      if (!res.ok || !res.body) throw await httpErrorFrom(res);
+
+      type Acc = AnBlock & { _json?: string };
+      const blocks = new Map<number, Acc>();
+      let stop: string | null = null;
+      let completed = false;
+      for await (const { data } of readSse(res.body, touch)) {
+        let ev: { type: string; index?: number; content_block?: Acc; delta?: Record<string, unknown>; error?: { message?: string } };
+        try { ev = JSON.parse(data); } catch { throw new ApiStreamError('無效的 SSE JSON'); }
+        if (ev.type === 'message_stop') { completed = true; break; }
+        switch (ev.type) {
+          case 'content_block_start': {                       // text / tool_use / thinking
+            const b = { ...ev.content_block! } as Acc;
+            if (b.type === 'text') b.text = '';
+            if (b.type === 'tool_use') b._json = '';
+            if (b.type === 'thinking') { b.thinking = ''; b.signature = ''; yield { type: 'thinking' }; }
+            blocks.set(ev.index!, b);
+            break;
+          }
+          case 'content_block_delta': {
+            const b = blocks.get(ev.index!);
+            const d = ev.delta ?? {};
+            if (!b) break;
+            if (d['type'] === 'text_delta' && b.type === 'text') { const x = String(d['text']); b.text += x; yield { type: 'text', text: x }; }
+            else if (d['type'] === 'input_json_delta' && b.type === 'tool_use') b._json += String(d['partial_json']);
+            else if (d['type'] === 'thinking_delta' && b.type === 'thinking') { b.thinking += String(d['thinking']); yield { type: 'thinking' }; }
+            else if (d['type'] === 'signature_delta' && b.type === 'thinking') b.signature += String(d['signature']);
+            break;
+          }
+          case 'message_delta': stop = (ev.delta?.['stop_reason'] as string | undefined) ?? stop; break;
+          case 'error': throw new ApiStreamError(ev.error?.message ?? 'stream error');   // 例:overloaded_error 會在串流中途出現
+          default: break;   // message_start / content_block_stop / message_stop / ping
+        }
+      }
+      if (!completed) throw new ApiStreamError('API 串流提前結束');
+      const ordered = [...blocks.entries()].sort((a, b) => a[0] - b[0]).map(([, b]) => b);
+      const calls: ToolCallReq[] = [];
+      const content: AnBlock[] = [];
+      for (const b of ordered) {
+        if (b.type === 'text') { if (b.text) content.push(b); }               // 空 text 區塊會被 API 拒絕
+        else if (b.type === 'tool_use') {
+          let input: Record<string, unknown> = {}; let argsError: string | undefined;
+          try { input = b._json ? JSON.parse(b._json) as Record<string, unknown> : {}; } catch { argsError = 'invalid JSON arguments'; }
+          content.push({ type: 'tool_use', id: b.id, name: b.name, input });
+          calls.push({ id: b.id, name: b.name, args: input, argsError });
+        } else { const { _json, ...rest } = b; void _json; content.push(rest as AnBlock); }
+      }
+      yield { type: 'end', assistant: { role: 'assistant', content: content.length ? content : [{ type: 'text', text: '(no output)' }] }, calls, truncated: stop === 'max_tokens' };
+    },
+
+    userMessage(text, images) {
+      return { role: 'user', content: images.length ? [...images.map(imageBlock), { type: 'text', text }] : text };
+    },
+    assistantText: (text) => ({ role: 'assistant', content: text }),
+
+    // Anthropic:同一 assistant 訊息的所有 tool_use,結果必須放在「下一則單一 user 訊息」,tool_result 區塊在最前;
+    // tool_result 的 content 可直接含 image(不需像 OpenAI 另補 user 訊息)。
+    toolResults(results) {
+      return [{ role: 'user', content: results.map((r): AnBlock => ({
+        type: 'tool_result', tool_use_id: r.call.id, is_error: r.isError || undefined,
+        content: [{ type: 'text', text: r.text }, ...(r.image ? [imageBlock(r.image)] : [])],
+      })) }];
+    },
+    isCutPoint: (m) => m.role === 'user' && typeof m.content === 'string' || (m.role === 'user' && Array.isArray(m.content) && !m.content.some((b) => b.type === 'tool_result')),
+
+    async listModels(): Promise<AgentModelInfo[]> {
+      const base = config.baseUrl.endsWith('/v1') ? config.baseUrl : `${config.baseUrl}/v1`;
+      const res = await fetch(`${base}/models`, { redirect: 'error', headers: headers(), signal: AbortSignal.timeout(config.idleTimeoutMs) });
+      if (!res.ok) throw await httpErrorFrom(res);
+      const json = await res.json() as { data?: { id: string; display_name?: string }[] };
+      const efforts = ['low', 'medium', 'high', 'xhigh', 'max'];   // 對映 thinking 預算;TODO 非推理模型應給 []
+      return (json.data ?? []).map((m) => ({ id: m.id, label: m.display_name ?? m.id, efforts, isDefault: m.id === config.model }));
+    },
+  };
+}
+
+export function createClaudeApiProvider(
+  hub: PetToolsHub | null = null,
+  options: { config?: ApiCommonConfig; store?: SessionStore<AnMessage> } = {},
+): AgentProvider {
+  const config = options.config ?? loadClaudeApiConfig();
+  return createApiProvider<AnMessage>({ kind: 'claude-api', wire: createAnthropicWire(config), config, hub, store: options.store });
+}

@@ -1,3 +1,4 @@
+import { isAgentKind } from '../shared/agentEvents';
 import { cpSync, copyFileSync, constants, existsSync, mkdirSync, readFileSync, realpathSync, renameSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { HistoryStore } from './historyStore';
@@ -41,7 +42,7 @@ export function parseBoot(raw: unknown): BootSettings {
       paths.add(project.workspacePath as string);
       if (project.agent !== undefined) {
         const agent = project.agent;
-        if (!record(agent) || !['codex', 'claude', 'agy'].includes(String(agent.kind))) throw new Error('專案 Agent 無效');
+        if (!record(agent) || !isAgentKind(agent.kind)) throw new Error('專案 Agent 無效');
         for (const key of ['sessionId', 'model', 'effort', 'permission']) if (agent[key] !== undefined && typeof agent[key] !== 'string') throw new Error('專案 Agent 欄位無效');
       }
     }

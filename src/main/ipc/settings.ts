@@ -1,3 +1,4 @@
+import { isAgentKind } from '../../shared/agentEvents';
 import { BrowserWindow, Tray, app, dialog, shell } from 'electron';
 import { readFile, stat } from 'node:fs/promises';
 import { parseCharacterExport, type CharacterFileResult } from '../../shared/character';
@@ -241,7 +242,7 @@ export function createIpcSettings(deps: IpcSettingsDeps) {
     );
 
     scope.ipc.handle('agent-models', async (_event, kind: string) => {
-      if (kind !== 'codex' && kind !== 'claude' && kind !== 'agy') return [];
+      if (!isAgentKind(kind)) return [];
       const cached = modelListCache.get(kind);
       if (cached && Date.now() - cached.at < 600_000) return cached.list;
       const list = (await deps.bridge?.listModels(kind)) ?? [];

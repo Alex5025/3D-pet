@@ -163,7 +163,8 @@ async function run(): Promise<void> {
     getPet: (_id, path = selected) => [x, y].includes(path) ? { id: 'fox', workspacePath: path, agent: agents.get(path), persona: '共用個性' } : null,
     updatePet: (_id, patch, path = selected) => agents.set(path, patch.agent),
     send: (_id, event, path) => events.push({ path, kind: event.kind }),
-    providers: { codex: mock, claude: createMockProvider('claude'), agy: createMockProvider('agy') },
+    providers: { codex: mock, claude: createMockProvider('claude'), agy: createMockProvider('agy'),
+      'openai-api': createMockProvider('openai-api'), 'claude-api': createMockProvider('claude-api') },
     onTurnFinished: () => dispatcher.dispatchAll(),
   });
   const dispatcher = createChatDispatcher({ queue, canAccept: (id) => bridge.canAccept(id), unboundCandidates: () => ['fox'],

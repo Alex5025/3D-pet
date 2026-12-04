@@ -1,3 +1,4 @@
+import { agentKindLabels, isAgentKind } from '../shared/agentEvents';
 import * as THREE from 'three';
 import { createViewer, type Viewer } from './viewer';
 import { perf } from './perf';
@@ -304,7 +305,7 @@ function refreshAgentControls(petId: string): void {
   if (!runtime) return;
   const agent = runtime.profile.agent;
   const workspacePath = runtime.profile.workspacePath;
-  const kind: AgentKind = agent?.kind === 'claude' || agent?.kind === 'agy' ? agent.kind : 'codex';
+  const kind: AgentKind = isAgentKind(agent?.kind) ? agent.kind : 'codex';
   const info = {
     kind,
     model: agent?.model ?? '',
@@ -320,7 +321,7 @@ function refreshAgentControls(petId: string): void {
 }
 
 function agentInfoText(profile: PetProfile): string {
-  const kind = profile.agent?.kind === 'claude' ? 'Claude' : profile.agent?.kind === 'agy' ? 'Antigravity' : 'Codex';
+  const kind = agentKindLabels[profile.agent?.kind ?? 'codex'] ?? 'Codex';
   const model = profile.agent?.model ?? t('overlay.modelDefault');
   const effort = profile.agent?.effort ? ` · ${profile.agent.effort}` : '';
   return `${kind} · ${model}${effort}`;
