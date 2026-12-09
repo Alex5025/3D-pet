@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# version: 1.0.0
+# updated_at: 2026-12-09T04:00+00:00
+# 檢查提交訊息格式：「前綴：摘要」，使用全形冒號，摘要不超過 50 字、結尾不加句號。
+
+set -eu
+
+# 專案特例：沿用既有的「介面」前綴。
+PREFIXES='功能|修正|重構|效能|介面|文件|測試|維護|發行|還原'
+
+subject="$(grep -v '^#' "$1" | sed '/^[[:space:]]*$/d' | head -n 1 || true)"
+
+# Git 自動產生的訊息不檢查。
+case "$subject" in
+  "Merge "*|"Revert "*|"fixup! "*|"squash! "*|"amend! "*) exit 0 ;;
+esac
+
+fail() {
+  echo "提交訊息不符規範：$1" >&2
+  echo "目前的摘要行：$subject" >&2
+  echo "格式：前綴：摘要，例如「修正：避免重複扣款」。可用前綴：${PREFIXES//|/、}" >&2
+  exit 1
+}
+
+[ -n "$subject" ] || fail "訊息是空的"
+printf '%s' "$subject" | grep -Eq "^($PREFIXES)：" || fail "缺少前綴，或冒號不是全形「：」"
+
+summary="${subject#*：}"
+[ -n "$summary" ] && [ "${summary# }" = "$summary" ] || fail "冒號後須直接接摘要"
+case "$summary" in
+  *。|*.) fail "摘要結尾不加句號" ;;
+esac
+
+# 以 UTF-8 計算字數；系統沒有 UTF-8 語系時略過長度檢查。
+locale_name="$(locale -a 2>/dev/null | grep -Eix 'c\.utf-?8|en_us\.utf-?8' | head -n 1 || true)"
+if [ -n "$locale_name" ]; then
+  length="$(printf '%s' "$summary" | LC_ALL="$locale_name" wc -m | tr -d ' ')"
+  [ "$length" -le 50 ] || fail "摘要有 $length 字，超過 50 字"
+fi
