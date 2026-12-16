@@ -35,3 +35,5 @@ tools/extract-yourmom/vrma/
 # 開發期暫存資料夾（僅保留目錄骨架，內容全部忽略）
 /tmp/*
 !/tmp/.gitkeep
+*.zip
+tmp
