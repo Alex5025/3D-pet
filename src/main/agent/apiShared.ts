@@ -27,24 +27,24 @@ export interface ApiCommonConfig {
   baseUrl: string;
   apiKey?: string;
   model?: string;
-  idleTimeoutMs: number;        // 串流閒置逾時(沒收到任何位元組)
+  idleTimeoutMilliseconds: number;        // 串流閒置逾時(沒收到任何位元組)
   maxTokens?: number;
   maxToolRounds: number;        // 單 turn 內「模型→工具→模型」上限
   maxHistoryMessages: number;
-  workspaceTools: boolean;      // read_file / write_file(預設關)
-  petTools: boolean;            // 關掉 = 不送 tools 參數(模型不支援 function calling 時用)
+  isWorkspaceToolAccessEnabled: boolean;      // read_file / write_file(預設關)
+  isPetToolAccessEnabled: boolean;            // 關掉 = 不送 tools 參數(模型不支援 function calling 時用)
 }
 
 /** 共用調校 env(皆選填;key/baseUrl/model 由各 provider 用自己的 env 名稱讀)。 */
 export function loadCommonTunables(env: NodeJS.ProcessEnv = process.env): Omit<ApiCommonConfig, 'baseUrl' | 'apiKey' | 'model'> {
   const num = (v: string | undefined): number | undefined => (v && Number.isSafeInteger(Number(v)) && Number(v) > 0 ? Number(v) : undefined);
   return {
-    idleTimeoutMs: num(env['VRM_PET_API_TIMEOUT_MS']) ?? 60_000,
+    idleTimeoutMilliseconds: num(env['VRM_PET_API_TIMEOUT_MILLISECONDS']) ?? num(env['VRM_PET_API_TIMEOUT_MS']) ?? 60_000,
     maxTokens: num(env['VRM_PET_API_MAX_TOKENS']),
     maxToolRounds: num(env['VRM_PET_API_MAX_TOOL_ROUNDS']) ?? 12,
     maxHistoryMessages: num(env['VRM_PET_API_MAX_HISTORY']) ?? 60,
-    workspaceTools: false,
-    petTools: false,
+    isWorkspaceToolAccessEnabled: false,
+    isPetToolAccessEnabled: false,
   };
 }
 
@@ -159,9 +159,9 @@ function confine(roots: string[], requested: string, mustExist: boolean): string
 }
 
 /** 'allow' 直接執行;'ask' 先審批(僅 write_file 在 permission=ask);'deny' = 本權限不該有這工具。 */
-function toolPolicy(name: string, permission: AgentPermission, workspaceTools: boolean): 'allow' | 'ask' | 'deny' {
+function toolPolicy(name: string, permission: AgentPermission, isWorkspaceToolAccessEnabled: boolean): 'allow' | 'ask' | 'deny' {
   if (name.startsWith('pet_')) return 'allow';
-  if (!workspaceTools) return 'deny';
+  if (!isWorkspaceToolAccessEnabled) return 'deny';
   if (name === 'read_file') return permission === 'readonly' ? 'deny' : 'allow';
   if (name === 'write_file') return permission === 'ask' ? 'ask' : permission === 'auto' ? 'allow' : 'deny';
   return 'deny';
@@ -265,7 +265,7 @@ export interface ApiWire<M> {
 
 interface Session<M> {
   id: string; workdir: string; persona?: string; permission: AgentPermission; petId?: string;
-  history: M[]; abort: AbortController | null; cancelled: boolean; approvals: ApprovalGate;
+  history: M[]; abort: AbortController | null; isCancelled: boolean; approvals: ApprovalGate;
 }
 class RolledBack extends Error {}
 
@@ -277,10 +277,10 @@ export interface ApiProviderOptions<M> {
   store?: SessionStore<M>;
 }
 
-export function createApiProvider<M>(o: ApiProviderOptions<M>): AgentProvider {
-  const { kind, wire, config } = o;
-  const hub = o.hub ?? null;
-  const store = o.store ?? memoryOnlyStore<M>();
+export function createApiProvider<M>(options: ApiProviderOptions<M>): AgentProvider {
+  const { kind, wire, config } = options;
+  const hub = options.hub ?? null;
+  const store = options.store ?? memoryOnlyStore<M>();
   const sessions = new Map<string, Session<M>>();
   let approvalSeq = 0;
 
@@ -291,14 +291,14 @@ export function createApiProvider<M>(o: ApiProviderOptions<M>): AgentProvider {
     return start === history.length ? history : history.slice(start);   // TODO: 改用 token 估算,或讓模型自己摘要壓縮
   }
 
-  function composeSystem(s: Session<M>, opts: TurnOptions | undefined, permission: AgentPermission, hasScreen: boolean, hasPetTools: boolean, wsTools: boolean): string {
+  function composeSystem(session: Session<M>, opts: TurnOptions | undefined, permission: AgentPermission, hasScreen: boolean, hasPetTools: boolean, wsTools: boolean): string {
     const parts: string[] = [];
-    const persona = (opts ? opts.persona : s.persona)?.trim();   // 同 claude:以本 turn 傳入為準(undefined = 已清空)
+    const persona = (opts ? opts.persona : session.persona)?.trim();   // 同 claude:以本 turn 傳入為準(undefined = 已清空)
     parts.push(persona ? `${t('prompt.petPreamble')}${t('prompt.personaIntro')}\n${persona}` : t('prompt.petPreamble'));
     if (permission === 'plan') parts.push(t('prompt.planMode'));
     if (hasPetTools) parts.push(t('prompt.performanceRules'));
     if (hasScreen) parts.push(t('prompt.screenVision'));
-    if (wsTools) parts.push(t('prompt.apiWorkspaceTools', { dir: s.workdir }));
+    if (wsTools) parts.push(t('prompt.apiWorkspaceTools', { dir: session.workdir }));
     const refs = refFilesPrompt(opts?.refFiles);
     if (refs) parts.push(refs);
     return parts.join('\n\n');
@@ -317,25 +317,25 @@ export function createApiProvider<M>(o: ApiProviderOptions<M>): AgentProvider {
           history = saved;
         }
         sessions.set(id, { id, workdir: opts.workdir, persona: opts.persona, permission: opts.permission ?? 'readonly',
-          petId: opts.petId, history, abort: null, cancelled: false, approvals: new ApprovalGate() });
+          petId: opts.petId, history, abort: null, isCancelled: false, approvals: new ApprovalGate() });
       }
       return id;   // handle 即真 id(同 codex):會被 bridge 存進 profile.agent.sessionId
     },
 
     async *sendMessage(sessionId, text, opts): AsyncIterable<AgentEvent> {
-      const s = sessions.get(sessionId);
-      if (!s) { yield { kind: 'error', message: t('agent.sessionEnded') }; return; }
+      const session = sessions.get(sessionId);
+      if (!session) { yield { kind: 'error', message: t('agent.sessionEnded') }; return; }
       const model = opts?.model || config.model;
       const missing = wire.missingConfig(model);
       if (missing) { yield { kind: 'error', message: t('agent.errApiConfig', { name: missing }) }; return; }   // 不打網路、不動歷史
 
-      const permission = opts?.permission ?? s.permission;
-      s.permission = permission;
-      s.cancelled = false;
-      const ac = (s.abort = new AbortController());
+      const permission = opts?.permission ?? session.permission;
+      session.permission = permission;
+      session.isCancelled = false;
+      const ac = (session.abort = new AbortController());
       let idle: ReturnType<typeof setTimeout> | undefined;
       let timedOut = false;
-      const touch = (): void => { clearTimeout(idle); idle = setTimeout(() => { timedOut = true; ac.abort(); }, config.idleTimeoutMs); };
+      const touch = (): void => { clearTimeout(idle); idle = setTimeout(() => { timedOut = true; ac.abort(); }, config.idleTimeoutMilliseconds); };
 
       let partial = '';
       const user = wire.userMessage(text || t('prompt.readImages'), opts?.images ?? []);
@@ -343,12 +343,12 @@ export function createApiProvider<M>(o: ApiProviderOptions<M>): AgentProvider {
         yield { kind: 'session', sessionId };
         yield { kind: 'thinking' };
         ac.signal.throwIfAborted();
-        const petId = opts?.petId ?? s.petId;
-        const manifest = config.petTools && hub && petId ? await askHub(hub, petId, '__manifest', {}) : null;
-        const wsOn = config.workspaceTools && permission !== 'readonly';
+        const petId = opts?.petId ?? session.petId;
+        const manifest = config.isPetToolAccessEnabled && hub && petId ? await askHub(hub, petId, '__manifest', {}) : null;
+        const wsOn = config.isWorkspaceToolAccessEnabled && permission !== 'readonly';
         const tools = [...(manifest?.ok ? petToolDefs(manifest) : []), ...(wsOn ? workspaceToolDefs(permission !== 'plan') : [])];
-        const system = composeSystem(s, opts, permission, !!manifest?.screenCapture, !!manifest?.ok, wsOn);
-        const history = trimHistory([...s.history, user]);
+        const system = composeSystem(session, opts, permission, !!manifest?.screenCapture, !!manifest?.ok, wsOn);
+        const history = trimHistory([...session.history, user]);
         for (let round = 0; ; round++) {
           if (round >= config.maxToolRounds) throw new RolledBack();
           touch();
@@ -375,44 +375,44 @@ export function createApiProvider<M>(o: ApiProviderOptions<M>): AgentProvider {
             if (policy === 'deny') { results.push({ call, text: t('agent.toolDisabled', { name: call.name }), isError: true }); continue; }
             if (policy === 'ask') {
               const requestId = `${kind}-appr-${++approvalSeq}`;
-              const reply = s.approvals.open(requestId);                 // 先登記再發事件:UI 秒按也不會漏
+              const reply = session.approvals.open(requestId);                 // 先登記再發事件:UI 秒按也不會漏
               yield { kind: 'approval', requestId, description: t('agent.approvalWriteFile', { path: String(call.args['path'] ?? ''), bytes: String(call.args['content'] ?? '').length }) };
               const { allow, feedback } = await reply;                   // bridge 此時 awaitingApproval=true,看門狗暫停
-              if (s.cancelled) throw new DOMException('cancelled', 'AbortError');
+              if (session.isCancelled) throw new DOMException('cancelled', 'AbortError');
               if (!allow) { results.push({ call, text: feedback || t('agent.denied'), isError: true }); continue; }
             }
-            results.push(await runTool(call, s.workdir, petId, hub, opts?.refFiles));
+            results.push(await runTool(call, session.workdir, petId, hub, opts?.refFiles));
           }
           history.push(...wire.toolResults(results));
         }
         clearTimeout(idle);
         ac.signal.throwIfAborted();
         await store.save(sessionId, history);
-        s.history = history;
+        session.history = history;
         yield { kind: 'done', ok: true };
       } catch (error) {
         clearTimeout(idle);
         if (error instanceof RolledBack) { yield { kind: 'error', message: t('agent.errApiToolRounds', { n: config.maxToolRounds }) }; return; }   // 錯誤事件已發
-        if (s.cancelled && !timedOut) {            // 使用者取消:不是錯誤;保留已說出的部分
-          if (partial) s.history.push(user, wire.assistantText(partial));
+        if (session.isCancelled && !timedOut) {            // 使用者取消:不是錯誤;保留已說出的部分
+          if (partial) session.history.push(user, wire.assistantText(partial));
           yield { kind: 'done', ok: false };
-        } else if (timedOut) yield { kind: 'error', message: t('agent.errApiTimeout', { s: Math.round(config.idleTimeoutMs / 1000) }) };
+        } else if (timedOut) yield { kind: 'error', message: t('agent.errApiTimeout', { s: Math.round(config.idleTimeoutMilliseconds / 1000) }) };
         else if (error instanceof HttpError) yield { kind: 'error', message: t('agent.errApiHttp', { status: error.status, detail: error.detail }) };
         else yield { kind: 'error', message: t('agent.errApiNetwork', { error: error instanceof Error ? error.message : String(error) }) };
       } finally {
         clearTimeout(idle);
         ac.abort();
-        s.abort = null;
-        s.approvals.cancelAll();
+        session.abort = null;
+        session.approvals.cancelAll();
       }
     },
 
     async cancel(sessionId) {
-      const s = sessions.get(sessionId);
-      if (!s) return;
-      s.cancelled = true;
-      s.abort?.abort();
-      s.approvals.cancelAll();   // 解開正在等審批的 generator
+      const session = sessions.get(sessionId);
+      if (!session) return;
+      session.isCancelled = true;
+      session.abort?.abort();
+      session.approvals.cancelAll();   // 解開正在等審批的 generator
     },
 
     async respondApproval(sessionId, requestId, allow, feedback) {
@@ -424,7 +424,7 @@ export function createApiProvider<M>(o: ApiProviderOptions<M>): AgentProvider {
       sessions.delete(sessionId);   // 只釋放記憶體;store 內歷史保留,resume 照常
     },
     async dispose() { for (const id of [...sessions.keys()]) await this.closeSession(id); },
-    shutdownSync() { for (const s of sessions.values()) { s.cancelled = true; s.abort?.abort(); s.approvals.cancelAll(); } sessions.clear(); },
+    shutdownSync() { for (const session of sessions.values()) { session.isCancelled = true; session.abort?.abort(); session.approvals.cancelAll(); } sessions.clear(); },
     listModels: () => wire.listModels(),
   };
 }

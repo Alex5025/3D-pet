@@ -8,7 +8,7 @@ import {
 
 /**
  * ClaudeApiProvider:Anthropic Messages API(POST {base}/v1/messages,stream:true SSE,tool_use)。
- * env(名稱固定,見 docs/DESIGN-API-MODE.md):ANTHROPIC_API_KEY / ANTHROPIC_BASE_URL(預設 https://api.anthropic.com)/ ANTHROPIC_MODEL
+ * env(名稱固定,見 docs/design-api-mode.md):ANTHROPIC_API_KEY / ANTHROPIC_BASE_URL(預設 https://api.anthropic.com)/ ANTHROPIC_MODEL
  *
  * ⚠ 與既有 claudeProvider.ts(CLI)的互動:CLI provider 在 spawn 前 `delete env['ANTHROPIC_API_KEY']`
  *   (「硬性約束:不用計費 API」,claudeProvider.ts:173)。那只作用在子行程的 env 副本({...process.env}),
@@ -139,7 +139,7 @@ function createAnthropicWire(config: ApiCommonConfig): ApiWire<AnMessage> {
 
     async listModels(): Promise<AgentModelInfo[]> {
       const base = config.baseUrl.endsWith('/v1') ? config.baseUrl : `${config.baseUrl}/v1`;
-      const res = await fetch(`${base}/models`, { redirect: 'error', headers: headers(), signal: AbortSignal.timeout(config.idleTimeoutMs) });
+      const res = await fetch(`${base}/models`, { redirect: 'error', headers: headers(), signal: AbortSignal.timeout(config.idleTimeoutMilliseconds) });
       if (!res.ok) throw await httpErrorFrom(res);
       const json = await res.json() as { data?: { id: string; display_name?: string }[] };
       const efforts = ['low', 'medium', 'high', 'xhigh', 'max'];   // 對映 thinking 預算;TODO 非推理模型應給 []

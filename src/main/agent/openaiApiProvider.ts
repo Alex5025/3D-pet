@@ -9,7 +9,7 @@ import {
 /**
  * OpenAiApiProvider:OpenAI 相容 Chat Completions(POST {base}/chat/completions,stream:true SSE,function calling)。
  * 相容目標:OpenAI、Docker Model Runner(http://localhost:12434/engines/v1)、Ollama(…:11434/v1)、LM Studio、vLLM…
- * env(名稱固定,見 docs/DESIGN-API-MODE.md):OPENAI_API_KEY / OPENAI_BASE_URL(預設 https://api.openai.com/v1)/ OPENAI_MODEL
+ * env(名稱固定,見 docs/design-api-mode.md):OPENAI_API_KEY / OPENAI_BASE_URL(預設 https://api.openai.com/v1)/ OPENAI_MODEL
  */
 
 export const OPENAI_DEFAULT_BASE_URL = 'https://api.openai.com/v1';
@@ -101,7 +101,7 @@ function createOpenAiWire(config: ApiCommonConfig): ApiWire<OaMessage> {
     isCutPoint: (m) => m.role === 'user',
 
     async listModels(): Promise<AgentModelInfo[]> {
-      const res = await fetch(`${config.baseUrl}/models`, { redirect: 'error', headers: headers(), signal: AbortSignal.timeout(config.idleTimeoutMs) });
+      const res = await fetch(`${config.baseUrl}/models`, { redirect: 'error', headers: headers(), signal: AbortSignal.timeout(config.idleTimeoutMilliseconds) });
       if (!res.ok) throw await httpErrorFrom(res);
       const json = await res.json() as { data?: { id: string }[] };
       return (json.data ?? []).map((m) => ({ id: m.id, label: m.id, efforts: [], isDefault: m.id === config.model }));

@@ -129,12 +129,22 @@ try {
       this.ev('content_block_stop', { index: 0 }), this.ev('message_delta', { delta: { stop_reason: 'tool_use' } })]; },
     end(reason = 'end_turn') { return [this.ev('message_delta', { delta: { stop_reason: reason } }), this.ev('message_stop', {})]; },
   };
+  // 新鍵優先，舊設定仍可用，兩者皆無效時沿用預設值。
+  for (const loadConfig of [out.openaiApiProvider.loadOpenAiApiConfig, out.claudeApiProvider.loadClaudeApiConfig]) {
+    const legacy = { VRM_PET_API_TIMEOUT_MS: '12000' };
+    assert.equal(loadConfig({}).idleTimeoutMilliseconds, 60_000);
+    assert.equal(loadConfig(legacy).idleTimeoutMilliseconds, 12_000);
+    assert.equal(loadConfig({ ...legacy, VRM_PET_API_TIMEOUT_MILLISECONDS: '9000' }).idleTimeoutMilliseconds, 9_000);
+    assert.equal(loadConfig({ ...legacy, VRM_PET_API_TIMEOUT_MILLISECONDS: '0' }).idleTimeoutMilliseconds, 12_000);
+    assert.equal(loadConfig({ VRM_PET_API_TIMEOUT_MS: '-1', VRM_PET_API_TIMEOUT_MILLISECONDS: 'invalid' }).idleTimeoutMilliseconds, 60_000);
+  }
+
   const flavors = [
-    { name: 'openai', make: (url, extra) => out.openaiApiProvider.createOpenAiApiProvider(hub, { config: { ...out.openaiApiProvider.loadOpenAiApiConfig({}), baseUrl: url, model: 'm', petTools: true, ...extra } }),
+    { name: 'openai', make: (url, extra) => out.openaiApiProvider.createOpenAiApiProvider(hub, { config: { ...out.openaiApiProvider.loadOpenAiApiConfig({}), baseUrl: url, model: 'm', isPetToolAccessEnabled: true, ...extra } }),
       isToolResult: (b) => b.messages.some((m) => m.role === 'tool'),
       textTurn: (s) => [oa.text(s.slice(0, 2)), oa.text(s.slice(2)), oa.end()], toolTurn: (id, n, a) => [...oa.tool(id, n, a), oa.end()],
       lastSystem: (b) => b.messages[0].content },
-    { name: 'claude', make: (url, extra) => out.claudeApiProvider.createClaudeApiProvider(hub, { config: { ...out.claudeApiProvider.loadClaudeApiConfig({}), baseUrl: url, model: 'm', petTools: true, ...extra } }),
+    { name: 'claude', make: (url, extra) => out.claudeApiProvider.createClaudeApiProvider(hub, { config: { ...out.claudeApiProvider.loadClaudeApiConfig({}), baseUrl: url, model: 'm', isPetToolAccessEnabled: true, ...extra } }),
       isToolResult: (b) => b.messages.some((m) => Array.isArray(m.content) && m.content.some((x) => x.type === 'tool_result')),
       textTurn: (s) => [...an.text(s.slice(0, 2)), ...an.text(s.slice(2)).map((x) => x.replace('"index":0', '"index":1')), ...an.end()],
       toolTurn: (id, n, a) => [...an.tool(id, n, a), ...an.end('tool_use')], lastSystem: (b) => b.system },
@@ -175,7 +185,7 @@ try {
     for (const allow of [true, false]) {
       const target = `out-${allow}.txt`;
       srv = await fakeServer((body) => ({ sse: f.isToolResult(body) ? f.textTurn('ok') : f.toolTurn('call_w', 'write_file', JSON.stringify({ path: target, content: 'x' })) }));
-      p = f.make(srv.url, { apiKey: 'k1', workspaceTools: true });
+      p = f.make(srv.url, { apiKey: 'k1', isWorkspaceToolAccessEnabled: true });
       id = await p.startSession({ workdir: work, petId: 'pet1' });
       const events = [];
       const run = (async () => { for await (const e of p.sendMessage(id, 'write', { petId: 'pet1', permission: 'ask' })) {
@@ -190,13 +200,13 @@ try {
     }
     // ask 以外(plan/readonly)不給 write_file;路徑逃逸被擋
     srv = await fakeServer(() => ({ sse: f.textTurn('ok') }));
-    p = f.make(srv.url, { apiKey: 'k1', workspaceTools: true });
+    p = f.make(srv.url, { apiKey: 'k1', isWorkspaceToolAccessEnabled: true });
     id = await p.startSession({ workdir: work });
     await collect(p, id, 'x', { permission: 'plan' });
     const names = (srv.requests[0].body.tools ?? []).map((x) => x.name ?? x.function?.name);
     assert.ok(names.includes('read_file') && !names.includes('write_file'), `${tag} plan 只有 read_file:${names}`);
     srv = await fakeServer((body) => ({ sse: f.isToolResult(body) ? f.textTurn('ok') : f.toolTurn('c', 'write_file', JSON.stringify({ path: '../escape.txt', content: 'x' })) }));
-    p = f.make(srv.url, { apiKey: 'k1', workspaceTools: true });
+    p = f.make(srv.url, { apiKey: 'k1', isWorkspaceToolAccessEnabled: true });
     id = await p.startSession({ workdir: work });
     ev = await collect(p, id, 'x', { permission: 'auto' });
     assert.ok(!existsSync(join(dir, 'escape.txt')), `${tag} auto 也不可寫到工作目錄外`);
