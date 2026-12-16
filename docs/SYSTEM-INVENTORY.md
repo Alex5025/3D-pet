@@ -2,7 +2,7 @@
 
 > 用途:重新設計介面前的地圖。先看清楚「有哪些能力、資料怎麼流」,再決定畫面怎麼擺。
 > 產生時間 2026-08-10,對應 commit `7436023`。改了 IPC 或事件請順手更新這份。
-> 搭配 [DESIGN-TODO.md](../DESIGN-TODO.md) 一起看。
+> 搭配 [DESIGN-TODO.md](todos/DESIGN-TODO.md) 一起看。
 
 ## 0. 三十秒版
 

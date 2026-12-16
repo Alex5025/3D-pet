@@ -158,13 +158,36 @@ npm run check:secrets:all                                                 # 掃�
 
 瀏覽器驗證頁(dev server 起來後):`/vrmtest.html` 驗渲染(`window.__viewer`)、`/bubbletest.html` 驗泡泡(`window.__bubble`)。
 
+## 目錄結構
+
+```text
+3D-pet/
+├── src/            # 應用程式原始碼（main / preload / renderer / shared）
+├── scripts/        # 開發啟動、測試、CI 檢查與打包腳本
+├── tools/          # 離線資產處理工具（Unity 抽取與 Blender／VRM 轉檔，見 tools/README.md）
+├── docs/           # 內部開發文件（design / sessions / todos / archive / DEVLOG 等）
+├── wiki/           # GitHub Wiki 對外說明
+├── build/          # 打包圖示與資源
+├── models/         # 預設範例模型（AvatarSample_A.vrm，其餘本機模型忽略）
+├── runtime_data/   # 開發期本地資料預設入口（僅追蹤 README.md，設定與資料庫不進版控）
+├── archives/       # 個人大型壓縮備份（不進版控，以 .gitkeep 保留結構）
+├── out/            # 編譯中繼產物（electron-vite build，不進版控）
+└── release/        # 發行安裝包（electron-builder，不進版控）
+```
+
+完整目錄放置規則與開發／安裝版資料隔離規範見 [AGENTS.md](AGENTS.md)。
+
 ## 文件
 
-- [docs/DEVLOG.md](docs/DEVLOG.md) — 開發日誌:每個議題的症狀 → 根因 → 處理(含大量 macOS 疊層視窗的平台實證知識)
-- [docs/AGENT-BRIDGE-DESIGN.md](docs/AGENT-BRIDGE-DESIGN.md) — agent 串接架構(AgentProvider 抽象、審批、佇列、MCP 寵物工具)
-- [docs/SYSTEM-INVENTORY.md](docs/SYSTEM-INVENTORY.md) — 系統盤點:能力清單與資料流(IPC/事件地圖,改了介面請順手更新)
-- [docs/EXTRACT-GUIDE.md](docs/EXTRACT-GUIDE.md) — Unity 遊戲 → VRM/VRMA 抽取教學(模型/動作/姿勢轉換管線,僅限個人使用)
-- [CLAUDE.md](CLAUDE.md) — 開發守則(渲染逐行對照 three-vrm 官方範例,不自創)
+- [AGENTS.md](AGENTS.md) — 開發規範單一事實來源（目錄結構、執行期資料隔離、平台實證知識、測試與提交規範）
+- [CLAUDE.md](CLAUDE.md) — Claude Code 入口指標（同步遵循 `AGENTS.md`）
+- [tools/README.md](tools/README.md) — 離線模型與動作處理工具說明
+- [docs/DEVLOG.md](docs/DEVLOG.md) — 開發日誌：每個議題的症狀 → 根因 → 處理（含大量 macOS 疊層視窗的平台實證知識）
+- [docs/AGENT-BRIDGE-DESIGN.md](docs/AGENT-BRIDGE-DESIGN.md) — agent 串接架構（AgentProvider 抽象、審批、佇列、MCP 寵物工具）
+- [docs/DESIGN-API-MODE.md](docs/DESIGN-API-MODE.md) — API 模式與角色層／專案層隔離設計
+- [docs/design/runtime-storage-spec.md](docs/design/runtime-storage-spec.md) — 執行期資料與跨平台儲存規範（macOS／Windows 路徑與隔離決策）
+- [docs/SYSTEM-INVENTORY.md](docs/SYSTEM-INVENTORY.md) — 系統盤點：能力清單與資料流（IPC／事件地圖，改了介面請順手更新）
+- [docs/EXTRACT-GUIDE.md](docs/EXTRACT-GUIDE.md) — Unity 遊戲 → VRM／VRMA 抽取教學（僅限個人使用）
 
 ## 授權
 

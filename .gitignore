@@ -10,9 +10,9 @@ motions/
 /.codex/config.toml
 
 # 遊戲資產抽取管線:venv 與抽出的版權資產不入版控(工具腳本要入)
-extract-yourmom/.venv/
-extract-yourmom/*.vrm
-extract-yourmom/vrma/
+tools/extract-yourmom/.venv/
+tools/extract-yourmom/*.vrm
+tools/extract-yourmom/vrma/
 .idea/
 
 # 每個 worktree 的長期資料及執行暫存
@@ -22,3 +22,16 @@ extract-yourmom/vrma/
 /worktrees/
 
 /VRM_角色資料*
+/archives/*
+!/archives/assets/
+/archives/assets/*
+!/archives/assets/vrm/
+/archives/assets/vrm/*
+!/archives/assets/vrm/.gitkeep
+!/archives/assets/vrm/parts/
+/archives/assets/vrm/parts/*
+!/archives/assets/vrm/parts/.gitkeep
+
+# 開發期暫存資料夾（僅保留目錄骨架，內容全部忽略）
+/tmp/*
+!/tmp/.gitkeep

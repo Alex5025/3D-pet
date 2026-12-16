@@ -4,12 +4,12 @@
 
 > **授權提醒**:遊戲資產受著作權保護。抽出來的模型與動作**僅限個人使用**,不要散布轉出的檔案。
 
-背景知識與踩坑記錄見 [DEVLOG §48](DEVLOG.md);工具都在專案的 `extract-yourmom/`。
+背景知識與踩坑記錄見 [DEVLOG §48](DEVLOG.md);工具都在專案的 `tools/extract-yourmom/`。
 
 ## 0. 環境準備
 
 ```bash
-cd extract-yourmom
+cd tools/extract-yourmom
 python3 -m venv .venv
 ./.venv/bin/pip install UnityPy TypeTreeGeneratorAPI
 ```
@@ -84,13 +84,13 @@ Unity 的全身動作存的是**肌肉空間曲線**(每條 muscle 一個 -1~1 �
 npx vite serve src/renderer --port 5199 --strictPort &
 "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new \
   --remote-debugging-port=9333 --user-data-dir=/tmp/chrome-vrmtest about:blank &
-cp extract-yourmom/xxx.vrm src/renderer/public/__test.vrm   # 暫置,驗完刪
+cp tools/extract-yourmom/xxx.vrm src/renderer/public/__test.vrm   # 暫置,驗完刪
 
 # 截圖(cdp-shot.mjs:載模型 → 執行任意 JS → 截圖;CDP_W/CDP_H 調視窗)
-node extract-yourmom/cdp-shot.mjs /__test.vrm /tmp/shot.png \
+node tools/extract-yourmom/cdp-shot.mjs /__test.vrm /tmp/shot.png \
   "__viewer.setExpression('happy');__viewer.wake();'ok'" 800
 # 播動作驗證
-node extract-yourmom/cdp-shot.mjs /__test.vrm /tmp/shot.png \
+node tools/extract-yourmom/cdp-shot.mjs /__test.vrm /tmp/shot.png \
   "(async()=>{const b=await (await fetch('/xxx.vrma')).arrayBuffer();await __viewer.playVRMA(b);__viewer.wake();return 'ok';})()" 1500
 ```
 
