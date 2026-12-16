@@ -1,5 +1,5 @@
-# metadata.version: "1.2.4"
-# metadata.updated_at: "2026-12-15T23:05+00:00"
+# metadata.version: "1.2.5"
+# metadata.updated_at: "2026-12-16T18:16+00:00"
 
 # 各角色只登記一次，定義檔的位置以各自的 config_file 為準。
 # enabled 控制本專案的多代理功能。下方各項只登記角色定義。
@@ -18,58 +18,54 @@ config_file = "~/.codex/agents/layout-reviewer.toml"
 [agents.testing_reviewer]
 config_file = "~/.codex/agents/testing-reviewer.toml"
 
-# 4. 本地交易與併發控制
-[agents.local_transactions_reviewer]
-config_file = "~/.codex/agents/local-transactions-reviewer.toml"
+# 4. 交易控制、併發與跨資源一致性
+[agents.transactions_reviewer]
+config_file = "~/.codex/agents/transactions-reviewer.toml"
 
-# 5. 分散式交易與跨資源一致性
-[agents.distributed_transactions_reviewer]
-config_file = "~/.codex/agents/distributed-transactions-reviewer.toml"
-
-# 6. 錯誤處理與可觀測性
+# 5. 錯誤處理與可觀測性
 [agents.observability_reviewer]
 config_file = "~/.codex/agents/observability-reviewer.toml"
 
-# 7. 通用軟體開發安全
+# 6. 通用軟體開發安全
 [agents.security_reviewer]
 config_file = "~/.codex/agents/security-reviewer.toml"
 
-# 8. Git 協作
+# 7. Git 協作
 [agents.git_reviewer]
 config_file = "~/.codex/agents/git-reviewer.toml"
 
-# 9. Lint 與 Git Hooks
+# 8. Lint 與 Git Hooks
 [agents.lint_reviewer]
 config_file = "~/.codex/agents/lint-reviewer.toml"
 
-# 10. CI/CD 與自動化建置
+# 9. CI/CD 與自動化建置
 [agents.ci_cd_reviewer]
 config_file = "~/.codex/agents/ci-cd-reviewer.toml"
 
-# 11. API 與資料契約
+# 10. API 與資料契約
 [agents.api_reviewer]
 config_file = "~/.codex/agents/api-reviewer.toml"
 
-# 12. 資料庫遷移與資料移轉
+# 11. 資料庫遷移與資料移轉
 [agents.migrations_reviewer]
 config_file = "~/.codex/agents/migrations-reviewer.toml"
 
-# 13. 無正式環境的發佈預演
+# 12. 無正式環境的發佈預演
 [agents.release_rehearsal_reviewer]
 config_file = "~/.codex/agents/release-rehearsal-reviewer.toml"
 
-# 14. Apple App 開發與發佈
+# 13. Apple App 開發與發佈
 [agents.apple_app_reviewer]
 config_file = "~/.codex/agents/apple-app-reviewer.toml"
 
-# 15. Apple 裝置安全
+# 14. Apple 裝置安全
 [agents.apple_security_reviewer]
 config_file = "~/.codex/agents/apple-security-reviewer.toml"
 
-# 16. Docker 與 Compose
+# 15. Docker 與 Compose
 [agents.docker_reviewer]
 config_file = "~/.codex/agents/docker-reviewer.toml"
 
-# 17. 初始化執行
+# 16. 初始化執行
 [agents.initial_agent]
 config_file = "~/.codex/agents/initial-agent.toml"
