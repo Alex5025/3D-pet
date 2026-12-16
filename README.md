@@ -184,7 +184,7 @@ npm run check:secrets:all                                                 # 掃�
 - [tools/README.md](tools/README.md) — 離線模型與動作處理工具說明
 - [docs/DEVLOG.md](docs/DEVLOG.md) — 開發日誌：每個議題的症狀 → 根因 → 處理（含大量 macOS 疊層視窗的平台實證知識）
 - [docs/AGENT-BRIDGE-DESIGN.md](docs/AGENT-BRIDGE-DESIGN.md) — agent 串接架構（AgentProvider 抽象、審批、佇列、MCP 寵物工具）
-- [docs/DESIGN-API-MODE.md](docs/DESIGN-API-MODE.md) — API 模式與角色層／專案層隔離設計
+- [docs/design-api-mode.md](docs/design-api-mode.md) — API 模式與角色層／專案層隔離設計
 - [docs/design/runtime-storage-spec.md](docs/design/runtime-storage-spec.md) — 執行期資料與跨平台儲存規範（macOS／Windows 路徑與隔離決策）
 - [docs/SYSTEM-INVENTORY.md](docs/SYSTEM-INVENTORY.md) — 系統盤點：能力清單與資料流（IPC／事件地圖，改了介面請順手更新）
 - [docs/EXTRACT-GUIDE.md](docs/EXTRACT-GUIDE.md) — Unity 遊戲 → VRM／VRMA 抽取教學（僅限個人使用）

@@ -15,6 +15,6 @@ This file provides guidance to Claude Code (claude.ai/code) when working with th
 ## 額外設計文件入口
 
 - 系統模組盤點：[docs/SYSTEM-INVENTORY.md](docs/SYSTEM-INVENTORY.md)
-- API 模式與資料分層設計：[docs/DESIGN-API-MODE.md](docs/DESIGN-API-MODE.md)
+- API 模式與資料分層設計：[docs/design-api-mode.md](docs/design-api-mode.md)
 - 離線資產工具說明：[tools/README.md](tools/README.md)
 - 開發歷程紀錄：[docs/DEVLOG.md](docs/DEVLOG.md)

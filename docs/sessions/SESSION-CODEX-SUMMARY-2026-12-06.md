@@ -11,7 +11,7 @@
 | 項目 | 狀態 | 檔案路徑 | 細節描述 |
 |---|---|---|---|
 | OpenAI／Claude API 模式 | 已完成 | `src/main/agent/openaiApiProvider.ts`、`src/main/agent/claudeApiProvider.ts`、`src/main/agent/apiShared.ts` | `1ae0694` 加入兩個實驗 provider、共用串流與工具流程，並串接 IPC、設定頁和模擬測試。 |
-| P0 角色與專案隔離 | 已完成 | `docs/DESIGN-API-MODE.md:5–14` | `bc4f172` 將 API 與 CLI 同受約束的原則寫入設計文件。角色資料跨實例共用，工作區綁定與對話依實例隔離；表遷移仍待實作。 |
+| P0 角色與專案隔離 | 已完成 | `docs/design-api-mode.md:5–14` | `bc4f172` 將 API 與 CLI 同受約束的原則寫入設計文件。角色資料跨實例共用，工作區綁定與對話依實例隔離；表遷移仍待實作。 |
 | 對話索引 | 已完成 | `src/main/historyStore.ts:43` | `bc4f172` 新增 `CREATE INDEX IF NOT EXISTS idx_turns_provider ON turns(provider)`。 |
 | 共用資產根目錄重構 | 已完成 | `src/main/paths.ts:17–34` | 僅見於未提交差異。抽出具名函式並補上對外函式註解；同一角色資料庫路徑仍算出相同資產根目錄。第 86–93 行另有啟動行為變動。 |
 | v4 啟動設定與路徑來源 | 已完成 | `scripts/storage-layout.mjs:27–68`、`src/main/settingsStore.ts:62–95`、`src/main/paths.ts:86–93` | 未提交。磁碟 v4 欄位為 schemaVersion、port、charactersPath、dataDir。移除三個舊路徑環境變數的執行期用途。 |
@@ -39,7 +39,7 @@ v4 的兩個路徑必須是絕對路徑，port 必須是 1024–65535 的整數�
 
 `VRM_PET_DATA_DIR`、`VRM_PET_SHARED_CHARACTERS`、`VRM_PET_BASELINE_DIR` 已退出執行期路徑選擇。名稱仍出現在回歸測試中，歷史開發紀錄亦保留舊用法。`scripts/dev.mjs` 將清理與 electron-vite 啟動放在同一入口，並傳遞設定覆寫及終止訊號。`scripts/test-app-config.mjs` 也檢查舊變數無效、未知欄位、相對路徑與指向正式資料目錄的連結。
 
-**驗證紀錄**　先前工作階段回報 typecheck 0 錯誤、`npm test` 10/10 通過（主 checkout 的 `SESSION-SUMMARY-2026-12-06.md:70`）。本次只核對 Git 與原始碼，未重跑測試或型別檢查。
+**驗證紀錄**　先前工作階段回報 typecheck 0 錯誤、`npm test` 10/10 通過（主 checkout 的 `session-summary-2026-12-06.md:70`）。本次只核對 Git 與原始碼，未重跑測試或型別檢查。
 
 ### 已定案未實作的設計與現況差異
 
@@ -62,7 +62,7 @@ Git `--stat`：`21 files changed, 1083 insertions(+), 21 deletions(-)`。
 
 | 檔案路徑 | 新增（+） | 刪除（−） |
 |---|---:|---:|
-| `docs/DESIGN-API-MODE.md` | 33 | 0 |
+| `docs/design-api-mode.md` | 33 | 0 |
 | `package.json` | 1 | 0 |
 | `scripts/test-api-providers.mjs` | 257 | 0 |
 | `src/main/agent/apiShared.ts` | 430 | 0 |
@@ -91,7 +91,7 @@ Git `--stat`：`2 files changed, 12 insertions(+)`。
 
 | 檔案路徑 | 新增（+） | 刪除（−） |
 |---|---:|---:|
-| `docs/DESIGN-API-MODE.md` | 11 | 0 |
+| `docs/design-api-mode.md` | 11 | 0 |
 | `src/main/historyStore.ts` | 1 | 0 |
 | **合計（2 檔）** | **12** | **0** |
 
@@ -104,7 +104,7 @@ Git `--stat`：`37 files changed, 268 insertions(+), 229 deletions(-)`。另有 
 | `README.en.md` | 8 | 10 |
 | `README.ja.md` | 7 | 9 |
 | `README.md` | 8 | 10 |
-| `docs/DESIGN-API-MODE.md` | 1 | 1 |
+| `docs/design-api-mode.md` | 1 | 1 |
 | `docs/DEVLOG.md` | 4 | 0 |
 | `docs/SYSTEM-INVENTORY.md` | 10 | 11 |
 | `package.json` | 1 | 2 |

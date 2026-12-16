@@ -6,7 +6,7 @@
 
 本專案是以 Electron、TypeScript、Three.js 與 `@pixiv/three-vrm` 製作的跨平台（macOS／Windows）VRM 桌面寵物，包含 3D 疊層渲染、對話與多 Agent Bridge、角色與設定管理（SQLite）、多視窗介面（設定、中控面板、桌寵小屋）與多語系支援。
 
-完整架構盤點見 [docs/SYSTEM-INVENTORY.md](docs/SYSTEM-INVENTORY.md)；API 模式與資料分層設計見 [docs/DESIGN-API-MODE.md](docs/DESIGN-API-MODE.md)；實作歷程與踩坑紀錄見 [docs/DEVLOG.md](docs/DEVLOG.md)。
+完整架構盤點見 [docs/SYSTEM-INVENTORY.md](docs/SYSTEM-INVENTORY.md)；API 模式與資料分層設計見 [docs/design-api-mode.md](docs/design-api-mode.md)；實作歷程與踩坑紀錄見 [docs/DEVLOG.md](docs/DEVLOG.md)。
 
 ## 專案目錄結構與檔案放置規範
 
