@@ -16,6 +16,7 @@ tools/extract-yourmom/vrma/
 .idea/
 
 # 每個 worktree 的長期資料及執行暫存
+*.sqlite.pending/
 /runtime_data/*
 !/runtime_data/README.md
 /3D-pet/instances/
@@ -32,9 +33,7 @@ tools/extract-yourmom/vrma/
 /archives/assets/vrm/parts/*
 !/archives/assets/vrm/parts/.gitkeep
 
-# 開發期暫存資料夾（僅保留目錄骨架，內容全部忽略）
-/tmp/*
-!/tmp/.gitkeep
+# 專案根目錄的 tmp 是指往 /tmp/3D-pet/ 的連結，連結本身與內容均忽略。
+/tmp
 *.zip
-tmp
 /install.sh

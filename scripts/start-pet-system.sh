@@ -8,6 +8,13 @@
 # 讓寵物系統活得比啟動它的終端機久。要結束請用 Tray 選單或中控面板的「結束」。
 
 set -u
+if (( $# )); then
+  case "$1" in
+    --app-config=/*) (( $# == 1 )) || exit 2; export VRM_PET_APP_CONFIG="${1#*=}" ;;
+    --app-config) (( $# == 2 )) || exit 2; [[ "${2:-}" == /* ]] || exit 2; export VRM_PET_APP_CONFIG="$2" ;;
+    *) exit 2 ;;
+  esac
+fi
 unsetopt BG_NICE
 
 PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
