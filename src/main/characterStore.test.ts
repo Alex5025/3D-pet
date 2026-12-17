@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, existsSync, cpSync, realpathSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { LOCALES, setLocale, t } from '../shared/i18n';
 import { join } from 'node:path';
 import { CharacterStore, atomicYaml, parseCharacterYaml, modelHash, signature, writeCharacters } from './characterStore';
 import { SettingsStore, migrateSettings, type MigrationChoices } from './settingsStore';
@@ -10,9 +10,13 @@ import { createMockProvider } from './agent/mockProvider';
 import type { AgentBinding } from '../shared/agentEvents';
 
 async function run(): Promise<void> {
-  const scratch = join(tmpdir(), '3D-pet');
-  mkdirSync(scratch, { recursive: true });
-  const root = mkdtempSync(join(scratch, 'shared-tests-'));
+  for (const locale of LOCALES) {
+    setLocale(locale);
+    const message = t('settings.removeConfirm', { name: 'test-fox' });
+    assert.ok(message.includes('test-fox') && message.includes('30') && !message.includes('.trash'));
+  }
+  setLocale('zh-Hant');
+  const root = mkdtempSync(join(__dirname, 'shared-tests-'));
   const shared = join(root, 'global', 'characters.yaml');
   const model = join(root, 'fox.vrm'); writeFileSync(model, 'test model');
   const hash = modelHash(readFileSync(model));
@@ -41,6 +45,19 @@ async function run(): Promise<void> {
   const transcriptKey = modelHash(Buffer.from(JSON.stringify(['missing-pet', missingWorkspace])));
   assert.equal(readFileSync(join(missingRuntime, 'transcripts', `${transcriptKey}.json`), 'utf8'), transcript);
   assert.deepEqual(await migrateSettings(new SettingsStore(missingStore.filePath), model, missing.charactersPath, choices), missing);
+  const multi = join(root, 'multi', 'runtime-data');
+  mkdirSync(join(multi, 'transcripts'), { recursive: true });
+  writeFileSync(join(multi, 'config.json'), JSON.stringify({ id: 'fox', name: '狐狸', vrmPath: model,
+    projects: [{ workspacePath: x }, { workspacePath: y }], workspacePath: y }));
+  writeFileSync(join(multi, 'transcripts/fox.json'), transcript);
+  const multiStore = new SettingsStore(join(multi, 'app.yaml'));
+  const migrated = await migrateSettings(multiStore, model, join(root, 'multi.yaml'), choices);
+  assert.equal(migrated.pets[0].workspacePath, realpathSync(y));
+  for (const path of [x, y]) {
+    const key = modelHash(Buffer.from(JSON.stringify(['fox', realpathSync(path)])));
+    assert.equal(existsSync(join(multi, 'transcripts', `${key}.json`)), path === y);
+  }
+  multiStore.close();
   const instanceA = new SettingsStore(join(root, 'A', 'runtime-data', 'app.yaml'));
   const a = await migrateSettings(instanceA, model, shared, choices, legacy);
   const id = a.pets[0]!.id;
@@ -96,12 +113,15 @@ async function run(): Promise<void> {
   externalStore.flush();
   localStore.update(id, { ...localStore.get(id)!.parameters, wardrobe: { coat: false } }); localStore.flush();
   localStore.update(id, { ...localStore.get(id)!.parameters, name: '本地改名' }); localStore.flush();
-  assert.notEqual(localStore.get(id)!.parameters.persona, '外部新增個性', '不熱更新執行中個性');
+  assert.equal(localStore.get(id)!.parameters.persona, '外部新增個性', '回填合併後個性');
   const verified = new CharacterStore(mergePath); verified.loadForWake();
   assert.equal(verified.get(id)!.parameters.persona, '外部新增個性');
   assert.equal(verified.get(id)!.parameters.name, '本地改名');
   assert.equal(verified.get(id)!.parameters.wardrobe!.coat, false);
   assert.equal(verified.get('two')!.parameters.persona, '另一角色外部個性');
+  assert.deepEqual(localStore.all(), verified.all());
+  verified.update(id, { ...verified.get(id)!.parameters, persona: '再次外部變更' });
+  verified.flush();
   const beforeConflict = readFileSync(verified.filePath);
   localStore.update(id, { ...localStore.get(id)!.parameters, persona: '本地不同個性' });
   assert.throws(() => localStore.flush(), /同一欄位/);

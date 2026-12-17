@@ -1,5 +1,6 @@
+import { randomUUID } from 'node:crypto';
 import { app } from 'electron';
-import { constants, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { closeSync, constants, existsSync, mkdirSync, openSync, renameSync, writeFileSync } from 'node:fs';
 import { copyFile, mkdir } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { CharacterStore } from './characterStore';
@@ -51,7 +52,21 @@ export function createPaths(deps: PathsDeps) {
   /** 地端重啟腳本只需要這份 PID 紀錄；啟動命令固定寫在腳本內。 */
   function writeSystemPidRecord(): void {
     mkdirSync(layout.instance, { recursive: true });
-    writeFileSync(systemPidPath(), `${process.pid}\n`);
+    if (process.platform !== 'darwin') {
+      writeFileSync(systemPidPath(), `${process.pid}\n`);
+      return;
+    }
+    // 用新檔發布純數字 PID，保留描述符供清理腳本核對實例歸屬。
+    const temporary = systemPidPath() + '.' + randomUUID();
+    const descriptor = openSync(temporary, 'wx', 0o600);
+    try {
+      writeFileSync(descriptor, `${process.pid}\n`);
+      renameSync(temporary, systemPidPath());
+    } catch (error) {
+      closeSync(descriptor);
+      throw error;
+    }
+    scope.add(() => closeSync(descriptor));
   }
   function start() {
     if (!scope.start()) return;
@@ -63,6 +78,7 @@ export function createPaths(deps: PathsDeps) {
     scope.add(() => history.close());
   }
   return {
+    configPath: layout.config,
     get runtimeDataDir() { return runtimeDataDir; },
     get writeSystemPidRecord() { return writeSystemPidRecord; },
     get ensureDefaultVrm() { return ensureDefaultVrm; },

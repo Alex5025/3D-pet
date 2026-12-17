@@ -16,6 +16,7 @@ import { SettingsStore, migrateSettings } from './settingsStore';
 import { ensurePetWorkspace } from './workspaceDefaults';
 
 export interface CharactersDeps {
+  readonly configPath?: string;
   readonly history?: HistoryStore;
   readonly runtimeDataDir: () => string;
   readonly settingsWin: BrowserWindow | null;
@@ -50,7 +51,7 @@ export function createCharacters(deps: CharactersDeps) {
 
   const wardrobeLists = new Map<string, { key: string; label: string; }[]>();
 
-  const settings = new SettingsStore(join(deps.runtimeDataDir(), 'app.yaml'), deps.history);
+  const settings = new SettingsStore(deps.configPath ?? join(deps.runtimeDataDir(), 'app.yaml'), deps.history);
 
   let settingsReady = false;
 
@@ -87,8 +88,8 @@ export function createCharacters(deps: CharactersDeps) {
     characters.discardChanges();
   }
 
-  function reportStorageError(error: unknown): void {
-    storageError = error instanceof Error ? error.message : String(error);
+  function reportStorageError(_error: unknown): void {
+    storageError = 'CHARACTER_STORAGE_FAILED';
     deps.settingsWin?.webContents.send('character-storage-error', storageError);
   }
 
@@ -161,26 +162,45 @@ export function createCharacters(deps: CharactersDeps) {
     );
   }
 
+  function notify(action: () => void): void {
+    try { action(); } catch (error) { console.error('[main] 狀態通知失敗', error); }
+  }
+
   /** 即時設定與角色變更在同一個 SQLite 交易提交；失敗恢復記憶體。 */
   function persistConfigSync(reset?: { petId: string; workspace: string }): boolean {
+    if (!settingsReady) return true;
+    const merging = characters.hasChanges;
     try {
-      if (!settingsReady) return true;
       settings.save({
         initialized: true, selectedPetId: registry.selectedPetId,
         defaultWorkspaceRoot: registry.defaultWorkspaceRoot, locale: registry.locale,
         pets: [...pets.values()].map(localPet),
       }, characters, reset);
-      rememberCommitted();
-      storageError = '';
-      deps.settingsWin?.webContents.send('character-storage-error', '');
-      return true;
     } catch (error) {
       restoreCommitted();
-      reportStorageError(error);
-      sendPetProfiles();
-      console.log('[main] config flush failed', error);
+      notify(() => reportStorageError(error));
+      notify(sendPetProfiles);
+      console.error('[main] CHARACTER_STORAGE_FAILED');
       return false;
     }
+    if (merging) {
+      for (const profile of pets.values()) {
+        const doc = characters.get(profile.id);
+        if (!doc) continue;
+        profile.name = doc.parameters.name;
+        if (!profile.characterLoaded) continue;
+        if (profile.vrmPath !== doc.vrmPath) {
+          profile.vrmPath = doc.vrmPath;
+          profile.characterRevision = (profile.characterRevision ?? 0) + 1;
+          releasePetCaches(profile.id);
+        }
+        applyCharacter(profile, doc.parameters);
+      }
+    }
+    rememberCommitted();
+    storageError = '';
+    notify(() => deps.settingsWin?.webContents.send('character-storage-error', ''));
+    return true;
   }
 
   function scheduleConfigFlush(): void {
@@ -191,7 +211,8 @@ export function createCharacters(deps: CharactersDeps) {
     const boot = await migrateSettings(settings, deps.defaultVrmPath(), characters.sourcePath, {
       model: async (path, name) => {
         await appPrompt({ message: `「${name}」的模型路徑已失效，請重新選擇模型。`, detail: path, buttons: ['選擇模型', '取消'], cancelId: 1 }).then((answer) => { if (answer.response === 1) throw new Error('已取消修復'); });
-        const result = await dialog.showOpenDialog({ title: `修復 ${name} 的模型路徑`, defaultPath: deps.modelsDir(), properties: ['openFile'], filters: [{ name: 'VRM', extensions: ['vrm'] }] });
+        app.focus({ steal: true });
+        const result = await dialog.showOpenDialog({ title: t('dialog.repairModel', { name }), defaultPath: deps.modelsDir(), properties: ['openFile'], filters: [{ name: 'VRM', extensions: ['vrm'] }] });
         return result.filePaths[0] ?? null;
       },
       parameters: async (existing, incoming) => {
@@ -231,7 +252,7 @@ export function createCharacters(deps: CharactersDeps) {
     if (CHARACTER_KEYS.some((key) => key in patch)) {
       if (!profile.enabled || !profile.characterReady) return profile;
       try {
-        const parameters = characterParameters({ ...profile, ...patch });
+        const parameters = characterParameters({ ...(characters.get(id)?.parameters ?? profile), ...patch });
         if (profile.characterId) characters.update(profile.characterId, parameters);
       } catch (error) { reportStorageError(error); return profile; }
     }
@@ -332,11 +353,10 @@ export function createCharacters(deps: CharactersDeps) {
     const bytes = await readFile(path);
     const hash = modelHash(bytes);
     if (!waking && !profile.characterLoaded) throw new Error('請先喚醒寵物以載入完整設定');
-    characters.flush();
+    if (!waking && pets.get(profile.id) !== profile) throw new Error('桌寵已移除');
     const id = profile.id;
     const initial = characterParameters(profile);
     const document = characters.resolve(path, hash, initial, !!profile.characterId, id);
-    if (!pets.has(profile.id)) throw new Error('桌寵已移除');
     profile.workspacePath = workspace;
     profile.vrmPath = path;
     profile.characterId = id;
@@ -428,7 +448,8 @@ export function createCharacters(deps: CharactersDeps) {
   }
 
   async function createNewPet(): Promise<PetProfile> {
-    const result = await dialog.showOpenDialog({ title: '選擇新寵物模型', defaultPath: deps.modelsDir(), properties: ['openFile'], filters: [{ name: 'VRM', extensions: ['vrm'] }] });
+    app.focus({ steal: true });
+    const result = await dialog.showOpenDialog({ title: t('dialog.newModel'), defaultPath: deps.modelsDir(), properties: ['openFile'], filters: [{ name: 'VRM', extensions: ['vrm'] }] });
     if (result.canceled || !result.filePaths[0]) return getPet()!;
     const profile = createProfile();
     profile.vrmPath = result.filePaths[0];
@@ -439,14 +460,18 @@ export function createCharacters(deps: CharactersDeps) {
       profile.workspacePath = realpathSync.native(profile.workspacePath);
       profile.projects = [{ workspacePath: profile.workspacePath }];
     }
+    if (!profile.workspacePath) throw new Error('請先選擇工作目錄');
+    // 讀檔期間保持未發布，避免其他設定寫入把尚未完成的角色一起存下。
+    await bindCharacter(profile, profile.workspacePath, profile.vrmPath, true);
+    profile.enabled = true;
     pets.set(profile.id, profile);
-    try { await wakeCharacter(profile); }
-    catch (error) { pets.delete(profile.id); throw error; }
     registry.petIds.push(profile.id);
     registry.selectedPetId = profile.id;
-    deps.refreshCursorPoll?.();
-    persistConfigSync();
-    sendPetProfiles();
+    if (!persistConfigSync()) throw new Error(storageError);
+    notify(() => deps.refreshCursorPoll());
+    notify(() => deps.scheduleIdleMotion(profile.id));
+    notify(sendPetProfiles);
+    notify(() => deps.dispatchAll());
     return profile;
   }
 
@@ -457,13 +482,14 @@ export function createCharacters(deps: CharactersDeps) {
     registry.petIds = registry.petIds.filter((petId) => petId !== id);
     if (registry.selectedPetId === id) registry.selectedPetId = registry.petIds[0]!;
     if (!persistConfigSync()) return false;
+    // 歷史依原始時間保留 30 天，提交後才釋放此角色所有工作區的執行狀態。
     releasePetCaches(id);
-    deps.clearChatQueue?.(id);
-    deps.clearTranscript?.(id); // 寵物刪了,對話紀錄不留在磁碟上
-    deps.cancelIdleMotion(id);
-    void deps.bridge?.closePetSession(id);
-    deps.refreshCursorPoll?.(); // 刪掉最後一隻醒著的寵物時停輪詢
-    sendPetProfiles();
+    notify(() => { void deps.bridge?.closePetSession(id).catch(error => console.error('[main] 關閉角色失敗', error)); });
+    notify(() => deps.clearTranscript(id));
+    notify(() => deps.clearChatQueue(id));
+    notify(() => deps.cancelIdleMotion(id));
+    notify(() => deps.refreshCursorPoll());
+    notify(sendPetProfiles);
     return true;
   }
 
