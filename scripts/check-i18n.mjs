@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const i18nDir = join(dirname(fileURLToPath(import.meta.url)), '../src/shared/i18n');
+const i18nDir = process.argv[2] ?? join(dirname(fileURLToPath(import.meta.url)), '../src/shared/i18n');
 const locales = [
   ['zh-Hant', 'zh-Hant.ts'],
   ['en', 'en.ts'],

@@ -1,37 +1,3 @@
-#!/usr/bin/env bash
-# version: 1.0.4
-# updated_at: 2026-12-16T20:28+00:00
-# 前綴與摘要以全形或半形冒號分隔。摘要不超過 50 字、結尾不加句號。
-
+#!/bin/sh
 set -eu
-
-PREFIXES='功能|feat|修正|fix|重構|refactor|效能|perf|介面|ui|文件|docs|測試|test|維護|chore|發行|release|還原|revert|更新|update'
-title_pattern="^($PREFIXES)(:|：)[[:blank:]]*([^[:space:]].*)$"
-
-subject="$(grep -v '^#' "$1" | sed '/^[[:space:]]*$/d' | head -n 1 || true)"
-
-# Git 自動產生的訊息不檢查。
-case "$subject" in
-  "Merge "*|"Revert "*|"fixup! "*|"squash! "*|"amend! "*) exit 0 ;;
-esac
-
-fail() {
-  echo "提交訊息不符規範：$1" >&2
-  echo "目前的摘要行：$subject" >&2
-  echo "可用前綴：${PREFIXES//|/、}" >&2
-  exit 1
-}
-
-[ -n "$subject" ] || fail "訊息是空的"
-[[ "$subject" =~ $title_pattern ]] || fail "請使用「前綴：摘要」或「前綴: 摘要」"
-summary="${BASH_REMATCH[3]}"
-case "$summary" in
-  *。|*.) fail "摘要結尾不加句號" ;;
-esac
-
-# 以 UTF-8 計算字數；系統沒有 UTF-8 語系時略過長度檢查。
-locale_name="$(locale -a 2>/dev/null | grep -Eix 'c\.utf-?8|en_us\.utf-?8' | head -n 1 || true)"
-if [ -n "$locale_name" ]; then
-  length="$(printf '%s' "$summary" | LC_ALL="$locale_name" wc -m | tr -d ' ')"
-  [ "$length" -le 50 ] || fail "摘要有 $length 字，超過 50 字"
-fi
+exec node scripts/check-title.mjs "$1"

@@ -1,11 +1,3 @@
 #!/bin/sh
 set -eu
-
-echo '執行 pre-commit 密碼與金鑰檢查...'
-npm run check:secrets
-
-echo '執行 pre-commit 型別檢查...'
-npm run typecheck
-
-echo '執行 pre-commit 語系鍵檢查...'
-npm run check:i18n
+exec node scripts/check-quality.mjs --staged

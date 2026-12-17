@@ -1,6 +1,5 @@
-import { execFileSync } from 'node:child_process';
-
-const scanTrackedFiles = process.argv.includes('--tracked');
+import { readFileSync, lstatSync, readlinkSync } from 'node:fs';
+import { files, git, included } from './git-files.mjs';
 
 const knownSecretRules = [
   ['私鑰', /-----BEGIN (?:[A-Z0-9]+ )?PRIVATE KEY-----/],
@@ -18,24 +17,9 @@ const knownSecretRules = [
 ];
 
 const credentialName = '(?:password|passwd|pwd|secret|api[_-]?key|access[_-]?key|auth[_-]?token|client[_-]?secret|token)';
-const quotedCredential = new RegExp(`["']?${credentialName}["']?\\s*[:=]\\s*(["\x27\x60])([^"\x27\x60\\r\\n]{8,})\\1`, 'i');
+const quotedCredential = new RegExp(`["']?${credentialName}["']?\\s*[:=]\\s*(["\x27\x60])([^"\x27\x60\\r\\n]{8,})\\1`, 'gi');
 const envCredential = new RegExp(`^\\s*${credentialName}\\s*=\\s*([^\\s#"\x27]{8,})\\s*$`, 'i');
 const allowedPlaceholder = /^(?:change-?me|dummy|example|placeholder|redacted|replace-?me|your[_-])/i;
-
-function runGit(args) {
-  return execFileSync('git', args, { encoding: 'buffer' });
-}
-
-function getPaths() {
-  const args = scanTrackedFiles
-    ? ['ls-files', '-z']
-    : ['diff', '--cached', '--name-only', '--diff-filter=ACMR', '-z'];
-
-  return runGit(args)
-    .toString('utf8')
-    .split('\0')
-    .filter(Boolean);
-}
 
 function findRule(line) {
   for (const [name, pattern] of knownSecretRules) {
@@ -44,9 +28,8 @@ function findRule(line) {
     }
   }
 
-  const quotedMatch = line.match(quotedCredential);
-  if (quotedMatch && !allowedPlaceholder.test(quotedMatch[2])) {
-    return '硬編碼的密碼或金鑰欄位';
+  for (const match of line.matchAll(quotedCredential)) {
+    if (!allowedPlaceholder.test(match[2])) return '硬編碼的密碼或金鑰欄位';
   }
 
   const envMatch = line.match(envCredential);
@@ -59,23 +42,33 @@ function findRule(line) {
 
 const findings = [];
 
-for (const path of getPaths()) {
+const [scope = '--staged', revision] = process.argv.slice(2);
+if (!['--staged', '--tracked', '--history', '--worktree'].includes(scope)) throw Error('未知掃描範圍');
+const sensitive = /\.sqlite\.pending\/|(?:^|\/)(?:\.env(?:\..+)?|config\.json|id_(?:rsa|ed25519)|[^/]+\.(?:pem|p12|pfx|key|sqlite(?:-\w+)?))$|^runtime[-_]data\/(?!README\.md$|\.gitignore$)/i;
+const scanned = new Set();
+const entries = scope === '--worktree'
+  ? git('ls-files', '--cached', '--others', '--exclude-standard', '-z').toString().split('\0')
+    .filter(path => path && included(path)).map(path => ({ path, oid: null }))
+  : files(scope, revision);
+for (const { path, oid } of entries) {
+  if (sensitive.test(path) && !/\/\.env\.example$/.test('/' + path)) {
+    findings.push({ path, line: 0, rule: '敏感檔名' });
+  }
+  if (scanned.has(oid)) continue;
   let content;
   try {
-    content = runGit(['show', `:${path}`]);
+    content = oid ? git('cat-file', 'blob', oid)
+      : lstatSync(path).isSymbolicLink() ? Buffer.from(readlinkSync(path)) : readFileSync(path);
+    scanned.add(oid ?? path);
   } catch {
+    findings.push({ path, line: 0, rule: '無法讀取 ' + (oid ?? '工作區') });
     continue;
   }
-
-  if (content.includes(0)) {
-    continue;
-  }
-
   const lines = content.toString('utf8').split(/\r?\n/);
   for (const [index, line] of lines.entries()) {
     const rule = findRule(line);
     if (rule) {
-      findings.push({ path, line: index + 1, rule });
+      findings.push({ path, line: index + 1, rule: rule + ' ' + (oid?.slice(0, 12) ?? '工作區') });
     }
   }
 }
@@ -89,5 +82,4 @@ if (findings.length > 0) {
   process.exit(1);
 }
 
-const scope = scanTrackedFiles ? '目前所有追蹤檔案' : '已暫存檔案';
-console.log(`${scope}未偵測到疑似密碼或金鑰。`);
+console.log(`機密掃描完成（${scope}，${scanned.size} 個檔案版本）。`);
