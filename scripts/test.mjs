@@ -27,7 +27,7 @@ for (const file of tests) {
   });
   const passed = result.status === 0;
   const skipped = result.status === 77;
-  results.push({ file, passed, skipped, status: result.status, signal: result.signal, durationMs: Date.now() - start });
+  results.push({ file, passed, skipped, status: result.status, signal: result.signal, errorCode: result.error?.code ?? null, durationMs: Date.now() - start });
   if (!passed && !skipped) console.error(file, '失敗', result.error?.message ?? result.signal ?? result.status);
 }
 const skipped = results.filter(item => item.skipped);

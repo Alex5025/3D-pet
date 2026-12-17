@@ -35,6 +35,15 @@ function probeCleanup(directory) {
   assert.ifError(result.error);
   return result;
 }
+async function timed(operation, describe) {
+  let timer;
+  try {
+    return await Promise.race([operation, new Promise((_, reject) => {
+      timer = setTimeout(() => reject(Error(describe())), 10_000);
+    })]);
+  } finally { clearTimeout(timer); }
+}
+
 let child, socket;
 async function launch(args = []) {
   let port;
@@ -52,28 +61,53 @@ async function launch(args = []) {
     if (!target) await sleep(100);
   }
   if (!target) throw new Error(`啟動逾時：${errors}`);
-  socket = new WebSocket(target.webSocketDebuggerUrl); await once(socket, 'open');
+  const connection = socket = new WebSocket(target.webSocketDebuggerUrl);
   let seq = 0;
   const pending = new Map();
-  socket.addEventListener('message', event => { const result = JSON.parse(event.data); const request = pending.get(result.id); if (request) { pending.delete(result.id); request(result); } });
+  const disconnect = event => {
+    for (const [id, request] of pending) request.reject(Object.assign(
+      Error(`CDP ${event.type}，請求 #${id}`), { code: 'CDP_DISCONNECTED' }));
+    pending.clear();
+  };
+  connection.addEventListener('close', disconnect);
+  connection.addEventListener('error', disconnect);
+  await timed(once(connection, 'open'), () => 'CDP 連線逾時');
+  connection.addEventListener('message', event => {
+    const result = JSON.parse(event.data);
+    pending.get(result.id)?.resolve(result);
+  });
   const evaluate = async expression => {
     const id = ++seq;
-    const reply = new Promise(resolve => pending.set(id, resolve));
-    socket.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } }));
-    const response = await Promise.race([reply, sleep(10000).then(() => { throw Error('頁面評估逾時'); })]);
-    if (response.result?.exceptionDetails || response.error) throw new Error(JSON.stringify(response));
-    return response.result.result.value;
+    try {
+      const reply = new Promise((resolve, reject) => {
+        pending.set(id, { resolve, reject });
+        connection.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } }));
+      });
+      const response = await timed(reply, () => `頁面評估逾時 #${id}，CDP 狀態 ${connection.readyState}`);
+      const exception = response.result?.exceptionDetails;
+      if (exception || response.error) throw Error(`頁面評估失敗 #${id}，${response.error?.code ?? exception.exception?.className ?? '例外'}`);
+      return response.result.result.value;
+    } finally { pending.delete(id); }
   };
   while (!(await evaluate('typeof window.pet !== "undefined"'))) { if (Date.now() > deadline) throw Error('preload 逾時'); await sleep(100); }
   return evaluate;
 }
 async function quit(evaluate) {
-  const exited = once(child, 'exit');
-  void evaluate('window.pet.systemQuit()').catch(() => {});
-  let timeout;
-  const expired = new Promise((_, reject) => { timeout = setTimeout(() => reject(Error('結束逾時')), 10_000); });
-  const [code, signal] = await Promise.race([exited, expired]).finally(() => clearTimeout(timeout));
-  assert.equal(signal, null); assert.equal(code, 0);
+  const controller = new AbortController();
+  const exited = once(child, 'exit', { signal: controller.signal });
+  let status = '尚未回覆';
+  // Electron 可能在回覆 CDP 前正常退出，仍以實際退出碼驗證。
+  const quitRequest = evaluate('window.pet.systemQuit()').then(() => {
+    status = '已回覆';
+  }, error => {
+    status = error.message;
+    if (error.code !== 'CDP_DISCONNECTED') throw error;
+  });
+  try {
+    const [code, signal] = await timed(Promise.race([exited, quitRequest.then(() => exited)]),
+      () => `結束逾時，systemQuit ${status}`);
+    assert.ok(code === 0 && signal === null, `結束異常 code=${code} signal=${signal}，systemQuit ${status}`);
+  } finally { controller.abort(); }
   socket.close(); socket = null; child = null;
 }
 try {
