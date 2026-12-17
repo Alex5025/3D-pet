@@ -37,7 +37,7 @@
 
 ## データとセキュリティ
 
-- `runtime-data/`：ローカル profile、PID、実行状態。Git 管理外。
+- 開発版は既定で `runtime_data/app.yaml`、インストール版は製品データディレクトリの `runtime-data/app.yaml` を読み込みます。会話と即時設定はインスタンスごとの `history.sqlite` に保存し、キャラクターは `characters.sqlite` で共有します。
 - `models/`、`motions/`：ローカルアセット。
 - パッケージ版の設定は system `userData` に保存し、実行する agent helper は `extraResources` で asar 外へ配置します。
 - Renderer に Node.js への直接アクセスを与えません。
@@ -47,10 +47,11 @@
 ## 開発コマンド
 
 ```bash
-npm install
+npm ci
 npm run dev
 npm run typecheck
 npm run build
+npm run test:ci
 npm run pack
 npm run dist:win
 npm run dist:mac
@@ -63,6 +64,8 @@ npm run check:secrets
 - `/bubbletest.html`：Markdown、画像、承認、メッセージキュー。
 - `VRM_PET_AGENT_SELFTEST=1`：MockProvider の全経路。
 - `VRM_PET_AGENT_SELFTEST=codex|claude|agy`：実 CLI e2e。サブスクリプション枠を消費します。
+
+デスクトップ検証は PR の作成・更新時と `main` へのプッシュ時に実行します。作業ブランチへのプッシュでは重複実行しません。週次、手動、リリース時の実行にも対応します。
 
 GitHub Actions は macOS／Windows の native runner で各 platform package を作成します。Windows は NSIS x64、macOS は DMG/ZIP を使用し、公開版には Authenticode と Developer ID/notarization が別途必要です。
 

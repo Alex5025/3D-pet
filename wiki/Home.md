@@ -1,8 +1,8 @@
 # 3D-pet Wiki
 
-> A desktop AI engineering team living on macOS.  
-> 住在 macOS 桌面上的 AI 工程團隊。  
-> macOS デスクトップで暮らす AI エンジニアリングチーム。
+> A desktop AI engineering team for macOS and Windows.<br>
+> 住在 macOS 與 Windows 桌面上的 AI 工程團隊。<br>
+> macOS と Windows のデスクトップで暮らす AI エンジニアリングチーム。
 
 3D-pet combines an Electron transparent overlay, VRM characters, and local coding-agent subscriptions. Each pet can be assigned its own project, model, personality, permissions, and conversation session.
 
@@ -17,10 +17,10 @@
 ## Core capabilities
 
 - Multiple independent VRM pets on one desktop.
-- Codex or Claude Code bound to each pet through local CLI subscriptions.
+- Codex, Claude Code or Antigravity bound to each pet through local CLI subscriptions.
 - Project-aware conversations, queued tasks, approval feedback, and a shared control center.
 - Pixel-level click-through, animations, lighting, physics tuning, and power-aware rendering.
 - Traditional Chinese, English, Japanese, and Korean application UI.
 
-Project source and issue tracking live in the main GitHub repository. This Wiki is maintained as a separate Git repository, following GitHub's wiki model.
+[Source and issues](https://github.com/Alex5025/3D-pet) · [Latest release](https://github.com/Alex5025/3D-pet/releases/latest)
 

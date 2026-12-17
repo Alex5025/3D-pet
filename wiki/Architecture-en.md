@@ -37,7 +37,7 @@ Every turn must end with exactly one `done` or `error` event. The bridge handles
 
 ## Data and security
 
-- `runtime-data/` contains local profiles, the PID record, and runtime state; it is not versioned.
+- Development uses `runtime_data/app.yaml` by default. Installed builds use `runtime-data/app.yaml` in the product data directory. Each instance stores chat and live settings in `history.sqlite` and shares character data through `characters.sqlite`.
 - `models/` and `motions/` contain local assets.
 - Packaged settings live under system `userData`; executable agent helpers are kept outside asar through `extraResources`.
 - Renderers do not receive direct Node.js access.
@@ -47,10 +47,11 @@ Every turn must end with exactly one `done` or `error` event. The bridge handles
 ## Development commands
 
 ```bash
-npm install
+npm ci
 npm run dev
 npm run typecheck
 npm run build
+npm run test:ci
 npm run pack
 npm run dist:win
 npm run dist:mac
@@ -63,6 +64,8 @@ npm run check:secrets
 - `/bubbletest.html`: Markdown, images, approvals, and message queues.
 - `VRM_PET_AGENT_SELFTEST=1`: full MockProvider pipeline.
 - `VRM_PET_AGENT_SELFTEST=codex|claude|agy`: real CLI e2e; consumes subscription quota.
+
+Desktop checks run on pull requests and pushes to `main`. Pushing a feature branch does not start a second run. Weekly, manual and release runs remain available.
 
 GitHub Actions builds on native macOS and Windows runners. Windows uses NSIS x64 and macOS uses DMG/ZIP; public releases additionally require Authenticode and Developer ID/notarization.
 

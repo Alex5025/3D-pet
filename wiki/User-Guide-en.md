@@ -4,7 +4,7 @@
 
 Use the Tray or pet context menu to add, switch, rest, wake, or restart pets. Pets assigned to the same workspace are grouped together, and the speech bubble displays the final folder name of the project root.
 
-Resting releases WebGL resources, caches, and the live agent runtime while retaining persistent settings. You can restart only the current pet or restart the complete system through the local PID script.
+Resting cancels the pet’s current task, clears its queue and releases WebGL resources, caches and live agent connections. Saved conversations and session IDs remain available when the pet wakes. Other pets can keep using the shared Codex server. It stops when the last session closes and no session setup or model query is pending. You can restart one pet or the entire app.
 
 ## Working with the AI assistant
 
@@ -58,4 +58,4 @@ The current version releases input focus before hiding the approval UI. If the i
 
 ### System restart fails
 
-Inspect `runtime-data/pet-system-restart.log`. The local script reads `runtime-data/pet-system.pid`, terminates that process, and runs `npm run dev` again.
+For development builds, run `node scripts/data-dir.mjs logs` from the project root. For a custom config, set `VRM_PET_APP_CONFIG` to the same absolute path first. Check `launcher-YYYY-MM-DD.log` and, if you used the restart script, `restart-YYYY-MM-DD.log`.

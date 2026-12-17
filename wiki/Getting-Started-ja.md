@@ -7,7 +7,7 @@
 ## 必要環境
 
 - macOS（Apple Silicon で動作確認済み）または Windows 11 x64
-- Node.js 22 以降
+- Node.js 22.24.0（CI） / 24.15+（24.x） / 26+
 - npm
 - 次のうち少なくとも一つをインストールしてログイン済みであること：
   - OpenAI Codex CLI
@@ -20,9 +20,9 @@ AI 機能はローカル CLI のサブスクリプション認証を利用しま
 ## インストールと起動
 
 ```bash
-git clone <YOUR_GITLAB_PROJECT_URL>
+git clone https://github.com/Alex5025/3D-pet.git
 cd 3D-pet
-npm install
+npm ci
 npm run dev
 ```
 
@@ -58,10 +58,12 @@ npm run dev
 ```bash
 npm run typecheck
 npm run build
-npm run pack
-npm run dist:win
-npm run dist:mac
+npm run test:ci
 ```
+
+インストーラーを作るには macOS で `npm run dist:mac`、Windows で `npm run dist:win` を実行します。
+
+インストーラーは `release/<バージョン>/<プラットフォーム>/` に出力します。ローカルには検証済みの最新リリースだけを残します。自動削除の対象は同じプラットフォームの旧版の展開済みディレクトリだけです。新版のインストーラーとチェックサムを確認してから旧版のパッケージを手動で削除します。
 
 サブスクリプション枠を消費せず agent パイプラインを確認するには：
 

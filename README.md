@@ -24,7 +24,7 @@ macOS 桌面透明疊層上的 VRM 3D 桌寵(Electron + three.js + [@pixiv/three
 - 光影(平行光/點光源/陰影/色溫 1800~12000K)、**逐部位物理晃動強度**(頭髮/衣服/胸部/尾巴,spring bone 物理各自獨立調)、服裝顯示開關(可脫???)
 - VRMA 動作播放、開機預設姿勢、待機動作(勾一組,20~60 秒隨機播放)
 - 功率檔位:閒置節流 + `powerMonitor` 聯動(電池/過熱降頻、鎖屏/睡眠全停、ProMotion 螢幕鎖回 60Hz 設計值)
-- 寵物可「休息」釋放資源(WebGL context/快取/agent session),要用再喚醒
+- 休息會取消該寵物的工作、清空牠的佇列並釋放 WebGL、快取及 Agent 連線。已儲存的對話與 Session ID 會保留，喚醒後可接續。
 
 **AI 助手(對話泡泡)**
 - 每寵綁定 **Codex**(`codex app-server`,JSON-RPC 長駐)、**Claude Code**(CLI spawn)或 **Antigravity**(`agy` CLI spawn,Gemini 3.x/Claude/GPT-OSS 模型;運行模式支援唯讀/計畫/全自動,無審批模式);模型動態清單、推理力度 low~ultra、角色個性注入 system prompt
@@ -55,13 +55,15 @@ Codex 的全自動模式保留 `workspace-write` 沙盒，只自動接受目前�
 ## 需求
 
 - macOS(Apple Silicon 實測)或 Windows 11 x64
-- Node.js 22+
+- Node.js 22.24.0（CI） / 24.15+（24.x） / 26+
 - 要用 AI 功能:[Codex CLI](https://github.com/openai/codex)、[Claude Code](https://claude.com/claude-code) 與/或 [Antigravity](https://antigravity.google)(`agy` CLI)已安裝並登入(訂閱帳號),三家擇一即可
 
 ## 快速開始
 
+[最新發行版](https://github.com/Alex5025/3D-pet/releases/latest) · [Wiki](wiki/Getting-Started-zh-Hant.md)
+
 ```bash
-npm install
+npm ci
 npm run dev     # macOS 與 Windows 共用的開發啟動方式
 ```
 
@@ -128,7 +130,6 @@ npm run build           # 建置 Electron 主程序、預載與介面
 | `VRM_PET_DATA_DIR` | 路徑 | 覆寫本地資料根目錄；設定與 SQLite 在 `runtime_data/`，日誌等在 `3D-pet/instances/`。不隔離共用角色與資產，測試另設 `VRM_PET_SHARED_CHARACTERS` |
 | `VRM_PET_AGENT_SELFTEST` | `1` \| `claude` \| `codex` \| `agy` | Headless 回歸自驗(不開視窗,跑完即退出)。`1`=MockProvider 全鏈自驗,不耗額度;`claude`/`codex`/`agy`=對真 CLI 跑 e2e,**會耗訂閱額度**,顯式觸發才跑 |
 | `VRM_PET_AGENT_MOCK` | `1` | 所有寵物改用假 agent(照腳本吐事件),正常開視窗走完整 UI 鏈路,驗 UI 不耗額度 |
-| `VRM_PET_AGENT_DEBUG` | `1` | 把 agent 子行程的 argv 與收發 payload 印到終端機,除錯串接問題用 |
 | `VRM_PET_PERF_LOG` | `1` | 每 5 秒印 renderer 的 render/rAF 比例(疊層視窗開不了 DevTools,這是唯一的效能觀測通道) |
 
 > `VRM_PET_PERM_SOCKET` / `VRM_PET_PERM_TOKEN` / `VRM_PET_TOOLS_SOCKET` / `VRM_PET_TOOLS_TOKEN` / `VRM_PET_PET_ID` / `VRM_PET_TURN_KEY` 是主程序自動設給 agent 子行程的內部通道(審批與 MCP 寵物工具),**不要手動設定**。
@@ -146,15 +147,18 @@ VRM_PET_DATA_DIR=$(mktemp -d) VRM_PET_AGENT_SELFTEST=claude npm run dev  # 真 c
 VRM_PET_DATA_DIR=$(mktemp -d) VRM_PET_AGENT_SELFTEST=codex npm run dev   # 真 codex e2e(耗訂閱額度)
 VRM_PET_DATA_DIR=$(mktemp -d) VRM_PET_AGENT_SELFTEST=agy npm run dev     # 真 agy(Antigravity)e2e(耗額度)
 VRM_PET_AGENT_MOCK=1 npm run dev                                          # 假 agent 走 UI,不耗額度
-VRM_PET_AGENT_DEBUG=1 npm run dev                                         # dump agent argv/payload
 VRM_PET_PERF_LOG=1 npm run dev                                            # 效能量測(疊層無 DevTools 的通道)
 npm run check:secrets                                                     # 掃描已暫存檔案中的疑似憑證
 npm run check:secrets:all                                                 # 掃描所有 Git 追蹤檔案
 ```
 
+安裝包放在 `release/<版本>/<平台>/`。本機只保留最近一次驗證通過的發行版。打包腳本只會自動清除同平台舊版的解壓目錄。確認新版安裝包與校驗資訊完整後，再手動清理舊版安裝包。
+
+桌面驗證會在 PR 更新和推送至 `main` 時執行。單獨推送功能分支不會再跑一份。另保留每週排程、手動執行與發行流程呼叫。
+
 打包圖示來源為 `build/icon.png`；Electron Builder 會為各平台產生對應格式。公開發行仍需另外設定 Windows Authenticode 與 macOS Developer ID／notarization 憑證。
 
-`npm install` 或 `npm ci` 會透過 `prepare` 將 Git hooks 路徑設為 `.githooks`。提交前會執行密鑰掃描與型別檢查；推送前會執行全量密鑰掃描與完整建置。
+`npm ci` 會透過 `prepare` 將 Git hooks 路徑設為 `.githooks`。檢查範圍見[建置與交付](docs/design/adr/delivery.md)。
 
 瀏覽器驗證頁(dev server 起來後):`/vrmtest.html` 驗渲染(`window.__viewer`)、`/bubbletest.html` 驗泡泡(`window.__bubble`)。
 

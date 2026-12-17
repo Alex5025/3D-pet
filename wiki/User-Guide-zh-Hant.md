@@ -4,7 +4,7 @@
 
 從 Tray 或角色右鍵選單新增、切換、休息或喚醒寵物。相同工作目錄的寵物會歸在同一專案群組；泡泡會顯示專案根目錄最後一層名稱。
 
-「休息」會釋放 WebGL、快取與 agent session runtime；下次喚醒時仍保留持久化設定。也可只重啟目前角色，或用地端 PID 腳本重啟整個寵物系統。
+休息會取消該寵物的工作、清空牠的佇列並釋放 WebGL、快取及 Agent 連線。已儲存的對話與 Session ID 會保留，喚醒後可接續。 其他寵物仍可使用共用的 Codex 服務。最後一個工作階段結束且沒有待處理的連線或模型查詢時，桌寵會關閉該服務。 可單獨重啟一隻寵物，或重啟整個桌寵系統。
 
 ## 與 AI 對話
 
@@ -60,4 +60,4 @@
 
 ### 系統重啟失敗
 
-查看 `runtime-data/pet-system-restart.log`。地端腳本會讀取 `runtime-data/pet-system.pid`，終止舊 PID 後重新執行 `npm run dev`。
+開發版可在專案根目錄執行 `node scripts/data-dir.mjs logs` 查詢日誌位置。若啟動時指定了設定檔，先把 `VRM_PET_APP_CONFIG` 設為相同的絕對路徑。查看 `launcher-YYYY-MM-DD.log`，若使用重啟腳本也請查看 `restart-YYYY-MM-DD.log`。
