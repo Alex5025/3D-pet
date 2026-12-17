@@ -1,7 +1,7 @@
 name: 桌面版驗證
 on:
   push:
-    branches: ['**']
+    branches: [main]
   pull_request:
   schedule:
     - cron: '24 4 * * 1'
@@ -38,7 +38,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
-          node-version: '22.16.0'
+          node-version: '22.24.0'
           cache: npm
       - run: node scripts/check-dependencies.mjs
       - run: npm ci
