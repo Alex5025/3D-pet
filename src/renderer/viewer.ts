@@ -56,8 +56,8 @@ export interface Viewer {
   playVRMA: (buf: ArrayBuffer, lowPower?: boolean) => Promise<void>;
   /** 停止動作,回到靜止姿勢 */
   stopVRMA: () => void;
-  /** 移除這隻寵物的 WebGL 畫布、模型與動畫資源。 */
-  dispose: () => void;
+  /** 立即隱藏並停止渲染，完成 GPU 資源釋放後才兌現。 */
+  dispose: () => Promise<void>;
 }
 
 export interface Lighting {
@@ -748,21 +748,40 @@ export function createViewer(opts: { transparent: boolean; background?: number; 
     return cv.toDataURL('image/png');
   }
 
-  function dispose(): void {
-    if (disposed) return;
+  let disposal: Promise<void> | undefined;
+  function dispose(): Promise<void> {
+    if (disposal) return disposal;
     disposed = true;
     loadSeq++;
     window.removeEventListener('resize', onWindowResize);
+    renderer.domElement.style.display = 'none';
     disposeMixer();
-    if (vrm) {
-      root.remove(vrm.scene);
-      VRMUtils.deepDispose(vrm.scene);
-      vrm = null;
-    }
-    scene.remove(rootMotionCenter);
-    renderer.dispose();
-    renderer.forceContextLoss();
-    renderer.domElement.remove();
+
+    // 讓合成器先提交隱藏畫布的畫面，避免過早銷毀 WebGL 紋理。
+    // 背景視窗可能停幀，逾時後取消尚未執行的回呼。
+    disposal = new Promise<void>((resolve) => {
+      let frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => {
+          clearTimeout(timeout);
+          resolve();
+        });
+      });
+      const timeout = setTimeout(() => {
+        cancelAnimationFrame(frame);
+        resolve();
+      }, 250);
+    }).then(() => {
+      if (vrm) {
+        root.remove(vrm.scene);
+        VRMUtils.deepDispose(vrm.scene);
+        vrm = null;
+      }
+      scene.remove(rootMotionCenter);
+      renderer.dispose();
+      renderer.forceContextLoss();
+      renderer.domElement.remove();
+    });
+    return disposal;
   }
 
   /** 情緒表情(官方 VRMExpressionManager.setValue;vrm.update 每幀套用)。互斥:設新情緒時清掉其他情緒 preset。 */

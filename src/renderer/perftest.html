@@ -26,11 +26,13 @@
       const hud = document.getElementById('hud');
 
       const viewers = [];
+      const events = new AbortController();
       // rAF 幀數統計:每個 viewer 有自己的迴圈,這裡另開一條純計數的迴圈量整體節奏
       let frames = 0;
       let lastMark = performance.now();
       let fps = 0;
       (function tick() {
+        if (events.signal.aborted) return;
         requestAnimationFrame(tick);
         frames++;
         const now = performance.now();
@@ -71,12 +73,23 @@
           const viewer = createViewer({ transparent: true, antialias });
           viewers.push(viewer);
           await viewer.loadFromUrl(modelUrl);
+          if (events.signal.aborted) return;
           // 錯開位置,避免完全重疊(與實際使用情境接近)
           viewer.root.position.set((i % 4) * 1.2 - 1.8, 0, -Math.floor(i / 4) * 1.2);
           viewer.camera.position.z = 6;
         }
         hud.textContent = summary();
         document.body.dataset.ready = 'true';
+      }
+
+      let disposal;
+      function dispose() {
+        if (disposal) return disposal;
+        events.abort();
+        disposal = Promise.all(viewers.splice(0).map(viewer => viewer.dispose())).then(() => {
+          hud.textContent = summary();
+        });
+        return disposal;
       }
 
       window.__perftest = {
@@ -110,7 +123,7 @@
         idle: () => { for (const v of viewers) v.setPowerProfile({ paused: false, idleSkip: 6, idleDelayMs: 0, activeSkip: 1 }); },
         /** 模擬活躍:每幀都喚醒 */
         busy: () => { for (const v of viewers) v.wake(); },
-        dispose: () => { for (const v of viewers) v.dispose(); viewers.length = 0; },
+        dispose,
       };
       window.THREE = THREE;
       void boot();

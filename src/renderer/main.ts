@@ -433,7 +433,7 @@ function removeRuntime(petId: string): void {
   if (timer) clearTimeout(timer);
   saveTimers.delete(petId);
   runtime.bubble.destroy();
-  runtime.viewer.dispose();
+  void runtime.viewer.dispose().catch(() => console.error('VIEWER_DISPOSE_FAILED'));
   runtimes.delete(petId);
   refreshOrderedRuntimes();
 }
