@@ -1,5 +1,7 @@
 # 3D-pet 程式變更與設計決議｜2026-12-04 至 2026-12-06
 
+> 本文保留當時分支的設計與行號。現行工作樹使用 [live_settings 綁定](../design/design-api-mode.md) 與 [v3 啟動設定](../design/runtime-storage-spec.md)。
+
 ## 1. 概述
 
 本次遷移工作位於分支 `pet-projects-migration`，worktree 為 `/Users/alex/PycharmProjects/3D-pet/worktrees/pet-projects-migration`，從 `bc4f172` 開出，HEAD 仍在該提交。主 checkout 位於 `/Users/alex/PycharmProjects/3D-pet`，分支為 `api-experiment`。本機遠端追蹤參照 `origin/api-experiment` 指向 `bc4f172`，其父提交依序為 `1ae0694`、`890dc57`，因此兩筆 12 月 4 日提交都已推送至 origin。
@@ -11,7 +13,7 @@
 | 項目 | 狀態 | 檔案路徑 | 細節描述 |
 |---|---|---|---|
 | OpenAI／Claude API 模式 | 已完成 | `src/main/agent/openaiApiProvider.ts`、`src/main/agent/claudeApiProvider.ts`、`src/main/agent/apiShared.ts` | `1ae0694` 加入兩個實驗 provider、共用串流與工具流程，並串接 IPC、設定頁和模擬測試。 |
-| P0 角色與專案隔離 | 已完成 | `docs/design-api-mode.md:5–14` | `bc4f172` 將 API 與 CLI 同受約束的原則寫入設計文件。角色資料跨實例共用，工作區綁定與對話依實例隔離；表遷移仍待實作。 |
+| P0 角色與專案隔離 | 已完成 | `docs/design/design-api-mode.md:5–14` | `bc4f172` 將 API 與 CLI 同受約束的原則寫入設計文件。角色資料跨實例共用，工作區綁定與對話依實例隔離；表遷移仍待實作。 |
 | 對話索引 | 已完成 | `src/main/historyStore.ts:43` | `bc4f172` 新增 `CREATE INDEX IF NOT EXISTS idx_turns_provider ON turns(provider)`。 |
 | 共用資產根目錄重構 | 已完成 | `src/main/paths.ts:17–34` | 僅見於未提交差異。抽出具名函式並補上對外函式註解；同一角色資料庫路徑仍算出相同資產根目錄。第 86–93 行另有啟動行為變動。 |
 | v4 啟動設定與路徑來源 | 已完成 | `scripts/storage-layout.mjs:27–68`、`src/main/settingsStore.ts:62–95`、`src/main/paths.ts:86–93` | 未提交。磁碟 v4 欄位為 schemaVersion、port、charactersPath、dataDir。移除三個舊路徑環境變數的執行期用途。 |
@@ -62,7 +64,7 @@ Git `--stat`：`21 files changed, 1083 insertions(+), 21 deletions(-)`。
 
 | 檔案路徑 | 新增（+） | 刪除（−） |
 |---|---:|---:|
-| `docs/design-api-mode.md` | 33 | 0 |
+| `docs/design/design-api-mode.md` | 33 | 0 |
 | `package.json` | 1 | 0 |
 | `scripts/test-api-providers.mjs` | 257 | 0 |
 | `src/main/agent/apiShared.ts` | 430 | 0 |
@@ -91,7 +93,7 @@ Git `--stat`：`2 files changed, 12 insertions(+)`。
 
 | 檔案路徑 | 新增（+） | 刪除（−） |
 |---|---:|---:|
-| `docs/design-api-mode.md` | 11 | 0 |
+| `docs/design/design-api-mode.md` | 11 | 0 |
 | `src/main/historyStore.ts` | 1 | 0 |
 | **合計（2 檔）** | **12** | **0** |
 
@@ -104,7 +106,7 @@ Git `--stat`：`37 files changed, 268 insertions(+), 229 deletions(-)`。另有 
 | `README.en.md` | 8 | 10 |
 | `README.ja.md` | 7 | 9 |
 | `README.md` | 8 | 10 |
-| `docs/design-api-mode.md` | 1 | 1 |
+| `docs/design/design-api-mode.md` | 1 | 1 |
 | `docs/DEVLOG.md` | 4 | 0 |
 | `docs/SYSTEM-INVENTORY.md` | 10 | 11 |
 | `package.json` | 1 | 2 |

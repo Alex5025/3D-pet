@@ -1,5 +1,7 @@
 # 3D-pet 語音對話工作摘要（2026-12-04 至 2026-12-06）
 
+> 本文保留當時分支的設計與行號。現行工作樹使用 [live_settings 綁定](../design/design-api-mode.md) 與 [v3 啟動設定](../design/runtime-storage-spec.md)。
+
 ## 1. 概述
 
 12 月 4 日的 API 實驗提交位於主 checkout `/Users/alex/PycharmProjects/3D-pet` 的 `api-experiment` 分支。主 checkout 的 HEAD 與本機記錄的 `origin/api-experiment` 均為 `bc4f172`，包含已推送的 `1ae0694` 與 `bc4f172`。
@@ -11,7 +13,7 @@
 | 項目 | 狀態 | 細節描述 | 涉及檔案 |
 |---|---|---|---|
 | OpenAI 與 Claude API | 已完成 | `1ae0694` 將兩種 API 接入既有 Agent 流程，共改動 21 檔。`apiShared.ts` 共用串流、取消、工具派送、工作區路徑限制及寫檔審批；新增模擬測試指令 `npm run test:api`。 | `src/main/agent/`、`scripts/test-api-providers.mjs`、`package.json` |
-| P0 隔離設計 | 已完成 | `bc4f172` 已記錄 API 與 CLI 都須遵守的分層原則：角色資料跨實例共用，專案綁定隨各自的歷史資料庫隔離。綁定遷移仍待實作。 | `docs/design-api-mode.md` |
+| P0 隔離設計 | 已完成 | `bc4f172` 已記錄 API 與 CLI 都須遵守的分層原則：角色資料跨實例共用，專案綁定隨各自的歷史資料庫隔離。綁定遷移仍待實作。 | `docs/design/design-api-mode.md` |
 | 供應商查詢索引 | 已完成 | `bc4f172` 在建表流程加入 `CREATE INDEX IF NOT EXISTS idx_turns_provider ON turns(provider)`。 | `src/main/historyStore.ts:43` |
 | 共用資產路徑重構 | 已完成 | worktree 未提交差異抽出具名函式 `resolveSharedAssetRoot()`，並為對外的 `createPaths()` 補上註解。模型與動作根目錄的判斷結果不變；同檔另有資料遷移及日誌路徑的行為變更。 | `src/main/paths.ts` |
 | 啟動設定與 dataDir | 已完成 | worktree 已實作、尚未提交。`app.yaml` v4 恰有四個必填欄位：數字 `schemaVersion: 4`、整數 `port`（1024–65535）、絕對路徑 `charactersPath` 與 `dataDir`。v4 拒絕未知鍵及舊 v2 鍵。 | `scripts/storage-layout.mjs` |
@@ -24,13 +26,13 @@
 | Secrets | 討論中 | 提議使用獨立的 `secrets.yaml`，將實檔加入 `.gitignore`，並提供 `secrets.example.yaml`。API 金鑰另有系統鑰匙圈決策，兩者涵蓋的內容仍須釐清；實驗版從主程序環境取得金鑰。 | `secrets.yaml`、`.gitignore`、`secrets.example.yaml` |
 | 停止支援舊版設定 | 討論中 | 刪除 v2、v3 讀寫邏輯，只保留 v4。現行讀取器仍辨識 v1 至 v4，接受舊版專用鍵，且會將 v3 原子寫回為 v4。 | `scripts/storage-layout.mjs` |
 | instances 目錄用途 | 討論中 | 目標是只放行程資訊，不含日誌。現行 worktree 將日誌放在 `instances/logs`，同層也有 `Cache/` 與 `temp/`，仍須調整。 | `scripts/storage-layout.mjs:68` |
-| 綁定資料表衝突 | 討論中 | 第 13 行指定 `history.sqlite.pet_projects`，第 21 行卻指定同一資料庫的 `live_settings.pets[].projects[].agent`。須先統一綁定與工具權限的儲存位置。 | `docs/design-api-mode.md:13`、第 21 行 |
+| 綁定資料表衝突 | 討論中 | 第 13 行指定 `history.sqlite.pet_projects`，第 21 行卻指定同一資料庫的 `live_settings.pets[].projects[].agent`。須先統一綁定與工具權限的儲存位置。 | `docs/design/design-api-mode.md:13`、第 21 行 |
 | 切換 Agent 後的對話 | 討論中 | 種類切換處理器重設模型與力度，提交時仍讀取原 sessionId。疑似把舊 session 送給新 provider，待實機重現。 | `src/renderer/settings.ts` |
-| 角色與專案資料歸屬 | 討論中 | 專案綁定存各自 `history.sqlite` 的 `pet_projects`，不寫進共用 `characters.sqlite`。個性、光影、物理晃動、`vrmPath`、`modelHash` 歸角色層，由開發版與正式版共用。現行首次匯入仍將綁定帶回即時設定。 | `src/main/historyStore.ts`、`docs/design-api-mode.md` |
-| Agent 選擇與 Codex 環境 | 討論中 | 資料模型只存一個 `kind`，UI 分本地 CLI 與 API 兩區。實驗版已增加兩個 API 選項；分區仍待完成。啟動 Codex 前應從子行程環境移除 `OPENAI_*`；設計文件明列金鑰與端點兩鍵，保留主程序環境，並規劃可停用過濾。 | `src/renderer/settings.html`、`docs/design-api-mode.md:20` |
+| 角色與專案資料歸屬 | 討論中 | 專案綁定存各自 `history.sqlite` 的 `pet_projects`，不寫進共用 `characters.sqlite`。個性、光影、物理晃動、`vrmPath`、`modelHash` 歸角色層，由開發版與正式版共用。現行首次匯入仍將綁定帶回即時設定。 | `src/main/historyStore.ts`、`docs/design/design-api-mode.md` |
+| Agent 選擇與 Codex 環境 | 討論中 | 資料模型只存一個 `kind`，UI 分本地 CLI 與 API 兩區。實驗版已增加兩個 API 選項；分區仍待完成。啟動 Codex 前應從子行程環境移除 `OPENAI_*`；設計文件明列金鑰與端點兩鍵，保留主程序環境，並規劃可停用過濾。 | `src/renderer/settings.html`、`docs/design/design-api-mode.md:20` |
 | API 對話與工具權限 | 討論中 | 完整訊息、工具呼叫與結果須存入 `history.sqlite` 新表並保留 30 天；現行完整對話僅存於執行中的 session。每個 API 工具應有獨立開關，預設關閉，隨「寵物＋專案」保存；停用立即生效，每次執行前重查，啟用從下一輪生效。實驗版已預設關閉工具。 | `src/main/agent/`、`src/main/historyStore.ts` |
-| 沙盒與命令執行 | 討論中 | 同專案的寵物共用 Codex sandbox 設定 `<workspace>/.codex/config.toml`；各寵物分別設定權限。API 模式第一版不提供命令執行。 | `docs/design-api-mode.md` |
-| API 金鑰與手機 | 討論中 | 金鑰按供應商在系統層全域管理，使用 Electron `safeStorage` 搭配作業系統鑰匙圈，不存設定檔或資料庫；現行實驗版讀取主程序環境。手機預設遠端連回 Mac 使用 CLI，只有 Mac 離線才直連 API，限用寵物工具。 | `docs/design-api-mode.md` |
+| 沙盒與命令執行 | 討論中 | 同專案的寵物共用 Codex sandbox 設定 `<workspace>/.codex/config.toml`；各寵物分別設定權限。API 模式第一版不提供命令執行。 | `docs/design/design-api-mode.md` |
+| API 金鑰與手機 | 討論中 | 金鑰按供應商在系統層全域管理，使用 Electron `safeStorage` 搭配作業系統鑰匙圈，不存設定檔或資料庫；現行實驗版讀取主程序環境。手機預設遠端連回 Mac 使用 CLI，只有 Mac 離線才直連 API，限用寵物工具。 | `docs/design/design-api-mode.md` |
 | 暫存與快取清理 | 討論中 | 清理舊 `temp/` 中殘留的目錄；現行 `Cache/` 不在 30 天清理範圍內，是否納入仍待決定。 | `scripts/storage-layout.mjs` |
 | Codex 模型分級 | 討論中 | L0 唯讀、不呼叫 Codex；L1 用小模型與 low；L2 用主力模型與 medium；L3 用最強模型與 high。失敗最多升級兩次，並記錄 token 用量。 | Codex 派送策略提案 |
 | 螢幕錄製權限 | 討論中 | macOS 螢幕錄製授權流程仍待實機驗收。 | macOS 桌面端 |

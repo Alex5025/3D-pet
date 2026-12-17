@@ -40,9 +40,9 @@
 
 | 情境 | 是否使用 `ATTACH` | 說明 |
 |---|---|---|
-| **新增／刪除寵物，或設定存檔且角色資料有異動**（`characters.hasChanges === true`） | **必須使用** | 透過 `saveLiveSettings()` 將 `characters.sqlite` 與 `history.sqlite`（`live_settings`）包在同一筆跨庫交易中原子提交，防止當機造成單邊殘留。 |
+| **新增角色並建立綁定，或設定存檔且角色資料有異動**（`characters.hasChanges === true`） | **必須使用** | 透過 `saveLiveSettings()` 將 `characters.sqlite` 與 `history.sqlite`（`live_settings`）包在同一筆跨庫交易中原子提交，防止當機造成單邊殘留。 |
 | **平常對話寫入（`saveTurn`）、開新對話、清理紀錄** | **不得使用** | 只單獨寫入 `history.sqlite`，角色參數直接由記憶體 `Map` 快取讀取。 |
-| **僅修改專案層設定（工作區、Agent 綁定、介面設定）** | **不得使用** | 未更動角色本體（`hasChanges === false`），直接單寫 `history.sqlite`，不觸發 `ATTACH`。 |
+| **僅修改專案層設定（工作區、移除本實例寵物、Agent 綁定、介面設定）** | **不得使用** | 未更動角色本體（`hasChanges === false`），直接單寫 `history.sqlite`，不觸發 `ATTACH`。 |
 
 - **Journal 模式紅線**：因為跨庫 `ATTACH` 交易僅在 `journal_mode = DELETE` + `synchronous = FULL` 下保證跨檔原子恢復，**兩份資料庫皆不可隨意改為 `WAL` 模式**。
 
@@ -54,58 +54,17 @@
 
 ---
 
-## 3. 開發版與正式版並存與 `history.sqlite` 切換策略（已定案）
+## 3. 開發版與正式版隔離
 
-系統支援**開發版與正式版同時啟動**，三類資料採明確分級：
+共用角色資料庫由 `charactersPath` 指定。對話、工作區綁定、即時設定、執行期檔案與連接埠由各實例獨立管理。開發版禁止將設定、資料目錄或歷史庫指向正式版產品資料目錄。不同 worktree 各用一份設定與資料目錄。
 
-| 資料分類 | 共用／隔離規則 | 說明 |
-|---|---|---|
-| **角色資料庫（`characters.sqlite`）** | **一律共用** | 兩邊讀寫同一份，啟動時載入記憶體 `Map` 快取；Schema 升級時仍須遵守第 2 節紅線。 |
-| **歷史與即時設定庫（`history.sqlite`）** | **可選共用／隔離** | 開發版預設使用專案層獨立的 `history.sqlite`；需要真實歷史資料測試時，可透過 `app.yaml` 開關指向正式版 `history.sqlite`（接受測試資料寫入；依賴 `busy_timeout = 5000` 排隊寫入，Schema 升級分支仍禁止直連正式庫）。 |
-| **實例運行環境（`port`、`pid`、`logs`、`Cache`、`temp` 等）** | **一律分開** | 正式版與開發版（及不同 worktree）絕不共用，確保雙開時不搶 port、不互砍 PID、不鎖死 Chromium `userData`。 |
+移除寵物只解除本實例的綁定，保留共用角色、模型和工作區。對話從原始時間起保留 30 天，重新加入不自動回填，不另建 `.trash`。
 
----
+若對話終態寫入失敗，先以檔案權限 `0600` 在實例的 `history.sqlite.pending/` 暫存待寫內容。重啟時先回填再標記中斷，逾期仍按原始時間清理。檔案含對話原文，未另外加密。備份或搬移時與主庫一起處理。
 
-## 4. Runtime Root 完整目錄與參考資料分層（已定案）
+## 4. 啟動設定與資料位置
 
-所有執行期參考資料與運行環境統一歸納於系統資料目錄下，清楚區分 **`shared/`（共用）**、**`runtime-data/`（正式版實例）** 與 **`development-data/`（開發版實例）**，不額外多包 `isolated/` 層級：
-
-```text
-~/Library/Application Support/VRM Pet/   # （Windows 為 %APPDATA%\VRM Pet\）
-├── shared/                              # 【共用層】所有版本固定共用（路徑由程式固定推導，不需寫進 app.yaml）
-│   ├── characters.sqlite                # 角色本體（名稱、個性、光影、物理、vrmPath）
-│   ├── models/                          # VRM 角色模型原檔
-│   └── motions/                         # VRMA 動作原檔
-│
-├── runtime-data/                        # 【正式版實例】安裝版專屬
-│   ├── app.yaml                         # 正式版啟動設定（port）
-│   ├── history.sqlite                   # 正式版對話紀錄與即時設定
-│   └── instances/                       # 正式版運行環境（永遠隔離：pid / logs / Cache / temp）
-│
-└── development-data/                    # 【開發版實例】開發與測試使用（各 worktree 可各自獨立）
-    ├── app.yaml                         # 開發版啟動設定（獨立 port、選填 historyPath 切換開關）
-    ├── history.sqlite                   # 開發版獨立對話歷史（預設使用這份）
-    └── instances/                       # 開發版運行環境（永遠隔離：pid / logs / Cache / temp）
-```
-
-### `app.yaml` 欄位設計與標準範例
-- `charactersPath` 指向所有版本共用的 `shared/characters.sqlite`（固定寫入設定檔，維持單一共享來源）。
-- `devMode` 控制啟動模式；僅當 `devMode: true` 時讀取 `historyPath`，用來決定開發版要使用隔離的 `development-data/history.sqlite`，或切換直連正式版 `runtime-data/history.sqlite`。
-- `port` 與 `dataDir`（對應 `instances/` 內的 `pid`、`logs`、`Cache`、`temp`）每個實例皆各自獨立。
-
-```yaml
-schemaVersion: 4
-port: 5173
-charactersPath: /Users/<user>/Library/Application Support/VRM Pet/shared/characters.sqlite
-dataDir: /Users/<user>/Library/Application Support/VRM Pet/development-data
-devMode: true
-historyPath: /Users/<user>/Library/Application Support/VRM Pet/development-data/history.sqlite
-```
-
-- 註：現行舊版程式碼預設將 `characters.sqlite` 置於 `runtime-data/characters.sqlite` 且尚未加入 `devMode`／`historyPath`；後續重構時再依此規範遷移實作。
-
----
-
-## 5. 後續待定案項目（最後一項）
-
-- [ ] **第 5 項**：啟動設定優先權單一來源定義（`app.yaml` vs. `--app-config` vs. 環境變數 `VRM_PET_DATA_DIR`）
+1. 開發版預設使用 `<worktree>/runtime_data/app.yaml`。如有 `VRM_PET_DATA_DIR`，以該根目錄下的 `runtime_data/app.yaml` 為準。安裝版預設使用第 1 節的 `runtime-data/app.yaml`。
+2. `npm run dev -- --app-config=/absolute/app.yaml` 優先指定現有設定檔，必須提供絕對路徑。開發腳本以 `VRM_PET_APP_CONFIG` 傳遞設定位置，優先於預設根目錄。
+3. 第三版 `app.yaml` 保存 `schemaVersion: 3`、`port`、`charactersPath` 與選填的絕對路徑 `dataDir`。未指定 `dataDir` 時，`history.sqlite` 位於設定檔旁。指定後，歷史庫和實例目錄改在 `dataDir` 下，啟動設定檔位置不變。
+4. 預設實例檔案在根目錄的 `3D-pet/instances/`。指定設定檔或 `dataDir` 時，改用歷史庫旁的 `instances/` 保存日誌、PID、快取及暫存檔。實際解析流程見 [storage-layout.mjs](../../scripts/storage-layout.mjs)。

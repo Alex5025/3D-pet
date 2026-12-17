@@ -93,7 +93,7 @@ npm run dev     # macOS 與 Windows 共用的開發啟動方式
 - 儲存失敗仍會在設定頁顯示錯誤與重試操作。詳細目錄與遷移方式見 [系統架構與資料清單](docs/SYSTEM-INVENTORY.md)。
 
 
-> `.codex/config.toml` 可能包含專案沙盒策略與本機路徑,提交前請確認內容適合分享;憑證、token、API key 不得寫入 repository。
+> `.codex/config.toml` 僅供本機使用，不進版控。新副本參考[代理登記還原步驟](agents/README.md#還原本專案登記)。
 
 ## 主程序模組
 
@@ -117,7 +117,7 @@ npm run build           # 建置 Electron 主程序、預載與介面
 
 自動測試使用隔離資料及假代理，不呼叫真實 AI、不消耗訂閱額度。新增可自動執行的測試時，使用 `scripts/test-*.mjs` 命名即可納入 `npm test`。測試暫存資料位於系統暫存目錄下的 `3D-pet/`。
 
-pre-commit 執行機密、型別及語系鍵檢查；pre-push 執行所有追蹤檔案的機密檢查、`npm test` 與建置。桌面 CI 的 macOS／Windows 工作也包含測試步驟；本次本機驗證為 macOS，Windows 結果仍以 CI 實際執行為準。
+提交前驗證暫存快照。推送前檢查目標分支、實際提交與中間版本的機密，並依變更執行靜態、型別與語系檢查。完整驗證依序執行 `npm run check:quality`、`npm run check:history`、`npm run build` 與 `npm run test:ci`。CI 另有依賴稽核與雙平台打包。
 
 ## 啟動參數(環境變數)
 
@@ -184,7 +184,8 @@ npm run check:secrets:all                                                 # 掃�
 - [tools/README.md](tools/README.md) — 離線模型與動作處理工具說明
 - [docs/DEVLOG.md](docs/DEVLOG.md) — 開發日誌：每個議題的症狀 → 根因 → 處理（含大量 macOS 疊層視窗的平台實證知識）
 - [docs/AGENT-BRIDGE-DESIGN.md](docs/AGENT-BRIDGE-DESIGN.md) — agent 串接架構（AgentProvider 抽象、審批、佇列、MCP 寵物工具）
-- [docs/design-api-mode.md](docs/design-api-mode.md) — API 模式與角色層／專案層隔離設計
+- [文件導覽](docs/README.md)與[架構決策索引](docs/design/adr/README.md)
+- [docs/design/design-api-mode.md](docs/design/design-api-mode.md) — API 模式與角色層／專案層隔離設計
 - [docs/design/runtime-storage-spec.md](docs/design/runtime-storage-spec.md) — 執行期資料與跨平台儲存規範（macOS／Windows 路徑與隔離決策）
 - [docs/SYSTEM-INVENTORY.md](docs/SYSTEM-INVENTORY.md) — 系統盤點：能力清單與資料流（IPC／事件地圖，改了介面請順手更新）
 - [docs/EXTRACT-GUIDE.md](docs/EXTRACT-GUIDE.md) — Unity 遊戲 → VRM／VRMA 抽取教學（僅限個人使用）
@@ -195,8 +196,9 @@ npm run check:secrets:all                                                 # 掃�
 
 ### 本地設定與歷史儲存
 
-- 工作樹設定：`<worktree>/runtime_data/app.yaml`；對話與設定版本：同目錄 `history.sqlite`（若有 journal 檔須一併保存）。
-- 日誌、PID、快取及臨時附件：`<worktree>/3D-pet/instances/`，均不進 Git。只有 Unix socket 路徑超過平台長度限制時，通訊暫存退回 `/tmp/3D-pet/instances/`。
+- 開發版預設讀取 `<worktree>/runtime_data/app.yaml`（v3）。可用 `npm run dev -- --app-config=/absolute/app.yaml` 指定既有設定。選填的 `dataDir` 必須為絕對路徑，預設在設定檔同目錄保存 `history.sqlite`。詳見[儲存規範](docs/design/runtime-storage-spec.md)。
+- 移除寵物只解除本實例綁定。共用角色與工作區保留，原對話仍按 30 天清理，不建立 `.trash`。
+- 預設日誌、PID、快取及臨時附件：`<worktree>/3D-pet/instances/`，均不進 Git。只有 Unix socket 路徑超過平台長度限制時，通訊暫存退回 `/tmp/3D-pet/instances/`。
 - 對話保存最近 30 天，每秒保存串流、結束立即保存；開新對話保留舊歷史，但泡泡只回填目前對話最後一輪。不保存附件二進位或完整工具輸出。
 - 啟動設定以 `app.yaml` 為準，即時設定以 SQLite 為準，不雙向同步。SQLite 保存目前即時設定及前兩次不同版本；共用角色備份與遷移備份不裁剪。
 - 即時變更提交成功後才套用；本地及共用設定以同一 SQLite 交易提交，失敗回滾。開新對話的 Session 清除與對話索引更新也一起提交。

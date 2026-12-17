@@ -11,7 +11,7 @@ metadata:
 ## 啟動前｜完整複製與主代理規則核對
 
 1. **依賴**　已確認的來源與目標根目錄、複製授權。既有專案另參照現況與上次清單。
-   1. 協作檔案包含 [AGENTS.md](../AGENTS.md)、[agents/master-agent.md](master-agent.md)、[agents/README.md](README.md) 及 [.codex/config.toml](../.codex/config.toml)。
+   1. 協作檔案包含 [AGENTS.md](../AGENTS.md)、[agents/master-agent.md](master-agent.md)、[agents/README.md](README.md) 及 [共用登記範本](../codex-kit/.codex/config.toml)。
    2. 若另附專案技能或獨立指南，保留其附檔與必要引用。專業審查角色內建規則，無需配套指南。
    3. 專案協作規則模板為 [AGENTS.md](../AGENTS.md)，主標題為 `# 〔專案名稱〕 專案協作規則`。
 2. **目標**　備妥目標專案的協作檔案，確認主代理讀取本案規則。
@@ -21,7 +21,7 @@ metadata:
 **步驟行動**
 
 1. **在目標主代理啟動前完成複製。** 由開發者或已獲授權的外部準備程序確認來源與目標根目錄，按下列清單將協作規則模板 [AGENTS.md](../AGENTS.md) 與配套檔案依原相對路徑複製到目標根目錄。保留隱藏目錄和原有層級，若另有技能則先留在原位。這項工作不交給尚未啟動的目標主代理或初始化子代理。
-2. **核對複製範圍。** 依原有目錄結構複製 [AGENTS.md](../AGENTS.md)、[.codex/config.toml](../.codex/config.toml)、[agents/master-agent.md](master-agent.md)、[agents/README.md](README.md)。若另附技能、獨立指南或規範，一併保留所需引用。不帶入母版的 `docs/design/project-initialization.md`、使用者設定、憑證、暫存、備份或其他專案的紀錄。已有專案重入時先核對現況與上次清單，保留客製內容和已移存項目，不重複覆蓋。
+2. **核對複製範圍。** 依原有目錄結構複製 [AGENTS.md](../AGENTS.md)、[共用登記範本](../codex-kit/.codex/config.toml)、[agents/master-agent.md](master-agent.md)、[agents/README.md](README.md)。若另附技能、獨立指南或規範，一併保留所需引用。不帶入母版的 `docs/design/project-initialization.md`、使用者設定、憑證、暫存、備份或其他專案的紀錄。已有專案重入時先核對現況與上次清單，保留客製內容和已移存項目，不重複覆蓋。
 3. **專案內優先使用相對路徑。** 文件連結以所在文件的目錄為準。複製後從目標端核對清單與內容，逐一檢查 `AGENTS.md`、`agents/master-agent.md`、`agents/README.md` 及各 `SKILL.md` 的引用，確保專案內引用解析到本案檔案，不回指母版或其他專案。
    所有專案共用 `~/.codex/agents/` 下的子代理定義。`.codex/config.toml` 中的 `config_file` 保留全域路徑，無須建立專案內的角色目錄或複製定義檔。
 4. 從目標根目錄啟動主代理，確認實際讀取該專案的 [AGENTS.md](../AGENTS.md)、[agents/master-agent.md](master-agent.md) 與 [agents/README.md](README.md#唯讀角色與專案指南)。核對 `.codex/config.toml` 的存在與實際載入來源。專案信任狀態會影響設定載入，若未載入須回報差異，不改個人設定。此時不以所有子代理可用作為訪談條件。角色定義檔存在也不代表已能呼叫。
@@ -44,7 +44,7 @@ metadata:
 ## 2. 主代理寫入並回讀設定檔
 
 1. **依賴**　啟動核對紀錄、第一步的範圍與逐項回答，以及開發者授權。
-   1. 依 [AGENTS.md](../AGENTS.md) 核對專案標題，依 [agents/README.md](README.md)、[.codex/config.toml](../.codex/config.toml) 及本次所需的技能與指南核對分派範圍。
+   1. 依 [AGENTS.md](../AGENTS.md) 核對專案標題，依 [agents/README.md](README.md)、[共用登記範本](../codex-kit/.codex/config.toml) 及本次所需的技能與指南核對分派範圍。
    2. 初始化規格書的標題模板為 `# 專案初始化規格書｜〔專案名稱〕`。依本步驟建立或更新目標專案的 `docs/design/project-initialization.md`。母版同名檔只記錄母版決策，不作為新專案的輸入模板。
 2. **目標**　將決策寫入唯一的初始化規格書，回讀後確認專案名稱與可分派範圍。
 3. **產出**　已回讀的 `docs/design/project-initialization.md` 及版次、根目錄 `AGENTS.md` 標題核對結果、所需角色與指南的可用性紀錄。
@@ -58,7 +58,7 @@ metadata:
    1. 只替換上述一級標題中的佔位符，保留正文、規則範例與目錄路徑。標題相符就保留原檔。再次初始化只更新與前次紀錄相符的名稱。遇到自訂、缺少或多個主標題、檔案指向專案外時，保留原件並回報差異。
    2. 實際改名時同步更新既有版次和時間，保留其餘內容。比對前後差異，在規格書回讀紀錄記下名稱與變更範圍。保留啟動前的檔案核對紀錄，後續驗收以此區分授權改名與額外異動。
 4. **依訪談結果決定角色。** 主代理依下列判準核對各服務與模組的回答，記錄範圍及設定授權。沿用 `docs/design/project-initialization.md` 的逐項回答與 [agents/README.md](README.md#唯讀角色與專案指南)，不另建分派表。
-5. **回讀後只檢查本次需要的角色。** 依 `docs/design/project-initialization.md` 列出已授權的工作，對照 [.codex/config.toml](../.codex/config.toml) 的角色登記與 `config_file`，逐項確認執行、規劃與驗收角色。僅檢查這些角色是否可供分派，有使用指南時再核對指南是否來自目標專案且可讀，不啟動子代理。必要技能不等於每次都要呼叫對應角色。未使用的領域免查，無關角色缺漏不阻擋工作。所需角色不可用時，只暫停受影響的工作並記錄缺口，不借用其他專案的角色或指南。
+5. **回讀後只檢查本次需要的角色。** 依 `docs/design/project-initialization.md` 列出已授權的工作，對照 [共用登記範本](../codex-kit/.codex/config.toml) 的角色登記與 `config_file`，逐項確認執行、規劃與驗收角色。僅檢查這些角色是否可供分派，有使用指南時再核對指南是否來自目標專案且可讀，不啟動子代理。必要技能不等於每次都要呼叫對應角色。未使用的領域免查，無關角色缺漏不阻擋工作。所需角色不可用時，只暫停受影響的工作並記錄缺口，不借用其他專案的角色或指南。
 
 ### 角色分派判準
 
@@ -69,7 +69,7 @@ metadata:
 ## 3. 初始化子代理依當次授權分類與建置
 
 1. **依賴**　目標根目錄、第二步已回讀的本案 `docs/design/project-initialization.md` 指定版次、各項授權與可用角色。
-   1. 分派依據為 [AGENTS.md](../AGENTS.md)、[agents/README.md](README.md)、[.codex/config.toml](../.codex/config.toml) 與本流程。初始化執行及三項獨立驗收的全域角色檔依序為 `initial-agent.toml`、`naming-reviewer.toml`、`layout-reviewer.toml`、`testing-reviewer.toml`，路徑依各角色的 `config_file`。
+   1. 分派依據為 [AGENTS.md](../AGENTS.md)、[agents/README.md](README.md)、[共用登記範本](../codex-kit/.codex/config.toml) 與本流程。初始化執行及三項獨立驗收的全域角色檔依序為 `initial-agent.toml`、`naming-reviewer.toml`、`layout-reviewer.toml`、`testing-reviewer.toml`，路徑依各角色的 `config_file`。
    2. 分類與骨架依本步驟及核准的目錄樹。命名、目錄與測試審查各自依內建判準及主代理提供的資料獨立驗收。
    3. 分派沿用原生任務訊息，驗收結果回寫本案規格書，無獨立分派表或驗收模板。
 2. **目標**　依授權處理技能與指南、建置專案，並由獨立角色驗收。

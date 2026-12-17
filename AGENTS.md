@@ -6,7 +6,7 @@
 
 本專案是以 Electron、TypeScript、Three.js 與 `@pixiv/three-vrm` 製作的跨平台（macOS／Windows）VRM 桌面寵物，包含 3D 疊層渲染、對話與多 Agent Bridge、角色與設定管理（SQLite）、多視窗介面（設定、中控面板、桌寵小屋）與多語系支援。
 
-完整架構盤點見 [docs/SYSTEM-INVENTORY.md](docs/SYSTEM-INVENTORY.md)；API 模式與資料分層設計見 [docs/design-api-mode.md](docs/design-api-mode.md)；實作歷程與踩坑紀錄見 [docs/DEVLOG.md](docs/DEVLOG.md)。
+[文件導覽](docs/README.md)與[決策索引](docs/design/adr/README.md)。完整架構盤點見 [docs/SYSTEM-INVENTORY.md](docs/SYSTEM-INVENTORY.md)；API 模式與資料分層設計見 [docs/design/design-api-mode.md](docs/design/design-api-mode.md)；實作歷程與踩坑紀錄見 [docs/DEVLOG.md](docs/DEVLOG.md)。
 
 ## 專案目錄結構與檔案放置規範
 
@@ -46,7 +46,7 @@
 │           └── parts/          # 分卷備份與還原說明（.gitkeep 保留結構）
 ├── out/                        # [不進版控] electron-vite 編譯中繼產物，勿手動修改
 ├── release/                    # [不進版控] electron-builder 發行安裝包（按 <版本>/<平台> 存放）
-├── tmp/                        # [僅 .gitkeep 進版控] 開發期臨時暫存檔，內容全忽略，可隨時清空
+├── tmp/                        # [不進版控] 連至 /tmp/3D-pet/，AI 中間檔放 cache-for-ai/
 ├── worktrees/                  # [不進版控] 本機 Git worktree 工作目錄
 └── node_modules/               # [不進版控] npm 相依套件，勿手動修改
 ```
@@ -61,13 +61,13 @@
    - **Schema 升級相容性紅線**：現行程式透過 `PRAGMA user_version` 檢查版本（不支援的版本會拒絕開啟）。開發分支若要修改 `characters.sqlite` 表結構或升級 `user_version`，**禁止直接連線並升級正式共用庫**；必須先備份舊檔或複製至獨立測試庫驗證，並實作向後相容／遷移與自動備份機制，避免讓正式版無法開啟。
    - 預設操作習慣為開發版與正式版不同時啟動；底層仍保留 `busy_timeout = 5000` 與三方合併機制作為雙實例意外同時寫入的安全網。
    - **SQLite `ATTACH` 與 Journal 模式規則**：
-     - **需使用 `ATTACH` 的情境**：僅當單次操作必須**同時異動 `characters.sqlite`（角色本體）與 `history.sqlite`（`live_settings`）**且要求原子一致時（例如新增／刪除寵物、或設定存檔且 `characters.hasChanges === true`），才由 `saveLiveSettings()` 透過 `ATTACH` 打包成單一跨庫交易提交。
-     - **不可使用 `ATTACH` 的情境**：平常對話寫入（`saveTurn`）、清理紀錄、或只改專案層設定（未更動角色本體）時，一律只單獨操作 `history.sqlite`；只讀角色參數時從記憶體 `Map` 快取讀取。
+     - **需使用 `ATTACH` 的情境**：僅當單次操作必須**同時異動 `characters.sqlite`（角色本體）與 `history.sqlite`（`live_settings`）**且要求原子一致時（例如新增角色並建立綁定，或設定存檔且 `characters.hasChanges === true`），才由 `saveLiveSettings()` 透過 `ATTACH` 打包成單一跨庫交易提交。
+     - **不可使用 `ATTACH` 的情境**：平常對話寫入（`saveTurn`）、清理紀錄、移除本實例的寵物綁定、或只改專案層設定（未更動角色本體）時，一律只單獨操作 `history.sqlite`；只讀角色參數時從記憶體 `Map` 快取讀取。
      - **禁止改為 WAL**：因上述 `ATTACH` 跨庫交易依賴 SQLite 的 `journal_mode = DELETE` + `synchronous = FULL` 保證原子恢復，不可隨意將 `journal_mode` 改為 `WAL`。
 2. **隔離層（開發版與安裝版嚴格分開，各 worktree 獨立）**
    - 包含 `app.yaml`（啟動設定，含 `port`、`charactersPath`、`dataDir`）、`history.sqlite`（對話紀錄與專案層即時設定）以及 `instances/`（`logs`、`pid`、`Cache`、`temp`）。
    - **安裝版路徑**：macOS 為 `~/Library/Application Support/VRM Pet/runtime-data/`；Windows 為 `%APPDATA%\VRM Pet\runtime-data\`。
-   - **開發版路徑**：預設位於工作樹內的 `runtime_data/`，或透過 `app.yaml` 的 `dataDir`（以及 `--app-config`）指向獨立於 Repo 之外的開發資料目錄；開發版**禁止**指向正式版資料目錄。
+   - **開發版路徑**：預設讀取工作樹內的 `runtime_data/app.yaml`（v3），或透過 `app.yaml` 的 `dataDir`（以及 `--app-config`）指向獨立於 Repo 之外的開發資料目錄；開發版**禁止**指向正式版資料目錄。
    - 專案內只追蹤 `runtime_data/README.md`，所有 `.yaml`、`.sqlite`、`-journal`、`.bak` 與暫存檔一律由 `.gitignore` 忽略。
 
 ## 最高原則與平台實證知識（勿改回去）
@@ -98,11 +98,15 @@
 
 ```bash
 npm run start                 # 脫離終端機啟動（日常使用，關終端機不影響桌寵）
-npm run dev                   # electron-vite dev（predev 會先終止殘留行程）
+npm run dev                   # 先解析本次實例設定，再清理殘留開發行程
+npm run dev -- --app-config=/absolute/app.yaml  # 指定現有設定的絕對路徑
 npm run typecheck             # TypeScript 嚴格型別檢查（tsc --noEmit）
 npm run build                 # 建置主程序、預載程序與渲染程序至 out/
 npm run dist:mac / dist:win   # 透過 electron-builder 打包發行至 release/
 
+npm run check:quality         # 機密、格式、靜態規則、型別與語系
+npm run check:history         # Git 歷史機密檢查
+npm run test:ci               # 建置後執行主測試與隔離啟動檢查
 npm run check:i18n            # 檢查四語系翻譯鍵是否一致
 npm run check:secrets         # 檢查暫存區是否誤含機密資料
 npm run test                  # 執行主測試套件
@@ -123,8 +127,9 @@ npm run test:api              # 驗證 OpenAI／Claude API provider
 ## 程式風格與提交規範
 
 - **程式碼風格**：沿用現有 TypeScript 風格（2 空格縮排、單引號、分號、多行結構尾逗號）。變數與函式用 `camelCase`，介面與型別用 `PascalCase`。維持嚴格型別與 `preload` 安全邊界，避免 `any`。
-- **語言**：回覆、註解、文件與 commit 訊息皆使用繁體中文。
-- **Commit 格式**：使用中文前綴簡潔描述結果（如 `功能：`、`修正：`、`重構：`、`介面：`、`文件：`、`測試：`、`發行：`）；每個提交只處理單一目的。
+- **語言**　回覆、註解、文件與提交摘要使用繁體中文，提交前綴可用中文或英文。
+- **提交格式**　每次只處理單一目的，摘要寫明結果。前綴與摘要間使用全形或半形冒號，可接空格。去除尾端空白後，摘要限 1 至 50 個 Unicode 碼點，結尾不得使用 `。` 或 `.`。
+- **共用前綴**　功能／feat、修正／fix、重構／refactor、效能／perf、介面／ui、文件／docs、測試／test、維護／chore、發行／release、還原／revert、更新／update。英文限小寫。自動合併及還原訊息按 [摘要檢查腳本](scripts/check-title.mjs) 判定，`fixup!`、`squash!`、`amend!` 後仍須有合規標題。
 - **敏感資料與資產安全**：禁止提交 API Key、本機專屬路徑、`config.json`、`runtime_data/` 內容、以及大型模型或壓縮檔（個人備份壓縮檔放 `archives/`，由 `.gitignore` 保護）。
 
 ## 規範導入紀錄
@@ -132,4 +137,4 @@ npm run test:api              # 驗證 OpenAI／Claude API provider
 - 導入日期：2026-12-09
 - Git 規範起始提交：`890dc57`
 - 既往不咎：起始提交之前的提交、標籤、分支與已追蹤檔案，以及既有的目錄與 Docker 設定維持現狀，之後的新變更依規範。
-- 特例：提交前綴除規範的九種外，另可使用專案既有的「介面」；已寫入 `.githooks/commit-msg`。
+- 本機掛鉤禁止直接推送 main。請以單一目的的分支發起 PR，合併摘要說明結果。

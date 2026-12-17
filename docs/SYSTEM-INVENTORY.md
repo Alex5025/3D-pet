@@ -224,11 +224,11 @@ flowchart TB
 
 共用角色預設位於產品資料目錄 `VRM Pet/runtime-data/characters.sqlite`。每個角色使用穩定 ID；SHA-256 僅識別 VRM 檔案，不作角色查重。不同角色可使用同一 VRM，各自保存個性、光影、服裝與動作參數。改名、更換 VRM 或切換 AI 模型不改變角色 ID。AI 模型保存在本地專案 Agent 綁定。共用角色沒有工作目錄或 session；預設範例模型位於共用產品資料目錄的 `models/`；舊 `runtime-data/assets/` 檔案與既有角色引用保留。自訂共用角色檔時，模型與動作放在該資料庫同層的 `models/`、`motions/`。
 
-linked worktree 的設定與 SQLite 位於工作樹根目錄的 `runtime_data/`，可用 `node scripts/data-dir.mjs config` 查詢。各自的 `app.yaml`（schemaVersion 3）只保存固定 port 與 `charactersPath`，指向共用 SQLite。其餘即時設定保存在本地 `history.sqlite` 的 `live_settings`；角色名稱是本地清單的顯示快取，完整角色參數只存在共用資料庫。
+linked worktree 的設定與 SQLite 位於工作樹根目錄的 `runtime_data/`，可用 `node scripts/data-dir.mjs config` 查詢。各自的 `app.yaml`（schemaVersion 3）保存 port、`charactersPath` 與選填的絕對路徑 `dataDir`，指向共用 SQLite。其餘即時設定保存在本地 `history.sqlite` 的 `live_settings`；角色名稱是本地清單的顯示快取，完整角色參數只存在共用資料庫。
 
 首次初始化預設複製正式版的專案分配，不繼承 session／對話，角色全部休眠；所有世界引用已存在的共用角色 ID，不再複製個性。`VRM_PET_DATA_DIR` 覆寫本地目錄；`VRM_PET_BASELINE_DIR` 指定首次分配來源；`VRM_PET_SHARED_CHARACTERS` 指定首次初始化使用的共用檔。初始化完成後，以 `app.yaml` 的 `charactersPath` 為準。測試應同時隔離本地目錄和共用角色檔，避免寫到正式資料。
 
-`npm run dev` 顯示實例路徑、port 與設定位置。port 預設 5173，改成 5174 等固定值後重新啟動。Vite 僅綁定 127.0.0.1，撞 port 明確失敗，不自動跳號。predev 不終止既有實例。本地設定及對話不再放在 `/tmp`，刪除工作樹前仍需備份 `runtime_data/`。
+`npm run dev` 顯示實例路徑、port 與設定位置。port 預設 5173，改成 5174 等固定值後重新啟動。Vite 僅綁定 127.0.0.1，啟動腳本先解析 `--app-config`，再清理該實例的殘留開發行程。詳見[啟動設定](design/runtime-storage-spec.md)。本地設定及對話不再放在 `/tmp`，刪除工作樹前仍需備份 `runtime_data/`。
 
 ### 多專案執行
 

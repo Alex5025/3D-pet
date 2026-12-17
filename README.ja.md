@@ -69,7 +69,7 @@ npm run start   # ターミナルから切り離して起動。ターミナル�
 
 模型與動作存放在共用產品資料目錄的 `models/`、`motions/`；本地設定與歷史位置見下節。
 
-> `.codex/config.toml` にはプロジェクトのサンドボックスポリシーやローカルパスが含まれることがあります。コミット前に内容を確認してください。認証情報・トークン・API キーは決してリポジトリに入れないこと。
+> `.codex/config.toml` 僅供本機使用，不進版控。參考[代理登記還原步驟](agents/README.md#還原本專案登記)。
 
 ## 起動パラメータ(環境変数)
 
@@ -115,8 +115,9 @@ VRM_PET_PERF_LOG=1 npm run dev                                            # パ�
 
 ### 本地設定與歷史儲存
 
-- 工作樹設定：`<worktree>/runtime_data/app.yaml`；對話與設定版本：同目錄 `history.sqlite`（含 SQLite 的 WAL／SHM 檔）。
-- 日誌、PID、快取及臨時附件：`<worktree>/3D-pet/instances/`，均不進 Git。只有 Unix socket 路徑超過平台長度限制時，通訊暫存退回 `/tmp/3D-pet/instances/`。
+- 開發版預設讀取 `<worktree>/runtime_data/app.yaml`（v3）。可用 `npm run dev -- --app-config=/absolute/app.yaml` 指定既有設定。選填的 `dataDir` 必須為絕對路徑，預設在設定檔同目錄保存 `history.sqlite`。詳見[儲存規範](docs/design/runtime-storage-spec.md)。
+- 移除寵物只解除本實例綁定。共用角色與工作區保留，原對話仍按 30 天清理，不建立 `.trash`。
+- 預設日誌、PID、快取及臨時附件：`<worktree>/3D-pet/instances/`，均不進 Git。只有 Unix socket 路徑超過平台長度限制時，通訊暫存退回 `/tmp/3D-pet/instances/`。
 - 對話保存最近 30 天，每秒保存串流、結束立即保存；開新對話保留舊歷史，但泡泡只回填目前對話最後一輪。不保存附件二進位或完整工具輸出。
 - `app.yaml` 仍是設定唯一依據；SQLite 只保留前兩次不同版本，不包含目前版本。原有共用角色備份與遷移備份不裁剪。
 - 日誌按 UTC 日分檔，啟動及每日清除超過 30 天的日期檔；同日檔以整日保留。只清理本專案已知日誌檔名。

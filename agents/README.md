@@ -51,5 +51,17 @@ metadata:
 從已備妥協作檔案的目標根目錄啟動，核對[專案協作規則](../AGENTS.md)及本表。先確認檔案與規則，角色可用性按本次設定檔另行核對。單獨從 `agents/` 文件目錄啟動不視為已核對目標專案。
 
 1. 所有專案共用 `~/.codex/agents/` 內的 15 個審查角色與 1 個初始化執行角色。各專案透過自己的代理設定登記所需角色。
-2. [主代理流程](master-agent.md)保留在 `agents/`，供主對話按需讀取。[專案代理設定](../.codex/config.toml)管理多代理總開關和角色登記。日常審查可按當次委託直接分派。初始化時由主代理依本專案的規格書和[角色分派判準](master-agent.md#角色分派判準)選擇本次需要的角色。角色定義留在原位。主代理依開發者的明確要求或適用的專案指引、技能分派工作，透過 Codex 原生機制收取回報。
+2. [主代理流程](master-agent.md)保留在 `agents/`，供主對話按需讀取。[共用登記範本](../codex-kit/.codex/config.toml)管理多代理總開關和角色登記。日常審查可按當次委託直接分派。初始化時由主代理依本專案的規格書和[角色分派判準](master-agent.md#角色分派判準)選擇本次需要的角色。角色定義留在原位。主代理依開發者的明確要求或適用的專案指引、技能分派工作，透過 Codex 原生機制收取回報。
 3. 角色與專案指南分開載入。角色的唯讀分工由角色說明約束，實際可用的工具及權限仍由執行環境決定。詳見 [Codex 子代理說明](https://learn.chatgpt.com/docs/agent-configuration/subagents)。
+
+## 還原本專案登記
+
+1. 從專案根目錄核對[共用登記範本](../codex-kit/.codex/config.toml)。範本登記 15 個審查角色與 1 個初始化角色。各角色的定義放在 `~/.codex/agents/`，乾淨副本不包含這些全域檔案。
+2. 若尚無本機設定，執行 `cp -n codex-kit/.codex/config.toml .codex/config.toml`。已有設定時只合併缺少的角色區塊，保留本機的沙盒、路徑與權限。根目錄的 `.codex/config.toml` 已忽略，禁止提交。
+3. 此專案另有 [transaction_control](../.codex/agents/transaction-control.toml) 實作角色。要啟用時確認本機設定沒有同名登記，再加入下列區塊，路徑相對於本機設定檔。共用的 `transactions_reviewer` 保持唯讀。
+4. 重新從目標專案開啟工作階段，核對實際可用角色。若缺少全域定義，保留缺項紀錄，勿把範本登記視為已載入。
+
+```toml
+[agents.transaction_control]
+config_file = "agents/transaction-control.toml"
+```
