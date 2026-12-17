@@ -5,6 +5,7 @@
     <title>多寵效能量測</title>
     <style>
       html, body { margin: 0; height: 100%; overflow: hidden; background: #202027; }
+      canvas { position: absolute; inset: 0; }
       #hud { position: fixed; top: 8px; left: 8px; z-index: 99; font: 12px monospace; color: #ddd;
              background: rgba(0,0,0,.5); padding: 6px 8px; border-radius: 6px; white-space: pre; }
     </style>
@@ -20,7 +21,7 @@
       import { createViewer } from './viewer.ts';
 
       const query = new URLSearchParams(location.search);
-      const count = Math.max(1, Math.min(12, Number(query.get('pets') ?? 1)));
+      const count = Math.max(1, Math.min(12, Math.trunc(Number(query.get('pets'))) || 1));
       const modelUrl = query.get('model') ?? '/AvatarSample_A.vrm';
       const antialias = query.get('aa') !== '0';
       const hud = document.getElementById('hud');
@@ -74,11 +75,33 @@
           viewers.push(viewer);
           await viewer.loadFromUrl(modelUrl);
           if (events.signal.aborted) return;
-          // 錯開位置,避免完全重疊(與實際使用情境接近)
-          viewer.root.position.set((i % 4) * 1.2 - 1.8, 0, -Math.floor(i / 4) * 1.2);
-          viewer.camera.position.z = 6;
         }
         hud.textContent = summary();
+        // 保留每隻的全螢幕渲染成本，只平移投影中心。所有角色使用同一份模型。
+        const bounds = new THREE.Box3().setFromObject(viewers[0].root, true);
+        const size = bounds.getSize(new THREE.Vector3());
+        const center = bounds.getCenter(new THREE.Vector3());
+        function layout() {
+          const top = Math.min(hud.offsetHeight + 16, innerHeight / 3);
+          const height = innerHeight - top;
+          const cols = Math.min(count, Math.max(1, Math.round(Math.sqrt(count * innerWidth / height))));
+          const rows = Math.ceil(count / cols);
+          const cellWidth = innerWidth / cols;
+          const cellHeight = height / rows;
+          const scale = 1.1 * Math.max(size.x / cellWidth, size.y / cellHeight);
+          viewers.forEach(({ camera, wake }, i) => {
+            const row = Math.floor(i / cols);
+            const rowCount = Math.min(cols, count - row * cols);
+            const x = (i % cols - (rowCount - 1) / 2) * cellWidth;
+            const y = top + (row + 0.5) * cellHeight - innerHeight / 2;
+            const distance = scale * innerHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+            camera.position.set(center.x, center.y, bounds.max.z + distance);
+            camera.setViewOffset(innerWidth, innerHeight, -x, -y, innerWidth, innerHeight);
+            wake();
+          });
+        }
+        layout();
+        window.addEventListener('resize', layout, { signal: events.signal });
         document.body.dataset.ready = 'true';
       }
 
