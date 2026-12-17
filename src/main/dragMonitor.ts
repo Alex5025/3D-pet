@@ -53,23 +53,33 @@ export function createDragMonitor(handlers: { onStart: () => void; onEnd: () => 
   let wanted = true;
   let failures = 0;
 
+  let retry: NodeJS.Timeout | undefined;
+  function retryStart(): void {
+    if (disposed || !wanted) return;
+    if (++failures <= 3) retry = setTimeout(start, 1000 * 2 ** (failures - 1));
+    else console.error('DRAG_MONITOR_UNAVAILABLE');
+  }
+
   function start(): void {
     if (disposed || !wanted || child || process.platform !== 'darwin') return;
-    const proc = spawn('osascript', ['-l', 'JavaScript', '-e', JXA_SCRIPT], { stdio: ['ignore', 'pipe', 'pipe'] });
+    let proc: ChildProcess;
+    try {
+      proc = spawn('/usr/bin/osascript', ['-l', 'JavaScript', '-e', JXA_SCRIPT], { stdio: ['ignore', 'pipe', 'pipe'] });
+    } catch { retryStart(); return; }
     child = proc;
-    proc.stderr?.on('data', () => undefined);
-    createInterface({ input: proc.stdout! }).on('line', (line) => {
-      if (line === 'drag-start') handlers.onStart();
-      else if (line === 'drag-end') handlers.onEnd();
-    });
-    proc.on('exit', () => {
+    const stopped = (): void => {
       if (disposed || child !== proc) return;
       child = null;
-      if (!wanted) return; // setActive(false) 主動停的,不是 crash
-      // 連續掛掉就放棄(拖放接收窗失效,其他功能不受影響),偶發掛掉 5 秒後重啟
-      failures += 1;
-      if (failures <= 5) setTimeout(start, 5_000);
-      else console.log('[drag] 拖曳偵測 helper 連續失敗,已停用(拖放參考檔案需重啟 app)');
+      retryStart();
+    };
+    proc.once('error', stopped);
+    proc.once('exit', stopped);
+    if (!proc.stdout) { stopped(); proc.kill(); return; }
+    proc.stderr?.on('data', () => undefined);
+    createInterface({ input: proc.stdout }).on('line', (line) => {
+      if (child !== proc) return;
+      if (line === 'drag-start') handlers.onStart();
+      else if (line === 'drag-end') handlers.onEnd();
     });
   }
   start();
@@ -79,6 +89,7 @@ export function createDragMonitor(handlers: { onStart: () => void; onEnd: () => 
       if (active === wanted) return;
       wanted = active;
       if (!active) {
+        clearTimeout(retry);
         const proc = child;
         child = null;
         proc?.kill('SIGTERM');
@@ -89,6 +100,7 @@ export function createDragMonitor(handlers: { onStart: () => void; onEnd: () => 
     },
     dispose() {
       disposed = true;
+      clearTimeout(retry);
       wanted = false;
       child?.kill('SIGTERM');
       child = null;

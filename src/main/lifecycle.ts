@@ -39,7 +39,7 @@ export function createLifecycle(deps: LifecycleDeps) {
       app.relaunch();
     } else {
       const scriptPath = join(app.getAppPath(), 'scripts/restart-dev.mjs');
-      const child = spawn('node', [scriptPath, String(process.pid), app.getAppPath()], {
+      const child = spawn(process.env['VRM_PET_NODE'] || process.env['npm_node_execpath'] || 'node', [scriptPath, String(process.pid), app.getAppPath()], {
         cwd: app.getAppPath(), detached: true, stdio: 'ignore', windowsHide: true,
       });
       child.unref();

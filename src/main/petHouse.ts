@@ -1,5 +1,5 @@
-import { BrowserWindow, ipcMain, screen } from 'electron';
-import { readFile } from 'node:fs/promises';
+import { readModelFile } from './modelFile';
+import { app, BrowserWindow, ipcMain, screen } from 'electron';
 import { join } from 'node:path';
 import type { PetProfile } from './runtimeTypes';
 
@@ -29,10 +29,11 @@ export function createPetHouse(deps: HouseDeps) {
     if (process.platform !== 'darwin') return;
     ipcMain.handle('get-pet-house-model', async (event, id: string) => {
       const pet = deps.pets.get(id);
-      if (event.sender !== house?.webContents || !pet || pet.enabled) return null;
+      if (!event.senderFrame || event.senderFrame !== event.sender.mainFrame || event.sender !== house?.webContents || !pet || pet.enabled) return null;
       const saved = deps.appearance(id);
       if (!saved && pet.characterId) return null;
-      const bytes = await readFile(saved?.path ?? pet.vrmPath ?? deps.defaultVrmPath());
+      const bytes = await readModelFile(saved?.path ?? pet.vrmPath ?? deps.defaultVrmPath()).catch(() => null);
+      if (!bytes) return null;
       return { bytes: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), wardrobe: saved?.wardrobe ?? pet.wardrobe ?? {} };
     });
     house = new BrowserWindow({
@@ -48,7 +49,7 @@ export function createPetHouse(deps: HouseDeps) {
     house.once('ready-to-show', () => house?.showInactive());
     locate();
     screen.on('display-metrics-changed', locate);
-    const dev = process.env['ELECTRON_RENDERER_URL'];
+    const dev = !app.isPackaged && process.env['ELECTRON_RENDERER_URL'];
     const loading = dev ? house.loadURL(`${dev}/petHouse.html`) : house.loadFile(join(__dirname, '../renderer/petHouse.html'));
     void loading.catch(error => console.error('[pet-house]', error));
   }

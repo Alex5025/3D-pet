@@ -1,7 +1,8 @@
+import { readModelFile } from './modelFile';
 import type { BrowserWindow } from 'electron';
 import { createResourceScope } from './resourceScope';
 import { join } from 'node:path';
-import { readFile, stat } from 'node:fs/promises';
+import { stat } from 'node:fs/promises';
 
 /* 外觀相關的 IPC 註冊(位置/光影/晃動/服裝/頭像/預設姿勢/模型讀檔)。
  * 從 index.ts 的 whenReady 巨型閉包抽出來:這組的依賴最單純——
@@ -96,14 +97,15 @@ export function registerAppearanceIpc<
    * mtime 變了就重讀;開機潮過後(30s 無新請求)整批釋放,不長駐大 buffer。 */
   const vrmReadCache = new Map<string, { mtimeMs: number; data: Promise<Buffer> }>();
   let vrmCacheSweep: NodeJS.Timeout | null = null;
-  ipcMain.handle('get-boot-vrm', async (_event, id: string) => {
+  ipcMain.handle('get-boot-vrm', async (event, id: string) => {
+    if (!event.senderFrame || event.senderFrame !== event.sender.mainFrame || event.sender !== overlay()?.webContents) return null;
     const profile = getPet(id);
     if (!profile) return null;
     const path = profile.vrmPath ?? defaultVrmPath();
     try {
       const mtimeMs = (await stat(path)).mtimeMs;
       const hit = vrmReadCache.get(path);
-      const entry = hit && hit.mtimeMs === mtimeMs ? hit : { mtimeMs, data: readFile(path) };
+      const entry = hit && hit.mtimeMs === mtimeMs ? hit : { mtimeMs, data: readModelFile(path) };
       vrmReadCache.set(path, entry);
       if (vrmCacheSweep) clearTimeout(vrmCacheSweep);
       vrmCacheSweep = setTimeout(() => vrmReadCache.clear(), 30_000);
@@ -114,11 +116,12 @@ export function registerAppearanceIpc<
     }
   });
 
-  ipcMain.handle('get-default-pose', async (_event, id: string) => {
+  ipcMain.handle('get-default-pose', async (event, id: string) => {
+    if (!event.senderFrame || event.senderFrame !== event.sender.mainFrame || event.sender !== overlay()?.webContents) return null;
     const file = getPet(id)?.defaultPose;
-    if (!file) return null;
+    if (!file || /[\\/]/.test(file)) return null;
     try {
-      return await readFile(join(motionsDir(), file));
+      return await readModelFile(join(motionsDir(), file), true);
     } catch {
       return null;
     }

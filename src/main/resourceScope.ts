@@ -1,3 +1,4 @@
+import { recordRequest, traceRequest } from './diagnostics';
 import { ipcMain } from 'electron';
 
 /** 每個模組只移除自己註冊的資源，清理可重複呼叫。 */
@@ -52,7 +53,26 @@ export function createResourceScope() {
         add(() => { ipcMain.removeListener(...args); });
       },
       handle(...args: Parameters<typeof ipcMain.handle>): void {
-        ipcMain.handle(...args);
+        const [channel, handler] = args;
+        ipcMain.handle(channel, (event, ...params) => traceRequest(() => {
+          const start = performance.now();
+          const success = (value: unknown) => {
+            const stringError = typeof value === 'string' && !!value &&
+              ['open-runtime-folder', 'open-workspace', 'character-storage-retry'].includes(channel);
+            recordRequest(start, stringError || !!value && typeof value === 'object' &&
+              (('ok' in value && !value.ok) || ('status' in value && value.status === 'failed')));
+            return value;
+          };
+          const failure = (): never => {
+            recordRequest(start, true);
+            console.error('IPC_REQUEST_FAILED');
+            throw new Error('IPC_REQUEST_FAILED');
+          };
+          try {
+            const result: unknown = handler(event, ...params);
+            return result instanceof Promise ? result.then(success, failure) : success(result);
+          } catch { return failure(); }
+        }));
         add(() => ipcMain.removeHandler(args[0]));
       },
     },
