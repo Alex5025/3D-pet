@@ -1,3 +1,4 @@
+import { cliProcessOptions, stopCli, stopCliSync } from './cliProcess';
 import { cliEnvironment, resolveCli } from '../cliEnvironment';
 import { agentTempDirectory } from '../runtimeStorage';
 import { spawn, type ChildProcess } from 'node:child_process';
@@ -45,15 +46,6 @@ class EventQueue {
       this.wake = null;
     }
   }
-}
-
-
-function killGracefully(child: ChildProcess): void {
-  child.kill('SIGTERM');
-  const hardKill = setTimeout(() => {
-    if (!child.killed || child.exitCode === null) child.kill('SIGKILL');
-  }, 1000);
-  child.once('exit', () => clearTimeout(hardKill));
 }
 
 // 只清理本程式產生、且擁有行程已不存在的設定。PID 已重用時保留檔案。
@@ -241,7 +233,7 @@ export function createClaudeProvider(hub: PetToolsHub | null = null): AgentProvi
         const isRealId = !sessionId.startsWith('pending-');
         if (isRealId) args.push('--resume', sessionId);
 
-        const child = spawn(executable, args, { cwd: workdir, env, stdio: ['pipe', 'pipe', 'pipe'] });
+        const child = spawn(executable, args, { ...cliProcessOptions, cwd: workdir, env, stdio: ['pipe', 'pipe', 'pipe'] });
         running.set(sessionId, child);
         queueByChild.set(child, queue);
         if (turnKey) approvalQueues.set(turnKey, queue);
@@ -345,11 +337,11 @@ export function createClaudeProvider(hub: PetToolsHub | null = null): AgentProvi
       const child = running.get(sessionId);
       if (child) {
         cancelRequested.add(child);
-        killGracefully(child);
+        void stopCli(child);
         // 強制終結保險(e2e 實證的坑):SIGKILL 死了行程,但 claude 孤兒化的 MCP 子行程
         // 若繼承了 stdio fd,close 事件永遠不來 → queue 不終結 → turn 卡死。2.5 秒
         // (SIGTERM 1s 寬限 + 緩衝)後 close 還沒處理就直接收隊;之後 close 真來也無害。
-        setTimeout(() => {
+        const fallback = setTimeout(() => {
           if (running.get(sessionId) !== child) {
             return;
           }
@@ -358,6 +350,7 @@ export function createClaudeProvider(hub: PetToolsHub | null = null): AgentProvi
           queue?.push({ kind: 'done', ok: false });
           queue?.end();
         }, 2_500);
+        child.once('close', () => clearTimeout(fallback));
       }
     },
     async respondApproval(sessionId, requestId, allow, feedback) {
@@ -375,17 +368,17 @@ export function createClaudeProvider(hub: PetToolsHub | null = null): AgentProvi
     async closeSession(sessionId) {
       // claude 無常駐行程,關 session = 殺掉還在跑的 turn(session 檔在磁碟,resume 不受影響)
       const child = running.get(sessionId);
-      if (child) killGracefully(child);
+      if (child) await stopCli(child);
       sessions.delete(sessionId);
     },
     async dispose() {
-      for (const child of new Set(running.values())) killGracefully(child);
+      await Promise.all([...new Set(running.values())].map(stopCli));
       running.clear();
       permServer?.close();
       try { rmSync(permDir, { recursive: true, force: true }); } catch { /* tmp 檔,留著無害 */ }
     },
     shutdownSync() {
-      for (const child of new Set(running.values())) child.kill('SIGTERM');
+      for (const child of new Set(running.values())) stopCliSync(child);
       running.clear();
       permServer?.close();
       try { rmSync(permDir, { recursive: true, force: true }); } catch { console.warn('[claude] CONFIG_CLEANUP'); }

@@ -1,3 +1,4 @@
+import { cliProcessOptions, stopCli, stopCliSync } from './cliProcess';
 import { cliEnvironment, resolveCli } from '../cliEnvironment';
 import { agentTempDirectory } from '../runtimeStorage';
 import { spawn, type ChildProcess } from 'node:child_process';
@@ -50,14 +51,6 @@ class EventQueue {
   }
 }
 
-function killGracefully(child: ChildProcess): void {
-  child.kill('SIGTERM');
-  const hardKill = setTimeout(() => {
-    if (!child.killed || child.exitCode === null) child.kill('SIGKILL');
-  }, 1000);
-  child.once('exit', () => clearTimeout(hardKill));
-}
-
 const EFFORT_SUFFIXES = ['low', 'medium', 'high'] as const;
 
 export function createAgyProvider(): AgentProvider {
@@ -65,6 +58,7 @@ export function createAgyProvider(): AgentProvider {
   const sessions = new Map<string, { workdir: string; petId?: string }>();
   /** 進行中 turn 的子行程,鍵 = handle;init 拿到真 id 後補別名(cancel 用哪個 id 都找得到)。 */
   const running = new Map<string, ChildProcess>();
+  const modelQueries = new Set<ChildProcess>();
   const cancelRequested = new WeakSet<ChildProcess>();
   /** child → 該 turn 的事件佇列:cancel 的強制終結保險用(close 可能被孤兒子行程佔住 stdio 而不觸發)。 */
   const queueByChild = new WeakMap<ChildProcess, EventQueue>();
@@ -158,7 +152,7 @@ export function createAgyProvider(): AgentProvider {
         : '';
       args.push('--print', contextPrefix + (text || t('prompt.readImages')) + imagePrompt);
 
-      const child = spawn(resolveCli('agy'), args, { cwd: workdir, env: cliEnvironment(), stdio: ['pipe', 'pipe', 'pipe'] });
+      const child = spawn(resolveCli('agy'), args, { ...cliProcessOptions, cwd: workdir, env: cliEnvironment(), stdio: ['pipe', 'pipe', 'pipe'] });
       running.set(sessionId, child);
       queueByChild.set(child, queue);
       let realSessionId = sessionId;
@@ -251,16 +245,17 @@ export function createAgyProvider(): AgentProvider {
       const child = running.get(sessionId);
       if (child) {
         cancelRequested.add(child);
-        killGracefully(child);
+        void stopCli(child);
         // 強制終結保險(承 claudeProvider 的 e2e 實證坑):孤兒子行程佔住 stdio 時 close 不來,
         // 2.5 秒後 close 還沒處理就直接收隊;之後 close 真來也無害。
-        setTimeout(() => {
+        const fallback = setTimeout(() => {
           if (running.get(sessionId) !== child) return;
           running.delete(sessionId);
           const queue = queueByChild.get(child);
           queue?.push({ kind: 'done', ok: false });
           queue?.end();
         }, 2_500);
+        child.once('close', () => clearTimeout(fallback));
       }
     },
     async respondApproval() {
@@ -269,17 +264,17 @@ export function createAgyProvider(): AgentProvider {
     async closeSession(sessionId) {
       // agy 無常駐行程,關 session = 殺掉還在跑的 turn(conversation 在磁碟,--conversation 不受影響)
       const child = running.get(sessionId);
-      if (child) killGracefully(child);
+      if (child) await stopCli(child);
       sessions.delete(sessionId);
       appliedContext.delete(sessionId);
     },
     async dispose() {
-      for (const child of new Set(running.values())) killGracefully(child);
+      await Promise.all([...new Set([...running.values(), ...modelQueries])].map(stopCli));
       running.clear();
       try { rmSync(imageDir, { recursive: true, force: true }); } catch { /* tmp 檔,留著無害 */ }
     },
     shutdownSync() {
-      for (const child of new Set(running.values())) child.kill('SIGTERM');
+      for (const child of new Set([...running.values(), ...modelQueries])) stopCliSync(child);
       running.clear();
     },
     async listModels() {
@@ -287,10 +282,12 @@ export function createAgyProvider(): AgentProvider {
       // 三檔位齊的摺疊成「基底模型 + efforts」,其餘原樣列出(靠 --effort 旗標)。
       // stdin 必須 'ignore':掛著的 pipe 會讓 agy models 等輸入直到逾時(實測)。
       const stdout = await new Promise<string>((resolve, reject) => {
-        const child = spawn(resolveCli('agy'), ['models'], { env: cliEnvironment(), stdio: ['ignore', 'pipe', 'pipe'] });
+        const child = spawn(resolveCli('agy'), ['models'], { ...cliProcessOptions, env: cliEnvironment(), stdio: ['ignore', 'pipe', 'pipe'] });
+        modelQueries.add(child);
+        child.once('close', () => modelQueries.delete(child));
         let out = '';
         const timer = setTimeout(() => {
-          child.kill('SIGKILL');
+          stopCliSync(child);
           reject(new Error('agy models timeout'));
         }, 10_000);
         child.stdout.on('data', (chunk) => (out += String(chunk)));

@@ -91,10 +91,13 @@ try {
   const restoreLogging = api.installRuntimeLogging();
   try {
     console.error('[fixture] private-prompt', 'test-token');
+    console.warn('[agent]', 'SHUTDOWN_FAILED');
     api.recordRequest(performance.now() - 100, true);
     api.recordRequest(performance.now() - 20, false);
   } finally { restoreLogging(); }
   const log = await readFile(join(api.runtimeLayout().logs, `main-${new Date().toISOString().slice(0, 10)}.log`), 'utf8');
+  assert.match(log, /\[error\] \[fixture\]/);
+  assert.match(log, /\[warn\] \[agent\] SHUTDOWN_FAILED/);
   assert.doesNotMatch(log, /private-prompt|test-token/);
   assert.match(log, /IPC total=2 recent=2 errorRate=0.5000 p95ms=\d+ p99ms=\d+/);
   const defaults = new Proxy({}, { get: () => () => undefined });
@@ -259,19 +262,35 @@ try {
   windows.setInputMode(true); windows.setInteractive(true); windows.syncOverlayMouseEvents();
   assert.equal(overlay.ignoreMouse, false);
   const originalTimer = globalThis.setTimeout;
+  const originalClear = globalThis.clearTimeout;
+  const originalError = console.error;
+  const overlayErrors = [];
   try {
-    const timers = [];
-    globalThis.setTimeout = (callback, delay) => { timers.push({ callback, delay }); };
+    const timers = new Set();
+    console.error = (...args) => overlayErrors.push(args);
+    globalThis.setTimeout = (callback, delay) => {
+      const handle = { callback, delay };
+      timers.add(handle);
+      return handle;
+    };
+    globalThis.clearTimeout = handle => { timers.delete(handle); };
     for (const expected of [1000, 2000, 4000, null]) {
       overlay.reloaded = false;
       overlay.webContents.emit('render-process-gone', {}, { reason: 'test' });
       assert.equal(overlay.reloaded, false);
-      const timer = timers.shift();
+      assert.equal(timers.size, expected === null ? 0 : 1);
+      const [timer] = timers;
+      timers.delete(timer);
       assert.equal(timer?.delay ?? null, expected);
       timer?.callback();
       assert.equal(overlay.reloaded, expected !== null);
     }
-  } finally { globalThis.setTimeout = originalTimer; }
+    assert.deepEqual(overlayErrors, [...Array(4).fill(['OVERLAY_CRASH']), ['OVERLAY_RETRY_EXHAUSTED']]);
+  } finally {
+    globalThis.setTimeout = originalTimer;
+    globalThis.clearTimeout = originalClear;
+    console.error = originalError;
+  }
   assert.equal(overlay.ignoreMouse, true);
   assert.equal(overlay.focusable, false);
   overlay.destroy();
@@ -335,9 +354,12 @@ try {
   await writeFile(join(runtime, 'app.yaml'), YAML.stringify({ schemaVersion: 2, initialized: true, port: 52749,
     charactersPath, selectedPetId: 'fox', pets: [{ id: 'fox', name: '測試角色', enabled: true,
       workspacePath: project, projects: [{ workspacePath: project }] }] }));
+  const closing = Promise.withResolvers();
+  const started = Promise.withResolvers();
   const characterService = api.createCharacters(new Proxy({
     history: undefined, configPath: join(runtime, 'app.yaml'), runtimeDataDir: () => runtime, defaultVrmPath: () => model, modelsDir: () => scratch,
-    bridge: null, win: null, settingsWin: null, controlWin: null,
+    bridge: { closePetSession(id) { started.resolve(id); return closing.promise; } },
+    win: null, settingsWin: null, controlWin: null,
   }, { get(target, key) { return key in target ? target[key] : defaults[key]; } }));
   characterService.prepareStore(); await characterService.loadConfig();
   await characterService.initializeCharacters();
@@ -346,7 +368,13 @@ try {
   characterService.updatePet('fox', { persona: '即時更新' });
   const observer = new api.CharacterStore(charactersPath); observer.loadForWake();
   assert.equal(observer.get('fox').parameters.persona, '即時更新');
-  await characterService.setPetEnabled('fox', false);
+  let settled = false;
+  const sleeping = characterService.setPetEnabled('fox', false).then(() => { settled = true; });
+  assert.equal(await started.promise, 'fox');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(settled, false);
+  closing.resolve();
+  await sleeping;
   assert.equal(characterService.getPet('fox').characterReady, false);
   stored.characters[0].parameters.persona = '外部個性';
   observer.update('fox', stored.characters[0].parameters); observer.flush();
@@ -390,7 +418,12 @@ try {
     closeWindows() { order.push('windows'); },
   });
   lifecycle.start(); lifecycle.start();
-  lifecycle.shutdownSync(); lifecycle.shutdownSync(); lifecycle.dispose();
+  const cleanupErrors = [];
+  try {
+    console.error = (...args) => cleanupErrors.push(args);
+    lifecycle.shutdownSync(); lifecycle.shutdownSync();
+  } finally { console.error = originalError; lifecycle.dispose(); }
+  assert.deepEqual(cleanupErrors, [['CLEANUP_BACKGROUND_FAILED']]);
   assert.deepEqual(order, ['background', 'agents', 'save', 'windows']);
   assert.equal(api.app.listenerCount('before-quit'), 0);
   console.log('通過：IPC 契約、重複註冊／清理、視窗重新授權、崩潰恢復、省電監聽、動作 watcher 與結束儲存');

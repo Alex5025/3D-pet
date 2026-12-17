@@ -262,12 +262,10 @@ export function createCharacters(deps: CharactersDeps) {
     }
     Object.assign(profile, patch, { id: profile.id });
     if (!persistConfigSync()) return null;
-    // 「休息 → 釋放快取 + 關 agent session」是 disable 的固有副作用:集中在這唯一變更點,
-    // 不管來自選單、設定面板或未來任何路徑都一致(避免各處各記一份)。
+    // 休息後立即停止派工，session 由 setPetEnabled 等待關閉。
     if (patch.enabled === false) {
       releasePetCaches(id);
       deps.clearChatQueue?.(id); // 休息 = 放下手邊任務,排隊中的一併清掉(公用池不受影響)
-      void deps.bridge?.closePetSession(id);
     } else if (patch.enabled === true) {
       deps.dispatchAll?.(); // 喚醒的寵物可以去領公用池的單
     }
@@ -317,6 +315,7 @@ export function createCharacters(deps: CharactersDeps) {
       } else if (!enabled) {
         if (!updatePet(id, { enabled: false })) return null;
         profile.characterReady = false;
+        await deps.bridge?.closePetSession(id);
       }
       persistConfigSync();
       sendPetProfiles();
@@ -504,13 +503,15 @@ export function createCharacters(deps: CharactersDeps) {
   async function restartPet(petId: string): Promise<void> {
     const profile = getPet(petId);
     if (!profile?.enabled) return;
+    let timer: NodeJS.Timeout | undefined;
     try {
       // provider 正在等待外部程序時 close 可能拖很久；角色重建不可被它無限卡住。
       await Promise.race([
         deps.bridge?.closePetSession(petId) ?? Promise.resolve(),
-        new Promise<void>((resolve) => scope.timeout(resolve, 2_000)),
+        new Promise<void>((resolve) => { timer = scope.timeout(resolve, 2_000); }),
       ]);
     } finally {
+      if (timer) scope.clearTimeout(timer);
       deps.win?.webContents.send('pet-runtime-restart', petId);
     }
   }

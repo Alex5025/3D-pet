@@ -31,7 +31,7 @@ export function installRuntimeLogging(): () => void {
       originals[level](code);
       const trace = currentTrace();
       const reason = code === '[agent]' && typeof args[1] === 'string' &&
-        /^(?:(?:CANCEL|CLOSE|DISPOSE|RESUME)_FAILED|AGENT_MODELS_(?:ENDPOINT|TIMEOUT|HTTP_\d{3}|FAILED))$/.test(args[1])
+        /^(?:(?:CANCEL|CLOSE|DISPOSE|RESUME|SHUTDOWN)_FAILED|AGENT_MODELS_(?:ENDPOINT|TIMEOUT|HTTP_\d{3}|FAILED))$/.test(args[1])
         ? ' ' + args[1] : '';
       write(level, code + reason + (trace ? ' trace=' + trace : ''));
     };

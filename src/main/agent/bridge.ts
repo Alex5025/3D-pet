@@ -54,6 +54,8 @@ interface PetAgentState {
   closed?: boolean;
   fail?: (message: string) => void;
   finished?: Promise<void>;
+  controller?: AbortController;
+  cleanup?: Promise<void>;
   /** 有審批請求掛著等使用者點頭:看門狗暫停計時(等人不是卡死)。 */
   awaitingApproval: boolean;
   /** 掛著的審批內容(中控面板晚開窗要能拿到 description;回覆或 turn 終結時清空)。 */
@@ -93,6 +95,15 @@ export function createAgentBridge(deps: AgentBridgeDeps): AgentBridge {
     return state;
   }
 
+  async function closeState(key: string, state: PetAgentState): Promise<void> {
+    const provider = deps.providers[state.kind];
+    state.controller?.abort();
+    if (state.running && state.sessionId) await provider.cancel(state.sessionId).catch(() => warn('CANCEL_FAILED'));
+    await state.finished;
+    if (state.sessionId) await provider.closeSession(state.sessionId).catch(() => warn('CLOSE_FAILED'));
+    states.delete(key);
+  }
+
   async function runTurn(petId: string, text: string, images: ChatImage[], workspacePath?: string): Promise<void> {
     const profile = deps.getPet(petId, workspacePath);
     if (!profile) { deps.send(petId, { kind: 'error', message: '角色或專案綁定已失效' }, workspacePath); return; }
@@ -115,6 +126,8 @@ export function createAgentBridge(deps: AgentBridgeDeps): AgentBridge {
 
     const state = stateFor(petId, kind, profile.workspacePath);
     state.running = true;
+    state.controller = new AbortController();
+    const { signal } = state.controller;
     let finish!: () => void;
     state.finished = new Promise<void>((resolve) => { finish = resolve; });
     let terminated = false; // 保證每 turn 恰一個終結事件(done 或 error)
@@ -144,19 +157,20 @@ export function createAgentBridge(deps: AgentBridgeDeps): AgentBridge {
         emit({ kind: 'error', message: t('agent.timeout') });
       }
     }, 5_000);
+    signal.addEventListener('abort', () => clearInterval(watchdog), { once: true });
 
     try {
       if (!state.sessionId) {
         const resumeId = profile.agent?.kind === kind ? profile.agent?.sessionId : undefined;
         try {
-          state.sessionId = await provider.startSession({ workdir: profile.workspacePath, resumeId, persona: profile.persona, petId, permission: profile.agent?.permission });
+          state.sessionId = await provider.startSession({ signal, workdir: profile.workspacePath, resumeId, persona: profile.persona, petId, permission: profile.agent?.permission });
         } catch (error) {
           if (resumeId) {
             // resume 失敗策略:清掉舊 id、開全新 session(設計 §8 定案)
             if (state.closed || terminated) return;
             warn('RESUME_FAILED');
             deps.updatePet(petId, { agent: { ...profile.agent, kind, sessionId: undefined } }, profile.workspacePath);
-            state.sessionId = await provider.startSession({ workdir: profile.workspacePath, persona: profile.persona, petId, permission: profile.agent?.permission });
+            state.sessionId = await provider.startSession({ signal, workdir: profile.workspacePath, persona: profile.persona, petId, permission: profile.agent?.permission });
           } else {
             throw error;
           }
@@ -165,6 +179,7 @@ export function createAgentBridge(deps: AgentBridgeDeps): AgentBridge {
       if (state.closed || terminated) return;
       // startSession 回傳的是 handle,不持久化;真 id 只從 session 事件回存
       const turnOpts = {
+        signal,
         model: profile.agent?.model,
         effort: profile.agent?.effort,
         persona: profile.persona,
@@ -201,6 +216,7 @@ export function createAgentBridge(deps: AgentBridgeDeps): AgentBridge {
     } finally {
       emit({ kind: 'done', ok: false });
       clearInterval(watchdog);
+      state.controller = undefined;
       state.running = false;
       state.awaitingApproval = false;
       state.pendingApproval = null; // turn 終結 = 審批必然已了結或作廢
@@ -265,13 +281,9 @@ export function createAgentBridge(deps: AgentBridgeDeps): AgentBridge {
       try {
         const targets = [...states.entries()].filter(([, s]) => s.petId === petId && (!workspacePath || s.workspacePath === workspacePath));
         for (const [, state] of targets) state.closed = true;
-        await Promise.all(targets.map(async ([key, state]) => {
-          if (state.sessionId) {
-            if (state.running) await deps.providers[state.kind].cancel(state.sessionId).catch(() => warn('CANCEL_FAILED'));
-          }
-          await state.finished;
-          if (state.sessionId) await deps.providers[state.kind].closeSession(state.sessionId).catch(() => warn('CLOSE_FAILED'));
-          states.delete(key);
+        await Promise.all(targets.map(([key, state]) => {
+          state.cleanup ??= closeState(key, state);
+          return state.cleanup;
         }));
       } finally {
         const remaining = (closing.get(petId) ?? 1) - 1;
@@ -280,14 +292,16 @@ export function createAgentBridge(deps: AgentBridgeDeps): AgentBridge {
       }
     },
     async dispose() {
-      for (const state of states.values()) { state.closed = true; state.fail = undefined; }
+      for (const state of states.values()) { state.closed = true; state.fail = undefined; state.controller?.abort(); }
       states.clear();
       await Promise.all(Object.values(deps.providers).map((p) => p.dispose().catch(() => warn('DISPOSE_FAILED'))));
     },
     shutdownSync() {
-      for (const state of states.values()) { state.closed = true; state.fail = undefined; }
+      for (const state of states.values()) { state.closed = true; state.fail = undefined; state.controller?.abort(); }
       states.clear();
-      for (const provider of Object.values(deps.providers)) provider.shutdownSync();
+      for (const provider of Object.values(deps.providers)) {
+        try { provider.shutdownSync(); } catch { warn('SHUTDOWN_FAILED'); }
+      }
     }
   };
 }
