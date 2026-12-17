@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
   <head>
     <meta charset="utf-8" />
-    <title>設定</title>
+    <title data-i18n="window.settings">桌寵設定</title>
     <link rel="stylesheet" href="./tokens.css" />
     <style>
       html, body {
@@ -361,7 +361,7 @@
         </div>
         <p id="character-load-error" class="character-error" role="alert"></p>
         <p id="character-storage-error" role="alert" style="color:#ff9a9a;overflow-wrap:anywhere"></p>
-        <button class="wide" id="character-retry" hidden>重試儲存</button>
+        <button class="wide" id="character-retry" data-i18n="settings.retryStorage" hidden>重試儲存</button>
         <h3 class="persona-heading"><label for="pet-persona" data-i18n="settings.persona">角色設定（個性）</label></h3>
         <textarea class="text-input" id="pet-persona" data-i18n-placeholder="settings.personaPlaceholder" rows="6" maxlength="4000" aria-describedby="persona-help"
           style="width: 100%; resize: vertical; min-height: 144px; line-height: 1.6;"
@@ -394,7 +394,7 @@
 
         <div class="card">
         <h3><span data-i18n="settings.wardrobe">服裝顯示</span><button class="sec-reset" id="reset-wardrobe" data-i18n="settings.resetSection">還原預設</button></h3>
-        <div id="wardrobe"><span class="empty">載入中…</span></div>
+        <div id="wardrobe"><span class="empty" data-i18n="common.loading">載入中…</span></div>
         </div>
 
         </fieldset>
@@ -422,8 +422,8 @@
         </div>
         </div>
         <div class="character-actions">
-          <button class="wide" id="character-import">匯入角色設定…</button>
-          <button class="wide" id="character-export">匯出角色設定…</button>
+          <button class="wide" id="character-import" data-i18n="settings.importCharacter">匯入角色設定…</button>
+          <button class="wide" id="character-export" data-i18n="settings.exportCharacter">匯出角色設定…</button>
         </div>
       </div>
 
@@ -437,7 +437,7 @@
 
         <div class="card">
         <h3 data-i18n="settings.idleMotions">待機動作（勾選後隨機播放）</h3>
-        <div id="idle-motions"><span class="empty">載入中…</span></div>
+        <div id="idle-motions"><span class="empty" data-i18n="common.loading">載入中…</span></div>
         </div>
         </fieldset>
       </div>
@@ -476,19 +476,19 @@
           </label>
           <label class="field">
             <span data-i18n="settings.sessionId">Session ID（對話後自動回存；手動填寫為進階用途）</span>
-            <input class="text-input" id="agent-session-id" type="text" maxlength="160" placeholder="例如：019f…" spellcheck="false" />
+            <input class="text-input" id="agent-session-id" type="text" maxlength="160" data-i18n-placeholder="settings.sessionPlaceholder" placeholder="例如：019f…" spellcheck="false" />
           </label>
           <button class="wide" id="new-session" style="margin: 0 0 12px;" data-i18n="settings.newSession">開新對話（清空上下文）</button>
           <div class="workspace-heading">
             <div class="workspace-label" data-i18n="settings.workspace">工作目錄</div>
-            <button class="wide" id="open-workspace" type="button" disabled>開啟資料夾</button>
+            <button class="wide" id="open-workspace" data-i18n="settings.openProjectFolder" type="button" disabled>開啟資料夾</button>
           </div>
           <code id="workspace-path" class="empty" data-i18n="settings.noWorkspace">尚未選擇工作目錄</code>
           <label class="field project-field" for="project-select">
-            <span>目前專案</span>
-            <select id="project-select" class="text-input" aria-label="目前專案"></select>
+            <span data-i18n="settings.currentProject">目前專案</span>
+            <select id="project-select" class="text-input" data-i18n-aria-label="settings.currentProject" aria-label="目前專案"></select>
           </label>
-          <button class="wide" id="change-workspace">選擇工作目錄…</button>
+          <button class="wide" id="change-workspace" data-i18n="settings.addProject">新增負責專案…</button>
         </div>
 
       </div>

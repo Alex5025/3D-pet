@@ -29,7 +29,8 @@ async function captureDisplay(): Promise<ScreenCaptureResult> {
     // macOS 未授權時有機會回傳只有桌布的圖片，不應當作成功。
     if (process.platform === 'darwin' && systemPreferences.getMediaAccessStatus('screen') !== 'granted') return denied();
     const source = sources.find((item) => item.display_id === String(display.id))
-      ?? (sources.length === 1 ? sources[0] : undefined);
+      ?? (sources.length === 1 && !sources[0]?.display_id && screen.getAllDisplays().length === 1
+        && screen.getPrimaryDisplay().id === display.id ? sources[0] : undefined);
     if (!source || source.thumbnail.isEmpty()) return { ok: false, reason: t('screen.unavailable') };
     const bytes = source.thumbnail.toJPEG(90);
     if (!bytes.length || bytes.length > 8 * 1024 * 1024) return { ok: false, reason: t('screen.unavailable') };
