@@ -1,3 +1,4 @@
+import { cliEnvironment, resolveCli } from '../cliEnvironment';
 import { agentTempDirectory } from '../runtimeStorage';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { rmSync, writeFileSync } from 'node:fs';
@@ -15,14 +16,13 @@ import { refFilesPrompt } from './types';
  *   非逐字增量;解析器仍做「同 step 只發後綴」防重,兩種語意都安全。
  * - 工具在 step_update(step_type=tool)的 tool_name;終結是 `result` 事件的 status。
  * - 權限:headless 模式需要權限的工具會被 CLI 自動拒絕(實測),所以
- *   readonly = 預設行為(天然唯讀)、auto = --dangerously-skip-permissions、plan = --mode plan;
+ *   readonly = 預設行為(天然唯讀)、auto 保留預設保護、plan = --mode plan;
  *   **ask 做不了**(無 permission-prompt 等效機制),UI 端對 agy 過濾掉 ask。
  * - 無 --append-system-prompt:persona/參考檔案走 codex 式「上下文更新」——組合值變了才在
  *   prompt 前綴注入,沒變就不重複打擾。
  * - 寵物工具(pettools MCP)v1 不接:agy 無逐 turn 的 mcp-config 旗標,全域 settings.json 不碰。
  */
 
-const AGENT_DEBUG = process.env['VRM_PET_AGENT_DEBUG'] === '1';
 
 /** 簡單的 push→async iterate 佇列(readline 推、generator 拉;與 claudeProvider 同款)。 */
 class EventQueue {
@@ -62,7 +62,7 @@ const EFFORT_SUFFIXES = ['low', 'medium', 'high'] as const;
 
 export function createAgyProvider(): AgentProvider {
   /** handle → workdir(spawn 每 turn 都要 cwd;handle 是 resume 的真 id 或新 session 的暫時代號)。 */
-  const sessions = new Map<string, string>();
+  const sessions = new Map<string, { workdir: string; petId?: string }>();
   /** 進行中 turn 的子行程,鍵 = handle;init 拿到真 id 後補別名(cancel 用哪個 id 都找得到)。 */
   const running = new Map<string, ChildProcess>();
   const cancelRequested = new WeakSet<ChildProcess>();
@@ -91,20 +91,24 @@ export function createAgyProvider(): AgentProvider {
     async startSession(opts) {
       // agy 沒有「先開 session」的動作,真 conversation_id 在首 turn 的 init 事件才出現
       const handle = opts.resumeId ?? `pending-${++pendingSeq}`;
-      sessions.set(handle, opts.workdir);
+      const existing = sessions.get(handle);
+      if (existing && (existing.petId !== opts.petId || existing.workdir !== opts.workdir)) throw new Error('CLI_SESSION');
+      sessions.set(handle, { workdir: opts.workdir, petId: opts.petId });
       return handle;
     },
     async *sendMessage(sessionId, text, opts): AsyncIterable<AgentEvent> {
       const queue = new EventQueue();
-      const workdir = sessions.get(sessionId);
+      const session = sessions.get(sessionId);
+      if (!session || (opts?.petId && session.petId !== opts.petId)) throw new Error('CLI_SESSION');
+      const { workdir } = session;
       // 注意:agy 的 --print 是「帶值旗標」(Go flag 風格),prompt 必須當它的參數值;
       // 光給 -p 再餵 stdin 會把下一個旗標吃成問題本身(E2E 實證)。prompt 在下方組完後 push。
       const args = ['--output-format', 'stream-json'];
 
       // 權限等級 → 旗標(煙霧測試實證:headless 預設就會拒絕寫入/命令 = 天然唯讀)
       const permission = opts?.permission ?? 'readonly';
-      if (permission === 'auto') args.push('--dangerously-skip-permissions');
-      else if (permission === 'plan') args.push('--mode', 'plan');
+      // 非互動模式無法逐次確認寫入，沿用 CLI 預設保護。
+      if (permission === 'plan') args.push('--mode', 'plan');
       // readonly 與(不該出現的)ask 都走預設 request-review:headless 自動拒絕需權限的工具
 
       // 模型/力度:agy 原生吃「基底 model + --effort」(實測錯誤訊息明載);
@@ -154,26 +158,21 @@ export function createAgyProvider(): AgentProvider {
         : '';
       args.push('--print', contextPrefix + (text || t('prompt.readImages')) + imagePrompt);
 
-      if (AGENT_DEBUG) {
-        console.log(`[agy][debug] cwd=${workdir ?? '(無)'} spawn agy \\\n  ${args.map((a) => JSON.stringify(a)).join(' \\\n  ')}`);
-      }
-      const child = spawn('agy', args, { cwd: workdir, env: { ...process.env }, stdio: ['pipe', 'pipe', 'pipe'] });
+      const child = spawn(resolveCli('agy'), args, { cwd: workdir, env: cliEnvironment(), stdio: ['pipe', 'pipe', 'pipe'] });
       running.set(sessionId, child);
       queueByChild.set(child, queue);
       let realSessionId = sessionId;
       let sawResult = false;
-      let stderrTail = '';
+
       /** 文字緩衝:agy 的 text_delta 以 byte 邊界切割,多位元組字元在接縫變 U+FFFD(實測),
        *  但 result.response 全文是乾淨的——所以片段只緩衝不發,result 時一次發乾淨全文;
        *  片段到達時發 thinking 餵 bridge 看門狗(長回覆才不會 5 分鐘無事件被硬中斷)。 */
       let bufferedText = '';
 
       child.stdin.end(); // prompt 已在 argv(--print 的值);stdin 立即收掉避免 CLI 等輸入
-      child.stderr.on('data', (chunk) => {
-        stderrTail = (stderrTail + String(chunk)).slice(-500);
-      });
+      child.stderr.resume();
       child.on('error', (error) => {
-        queue.push({ kind: 'error', message: t('agent.errAgyStart', { error: error.message }) });
+        queue.push({ kind: 'error', message: t('agent.errAgyStart', { error: 'CLI_START' }) });
         queue.end();
       });
 
@@ -190,8 +189,9 @@ export function createAgyProvider(): AgentProvider {
           const init = msg as { conversation_id?: string };
           if (typeof init.conversation_id === 'string' && init.conversation_id) {
             realSessionId = init.conversation_id;
+            if (sessionId !== realSessionId) sessions.delete(sessionId);
             running.set(realSessionId, child); // 補真 id 別名,cancel(真 id) 找得到行程
-            if (workdir) sessions.set(realSessionId, workdir);
+            sessions.set(realSessionId, session);
             // 上下文已注入本 turn:真 id 也記一份,之後的 turn 用真 id 當 handle 比對
             appliedContext.set(realSessionId, appliedContext.get(sessionId) ?? '');
             queue.push({ kind: 'session', sessionId: realSessionId });
@@ -227,14 +227,13 @@ export function createAgyProvider(): AgentProvider {
           } else if (cancelRequested.has(child)) {
             queue.push({ kind: 'done', ok: false }); // 使用者主動取消,不是錯誤
           } else {
-            queue.push({ kind: 'error', message: t('agent.errAgyResult', { status: String(result?.['status'] ?? t('common.unknown')) }) });
+            queue.push({ kind: 'error', message: t('agent.errAgyResult', { status: 'CLI_FAILED' }) });
           }
         }
       });
       child.on('close', (code) => {
-        if (AGENT_DEBUG) console.log(`[agy][debug] close code=${code} sawResult=${sawResult}`);
-        if (!sawResult && code !== 0 && code !== null && stderrTail) {
-          queue.push({ kind: 'error', message: t('agent.errAgyExit', { code: String(code), detail: stderrTail.trim() }) });
+        if (!sawResult && code !== 0 && code !== null) {
+          queue.push({ kind: 'error', message: t('agent.errAgyExit', { code: String(code), detail: 'CLI_EXIT' }) });
         }
         // 被 cancel 殺掉 → 不吐終結事件,由 bridge 補 done ok:false。
         // 清理只刪「仍指向本 child」的條目(同 claudeProvider:晚到的 close 不可刪掉新 turn 的註冊)
@@ -250,7 +249,6 @@ export function createAgyProvider(): AgentProvider {
     },
     async cancel(sessionId) {
       const child = running.get(sessionId);
-      if (AGENT_DEBUG) console.log(`[agy][debug] cancel(${sessionId}) child=${child ? child.pid : '無'}`);
       if (child) {
         cancelRequested.add(child);
         killGracefully(child);
@@ -289,7 +287,7 @@ export function createAgyProvider(): AgentProvider {
       // 三檔位齊的摺疊成「基底模型 + efforts」,其餘原樣列出(靠 --effort 旗標)。
       // stdin 必須 'ignore':掛著的 pipe 會讓 agy models 等輸入直到逾時(實測)。
       const stdout = await new Promise<string>((resolve, reject) => {
-        const child = spawn('agy', ['models'], { stdio: ['ignore', 'pipe', 'pipe'] });
+        const child = spawn(resolveCli('agy'), ['models'], { env: cliEnvironment(), stdio: ['ignore', 'pipe', 'pipe'] });
         let out = '';
         const timer = setTimeout(() => {
           child.kill('SIGKILL');

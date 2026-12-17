@@ -8,8 +8,7 @@ export type { AgentEvent, AgentKind, AgentPermission };
  *  只給路徑不塞內容——讓 AI 自己用工具讀,大檔塞 prompt 是反模式。 */
 export function refFilesPrompt(refFiles: string[] | undefined): string | null {
   if (!refFiles?.length) return null;
-  const lines = refFiles.map((p) => `- ${p}${p.endsWith('/') ? t('prompt.refFolderSuffix') : ''}`);
-  return `${t('prompt.refFiles')}\n${lines.join('\n')}`;
+  return '\n\n' + t('prompt.refFiles') + '\n' + JSON.stringify({ paths: refFiles });
 }
 
 /** provider.sendMessage 的每 turn 選項(全部來自 profile,空 = 預設)。 */
@@ -20,7 +19,7 @@ export interface TurnOptions {
   permission?: AgentPermission;
   /** 寵物 id:寵物工具 MCP(v3)路由用。 */
   petId?: string;
-  /** 參考檔案絕對路徑(資料夾以尾斜線標記):注入 system prompt,AI 據此查找/更新文件。 */
+  /** 參考檔案絕對路徑(資料夾以尾斜線標記):附於使用者訊息,AI 據此查找/更新文件。 */
   refFiles?: string[];
   /** 從剪貼簿貼上的當輪圖片附件。 */
   images?: ChatImage[];

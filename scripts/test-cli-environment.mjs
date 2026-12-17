@@ -1,15 +1,18 @@
+import { testRoot } from './scratch.mjs';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-mkdirSync('/tmp/3D-pet', { recursive: true });
-const scratch = mkdtempSync('/tmp/3D-pet/cli-env-');
+const scratch = mkdtempSync(join(testRoot, 'cli-env-'));
 try {
   const output = join(scratch, 'environment.mjs');
   await build({ entryPoints: ['src/main/cliEnvironment.ts'], outfile: output, bundle: true, platform: 'node', format: 'esm' });
-  const { configureCliEnvironment } = await import(pathToFileURL(output).href);
+  const { configureCliEnvironment, cliEnvironment } = await import(pathToFileURL(output).href);
+  const clean = cliEnvironment({ OPENAI_API_KEY: 'dummy', ANTHROPIC_API_KEY: 'dummy', PATH: './unsafe', NODE_OPTIONS: 'unsafe' });
+  assert.deepEqual(Object.keys(clean), ['PATH']);
+  assert.ok(!clean.PATH.includes('unsafe'));
   const finder = { PATH: '/usr/bin:/bin:/usr/sbin:/sbin' };
   configureCliEnvironment(finder, 'darwin', '/Users/test');
   assert.ok(finder.PATH.split(':').includes('/opt/homebrew/bin'));

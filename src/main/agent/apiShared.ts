@@ -51,17 +51,23 @@ export function loadCommonTunables(env: NodeJS.ProcessEnv = process.env): Omit<A
 /* ───────────── HTTP / SSE ───────────── */
 
 export class HttpError extends Error {
-  constructor(readonly status: number, readonly detail: string) { super(`HTTP ${status}`); }
+  constructor(readonly status: number) { super('API_HTTP'); }
 }
-/** 串流中途由伺服器回報的錯誤(Anthropic 的 `event: error`、OpenAI 相容伺服器的 data:{error})。 */
 export class ApiStreamError extends Error {}
 
-/** 從錯誤 body 擷取人看得懂的訊息(OpenAI 與 Anthropic 都是 {error:{message}})。 */
-export async function httpErrorFrom(res: Response): Promise<HttpError> {
-  const raw = (await res.text().catch(() => '')).slice(0, 600);
-  let detail = raw;
-  try { detail = (JSON.parse(raw) as { error?: { message?: string } }).error?.message ?? raw; } catch { /* 非 JSON 就用原文 */ }
-  return new HttpError(res.status, detail.slice(0, 300));
+export async function createHttpError(response: Response): Promise<HttpError> {
+  await response.body?.cancel().catch(() => undefined);
+  return new HttpError(response.status);
+}
+
+export function validateEndpoint(value: string): string {
+  try {
+    const url = new URL(value);
+    const isLoopback = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+    if (!url.username && !url.password && !url.search && !url.hash &&
+        (url.protocol === 'https:' || (url.protocol === 'http:' && isLoopback))) return url.href;
+  } catch { /* 不轉傳含原始網址的解析錯誤 */ }
+  throw new Error('API_ENDPOINT');
 }
 
 /** 通用 SSE 解析:每個事件區塊 → {event?, data}。`onChunk` 每收到位元組就呼叫(重置閒置計時)。 */
@@ -98,7 +104,7 @@ export interface ToolResult { call: ToolCallReq; text: string; image?: ChatImage
 interface HubReply { ok: boolean; result?: string; error?: string; image?: ChatImage; motions?: string[]; expressions?: string[]; screenCapture?: boolean }
 
 /** 協定同 petToolsServer.mjs(一行 JSON 去、一行 JSON 回),hub 不必改。 */
-function askHub(hub: PetToolsHub, petId: string, tool: string, args: Record<string, unknown>): Promise<HubReply | null> {
+function askHub(hub: { socketPath: string; token: string }, petId: string, tool: string, args: Record<string, unknown>): Promise<HubReply | null> {
   // TODO(iOS/跨平台):unix socket 在 iOS 不存在 → hub 改暴露 in-process 的 call(petId, tool, args),此函式換成直接呼叫。
   return new Promise((done) => {
     const socket = connect(hub.socketPath);
@@ -119,8 +125,8 @@ function askHub(hub: PetToolsHub, petId: string, tool: string, args: Record<stri
   });
 }
 
-// TODO: 這三段描述與 petToolsServer.mjs 的 TOOLS 重複 → 抽成 petToolDefs.ts,MCP 腳本與本檔共用,避免雙份漂移。
-function petToolDefs(manifest: HubReply): ToolDef[] {
+// TODO: 這三段描述與 petToolsServer.mjs 的 TOOLS 重複 → 抽成 buildPetTools.ts,MCP 腳本與本檔共用,避免雙份漂移。
+function buildPetTools(manifest: HubReply): ToolDef[] {
   const motions = manifest.motions ?? [];
   const expressions = manifest.expressions ?? ['happy', 'angry', 'sad', 'relaxed', 'surprised', 'neutral'];
   const defs: ToolDef[] = [
@@ -140,7 +146,7 @@ function petToolDefs(manifest: HubReply): ToolDef[] {
 
 // TODO(decision): API 模式最大的安全決定。目前只給 read_file / write_file,限制在 workdir(+ 使用者指定 refFiles 唯讀)。
 // run_command 刻意不實作——要做必須先有沙盒(sandbox-exec / 容器),否則 auto 等於讓遠端模型在使用者機器任意執行。
-function workspaceToolDefs(canWrite: boolean): ToolDef[] {
+function buildWorkspaceTools(canWrite: boolean): ToolDef[] {
   return [
     { name: 'read_file', description: '讀取工作目錄內的文字檔(最多 200 KB)。',
       parameters: { type: 'object', properties: { path: { type: 'string' } }, required: ['path'] } },
@@ -150,24 +156,24 @@ function workspaceToolDefs(canWrite: boolean): ToolDef[] {
 }
 
 /** 解 symlink 後再比對,路徑必須落在某個 root 之內。 */
-function confine(roots: string[], requested: string, mustExist: boolean): string {
+function confine(roots: string[], requested: string, shouldRequireExistingFile: boolean): string {
   const abs = resolve(roots[0]!, requested);
   const real = existsSync(abs) ? realpathSync(abs) : join(realpathSync(dirname(abs)), basename(abs));
-  if (mustExist && !existsSync(real)) throw new Error('檔案不存在');
+  if (shouldRequireExistingFile && !existsSync(real)) throw new Error('檔案不存在');
   if (!roots.some((r) => real === r || real.startsWith(r + sep))) throw new Error('路徑超出工作目錄');
   return real;
 }
 
-/** 'allow' 直接執行;'ask' 先審批(僅 write_file 在 permission=ask);'deny' = 本權限不該有這工具。 */
-function toolPolicy(name: string, permission: AgentPermission, isWorkspaceToolAccessEnabled: boolean): 'allow' | 'ask' | 'deny' {
+/** 'allow' 直接執行;'ask' 先審批(所有 write_file);'deny' = 本權限不該有這工具。 */
+function resolveToolPolicy(name: string, permission: AgentPermission, isWorkspaceToolAccessEnabled: boolean): 'allow' | 'ask' | 'deny' {
   if (name.startsWith('pet_')) return 'allow';
   if (!isWorkspaceToolAccessEnabled) return 'deny';
   if (name === 'read_file') return permission === 'readonly' ? 'deny' : 'allow';
-  if (name === 'write_file') return permission === 'ask' ? 'ask' : permission === 'auto' ? 'allow' : 'deny';
+  if (name === 'write_file') return permission === 'ask' || permission === 'auto' ? 'ask' : 'deny';
   return 'deny';
 }
 
-async function runTool(call: ToolCallReq, workdir: string, petId: string | undefined, hub: PetToolsHub | null, refFiles: string[] | undefined): Promise<ToolResult> {
+async function runTool(call: ToolCallReq, workdir: string, petId: string | undefined, hub: { socketPath: string; token: string } | null, refFiles: string[] | undefined): Promise<ToolResult> {
   const fail = (text: string): ToolResult => ({ call, text, isError: true });
   try {
     if (call.name.startsWith('pet_')) {
@@ -182,7 +188,8 @@ async function runTool(call: ToolCallReq, workdir: string, petId: string | undef
       const path = confine([root, ...extra], String(call.args['path'] ?? ''), true);
       const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
       try {
-        if (!fstatSync(fd).isFile()) return fail('僅能讀取一般檔案');
+        const stat = fstatSync(fd);
+        if (!stat.isFile() || stat.nlink !== 1) return fail('僅能讀取未連結的一般檔案');
         const buffer = Buffer.alloc(200_000);
         return { call, text: buffer.toString('utf8', 0, readSync(fd, buffer)) };
       } finally {
@@ -193,7 +200,8 @@ async function runTool(call: ToolCallReq, workdir: string, petId: string | undef
       const file = confine([root], String(call.args['path'] ?? ''), false);
       const fd = openSync(file, constants.O_WRONLY | constants.O_CREAT | constants.O_NOFOLLOW | constants.O_NONBLOCK);
       try {
-        if (!fstatSync(fd).isFile()) return fail('僅能寫入一般檔案');
+        const stat = fstatSync(fd);
+        if (!stat.isFile() || stat.nlink !== 1) return fail('僅能寫入未連結的一般檔案');
         ftruncateSync(fd);
         writeFileSync(fd, String(call.args['content'] ?? ''), 'utf8');
       } finally {
@@ -203,8 +211,8 @@ async function runTool(call: ToolCallReq, workdir: string, petId: string | undef
       return { call, text: 'ok' };
     }
     return fail(t('agent.toolDisabled', { name: call.name }));
-  } catch (error) {
-    return fail(`失敗:${error instanceof Error ? error.message : String(error)}`);
+  } catch {
+    return fail('API_TOOL_FAILED');
   }
 }
 
@@ -214,11 +222,11 @@ export interface ApprovalReply { allow: boolean; feedback?: string }
 export class ApprovalGate {
   private pending = new Map<string, (r: ApprovalReply) => void>();
   open(requestId: string): Promise<ApprovalReply> { return new Promise((res) => this.pending.set(requestId, res)); }
-  respond(requestId: string, allow: boolean, feedback?: string): void {
+  respond(requestId: string, isAllowed: boolean, feedback?: string): void {
     const res = this.pending.get(requestId);
     if (!res) return;
     this.pending.delete(requestId);
-    res({ allow, feedback });
+    res({ allow: isAllowed, feedback });
   }
   cancelAll(): void { for (const res of this.pending.values()) res({ allow: false }); this.pending.clear(); }
 }
@@ -231,7 +239,7 @@ export interface SessionStore<M> {
 }
 // TODO(decision): 預設只放記憶體 → app 重啟後 resume 失敗,bridge 清 sessionId 開新對話(設計 §8,對使用者=失憶)。
 //   建議實作:chatStorage 同一個 SQLite 新表 api_sessions(id, kind, json);存檔前把 base64 圖片換成「[image]」占位。
-export function memoryOnlyStore<M>(): SessionStore<M> { return { load: async () => null, save: async () => undefined }; }
+export function createMemoryStore<M>(): SessionStore<M> { return { load: async () => null, save: async () => undefined }; }
 
 /* ───────────── 協定轉接介面:每家 API 一份 ───────────── */
 
@@ -246,7 +254,7 @@ export interface WireRequest<M> {
 export type StreamPiece<M> =
   | { type: 'text'; text: string }
   | { type: 'thinking' }
-  | { type: 'end'; assistant: M; calls: ToolCallReq[]; truncated?: boolean };
+  | { type: 'end'; assistant: M; calls: ToolCallReq[]; isTruncated?: boolean };
 
 export interface ApiWire<M> {
   /** 缺什麼設定就回 env 名稱(顯示給使用者);齊全回 null。 */
@@ -280,7 +288,7 @@ export interface ApiProviderOptions<M> {
 export function createApiProvider<M>(options: ApiProviderOptions<M>): AgentProvider {
   const { kind, wire, config } = options;
   const hub = options.hub ?? null;
-  const store = options.store ?? memoryOnlyStore<M>();
+  const store = options.store ?? createMemoryStore<M>();
   const sessions = new Map<string, Session<M>>();
   let approvalSeq = 0;
 
@@ -291,16 +299,14 @@ export function createApiProvider<M>(options: ApiProviderOptions<M>): AgentProvi
     return start === history.length ? history : history.slice(start);   // TODO: 改用 token 估算,或讓模型自己摘要壓縮
   }
 
-  function composeSystem(session: Session<M>, opts: TurnOptions | undefined, permission: AgentPermission, hasScreen: boolean, hasPetTools: boolean, wsTools: boolean): string {
+  function composeSystem(session: Session<M>, opts: TurnOptions | undefined, permission: AgentPermission, hasScreen: boolean, hasPetTools: boolean, hasWorkspaceTools: boolean): string {
     const parts: string[] = [];
     const persona = (opts ? opts.persona : session.persona)?.trim();   // 同 claude:以本 turn 傳入為準(undefined = 已清空)
     parts.push(persona ? `${t('prompt.petPreamble')}${t('prompt.personaIntro')}\n${persona}` : t('prompt.petPreamble'));
     if (permission === 'plan') parts.push(t('prompt.planMode'));
     if (hasPetTools) parts.push(t('prompt.performanceRules'));
     if (hasScreen) parts.push(t('prompt.screenVision'));
-    if (wsTools) parts.push(t('prompt.apiWorkspaceTools', { dir: session.workdir }));
-    const refs = refFilesPrompt(opts?.refFiles);
-    if (refs) parts.push(refs);
+    if (hasWorkspaceTools) parts.push(t('prompt.apiWorkspaceTools', { dir: session.workdir }));
     return parts.join('\n\n');
   }
 
@@ -309,10 +315,14 @@ export function createApiProvider<M>(options: ApiProviderOptions<M>): AgentProvi
 
     async startSession(opts) {
       const id = opts.resumeId ?? `${kind}-${randomUUID()}`;
-      if (!sessions.has(id)) {
+      const existing = sessions.get(id);
+      if (existing && (existing.petId !== opts.petId || existing.workdir !== opts.workdir || existing.abort)) {
+        throw new Error(t('agent.errApiResume'));
+      }
+      if (!existing) {
         let history: M[] = [];
         if (opts.resumeId) {
-          const saved = await store.load(id);
+          const saved = await store.load(JSON.stringify([kind, opts.petId, opts.workdir, id]));
           if (!saved) throw new Error(t('agent.errApiResume'));   // bridge:清 id、開新 session
           history = saved;
         }
@@ -324,7 +334,7 @@ export function createApiProvider<M>(options: ApiProviderOptions<M>): AgentProvi
 
     async *sendMessage(sessionId, text, opts): AsyncIterable<AgentEvent> {
       const session = sessions.get(sessionId);
-      if (!session) { yield { kind: 'error', message: t('agent.sessionEnded') }; return; }
+      if (!session || session.abort || (opts?.petId !== undefined && session.petId !== opts.petId)) { yield { kind: 'error', message: t('agent.sessionEnded') }; return; }
       const model = opts?.model || config.model;
       const missing = wire.missingConfig(model);
       if (missing) { yield { kind: 'error', message: t('agent.errApiConfig', { name: missing }) }; return; }   // 不打網路、不動歷史
@@ -334,36 +344,45 @@ export function createApiProvider<M>(options: ApiProviderOptions<M>): AgentProvi
       session.isCancelled = false;
       const ac = (session.abort = new AbortController());
       let idle: ReturnType<typeof setTimeout> | undefined;
-      let timedOut = false;
-      const touch = (): void => { clearTimeout(idle); idle = setTimeout(() => { timedOut = true; ac.abort(); }, config.idleTimeoutMilliseconds); };
+      let hasTimedOut = false;
+      const touch = (): void => { clearTimeout(idle); idle = setTimeout(() => { hasTimedOut = true; ac.abort(); }, config.idleTimeoutMilliseconds); };
 
+      const petId = session.petId;
+      const grant = config.isPetToolAccessEnabled && hub && petId
+        ? { socketPath: hub.socketPath, token: hub.issueToken(petId) } : null;
+      if (grant) ac.signal.addEventListener('abort', () => hub?.revokeToken(grant.token), { once: true });
       let partial = '';
-      const user = wire.userMessage(text || t('prompt.readImages'), opts?.images ?? []);
+      const user = wire.userMessage((text || t('prompt.readImages')) + (refFilesPrompt(opts?.refFiles) ?? ''), opts?.images ?? []);
       try {
         yield { kind: 'session', sessionId };
         yield { kind: 'thinking' };
         ac.signal.throwIfAborted();
-        const petId = opts?.petId ?? session.petId;
-        const manifest = config.isPetToolAccessEnabled && hub && petId ? await askHub(hub, petId, '__manifest', {}) : null;
-        const wsOn = config.isWorkspaceToolAccessEnabled && permission !== 'readonly';
-        const tools = [...(manifest?.ok ? petToolDefs(manifest) : []), ...(wsOn ? workspaceToolDefs(permission !== 'plan') : [])];
-        const system = composeSystem(session, opts, permission, !!manifest?.screenCapture, !!manifest?.ok, wsOn);
+        const manifest = grant && petId ? await askHub(grant, petId, '__manifest', {}) : null;
+        const hasWorkspaceTools = config.isWorkspaceToolAccessEnabled && permission !== 'readonly';
+        const tools = [...(manifest?.ok ? buildPetTools(manifest) : []), ...(hasWorkspaceTools ? buildWorkspaceTools(permission !== 'plan') : [])];
+        const system = composeSystem(session, opts, permission, !!manifest?.screenCapture, !!manifest?.ok, hasWorkspaceTools);
         const history = trimHistory([...session.history, user]);
+        // 截圖僅供緊接的一次請求。工作階段歷史與儲存層僅保留工具的文字回覆。
+        let nextRequest: M[] | undefined;
         for (let round = 0; ; round++) {
           if (round >= config.maxToolRounds) throw new RolledBack();
+          ac.signal.throwIfAborted();
+          if (nextRequest && !config.isPetToolAccessEnabled) throw new Error('TOOL_REVOKED');
+          const requestHistory = nextRequest ?? history;
+          nextRequest = undefined;
           touch();
           let end: Extract<StreamPiece<M>, { type: 'end' }> | null = null;
-          let thinkingSent = false;
-          for await (const piece of wire.stream({ model: model!, system, history, tools, effort: opts?.effort, maxTokens: config.maxTokens }, ac.signal, touch)) {
+          let hasSentThinking = false;
+          for await (const piece of wire.stream({ model: model!, system, history: requestHistory, tools, effort: opts?.effort, maxTokens: config.maxTokens }, ac.signal, touch)) {
             if (piece.type === 'text') { partial += piece.text; yield { kind: 'text', text: piece.text }; }
-            else if (piece.type === 'thinking') { if (!thinkingSent) { thinkingSent = true; yield { kind: 'thinking' }; } }   // 只為重置 bridge 看門狗
+            else if (piece.type === 'thinking') { if (!hasSentThinking) { hasSentThinking = true; yield { kind: 'thinking' }; } }   // 只為重置 bridge 看門狗
             else end = piece;
           }
           clearTimeout(idle);
           ac.signal.throwIfAborted();
           if (!end) throw new ApiStreamError('stream ended before the final message');
           history.push(end.assistant);
-          if (end.truncated) yield { kind: 'text', text: `\n${t('agent.apiTruncated')}` };
+          if (end.isTruncated) yield { kind: 'text', text: `\n${t('agent.apiTruncated')}` };
           if (!end.calls.length) break;                                  // 沒有工具呼叫 = 答完
 
           const results: ToolResult[] = [];
@@ -371,34 +390,44 @@ export function createApiProvider<M>(options: ApiProviderOptions<M>): AgentProvi
             yield { kind: 'tool', name: call.name };
             if (call.argsError) { results.push({ call, text: call.argsError, isError: true }); continue; }
             ac.signal.throwIfAborted();
-            const policy = tools.some((tool) => tool.name === call.name) ? toolPolicy(call.name, permission, wsOn) : 'deny';
+            const policy = tools.some((tool) => tool.name === call.name) ? resolveToolPolicy(call.name, permission, hasWorkspaceTools) : 'deny';
             if (policy === 'deny') { results.push({ call, text: t('agent.toolDisabled', { name: call.name }), isError: true }); continue; }
             if (policy === 'ask') {
               const requestId = `${kind}-appr-${++approvalSeq}`;
               const reply = session.approvals.open(requestId);                 // 先登記再發事件:UI 秒按也不會漏
               yield { kind: 'approval', requestId, description: t('agent.approvalWriteFile', { path: String(call.args['path'] ?? ''), bytes: String(call.args['content'] ?? '').length }) };
-              const { allow, feedback } = await reply;                   // bridge 此時 awaitingApproval=true,看門狗暫停
+              const { allow: isAllowedToWrite, feedback } = await reply;                   // bridge 此時 awaitingApproval=true,看門狗暫停
               if (session.isCancelled) throw new DOMException('cancelled', 'AbortError');
-              if (!allow) { results.push({ call, text: feedback || t('agent.denied'), isError: true }); continue; }
+              if (!isAllowedToWrite) { results.push({ call, text: feedback || t('agent.denied'), isError: true }); continue; }
             }
-            results.push(await runTool(call, session.workdir, petId, hub, opts?.refFiles));
+            ac.signal.throwIfAborted();
+            const isAllowed = call.name.startsWith('pet_') ? config.isPetToolAccessEnabled : config.isWorkspaceToolAccessEnabled;
+            if (!isAllowed) { results.push({ call, text: t('agent.denied'), isError: true }); continue; }
+            const result = await runTool(call, session.workdir, petId, grant, opts?.refFiles);
+            ac.signal.throwIfAborted();
+            if (result.image && !config.isPetToolAccessEnabled) throw new Error('TOOL_REVOKED');
+            results.push(result);
+          }
+          if (results.some(result => result.image)) {
+            nextRequest = [...history, ...wire.toolResults(results)];
+            for (const result of results) delete result.image;
           }
           history.push(...wire.toolResults(results));
         }
         clearTimeout(idle);
         ac.signal.throwIfAborted();
-        await store.save(sessionId, history);
+        await store.save(JSON.stringify([kind, session.petId, session.workdir, sessionId]), history);
         session.history = history;
         yield { kind: 'done', ok: true };
       } catch (error) {
         clearTimeout(idle);
         if (error instanceof RolledBack) { yield { kind: 'error', message: t('agent.errApiToolRounds', { n: config.maxToolRounds }) }; return; }   // 錯誤事件已發
-        if (session.isCancelled && !timedOut) {            // 使用者取消:不是錯誤;保留已說出的部分
+        if (session.isCancelled && !hasTimedOut) {            // 使用者取消:不是錯誤;保留已說出的部分
           if (partial) session.history.push(user, wire.assistantText(partial));
           yield { kind: 'done', ok: false };
-        } else if (timedOut) yield { kind: 'error', message: t('agent.errApiTimeout', { s: Math.round(config.idleTimeoutMilliseconds / 1000) }) };
-        else if (error instanceof HttpError) yield { kind: 'error', message: t('agent.errApiHttp', { status: error.status, detail: error.detail }) };
-        else yield { kind: 'error', message: t('agent.errApiNetwork', { error: error instanceof Error ? error.message : String(error) }) };
+        } else if (hasTimedOut) yield { kind: 'error', message: t('agent.errApiTimeout', { s: Math.round(config.idleTimeoutMilliseconds / 1000) }) };
+        else if (error instanceof HttpError) yield { kind: 'error', message: t('agent.errApiHttp', { status: error.status, detail: 'API_HTTP' }) };
+        else yield { kind: 'error', message: t('agent.errApiNetwork', { error: error instanceof ApiStreamError ? 'API_STREAM' : error instanceof Error && error.message === 'API_ENDPOINT' ? 'API_ENDPOINT' : 'API_NETWORK' }) };
       } finally {
         clearTimeout(idle);
         ac.abort();

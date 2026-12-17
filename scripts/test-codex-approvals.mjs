@@ -1,21 +1,21 @@
+import { rmSync } from 'node:fs';
+import { testRoot } from './scratch.mjs';
 import { build } from 'esbuild';
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, writeFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 // 以假 app-server 驗證實際 provider 的 RPC 與核准事件,不存取使用者筆記。
-const scratch = join(tmpdir(), '3D-pet');
-await mkdir(scratch, { recursive: true });
-const dir = await mkdtemp(join(scratch, 'codex-approvals-'));
-const oldPath = process.env.PATH;
+const dir = await mkdtemp(join(testRoot, 'codex-approvals-'));
+process.env.OPENAI_API_KEY = 'dummy';
 let provider;
-const deadline = setTimeout(() => { console.error('FAIL: 核准測試逾時'); process.exit(1); }, 25_000);
+const deadline = setTimeout(() => { rmSync(dir, { recursive: true, force: true }); console.error('FAIL: 核准測試逾時'); process.exit(1); }, 25_000);
 try {
   await build({ entryPoints: ['src/main/agent/codexProvider.ts'], bundle: true,
     platform: 'node', format: 'esm', outfile: join(dir, 'provider.mjs') });
-  await writeFile(join(dir, 'codex'), `#!/usr/bin/env node
+  await writeFile(join(dir, 'codex.cjs'), `
+if (process.env.OPENAI_API_KEY) throw Error('環境變數外洩');
 const readline = require('node:readline');
 const send = (msg) => process.stdout.write(JSON.stringify(msg) + '\\n');
 let policy, threadId, expected;
@@ -41,7 +41,7 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
     } else {
       send({ id: 100, method: 'mcpServer/elicitation/request', params: {
         threadId: expected.orphan ? 'unknown-thread' : threadId,
-        serverName: 'apple-notes', mode: expected.url ? 'url' : 'form',
+        serverName: expected.serverName ?? 'apple-notes', mode: expected.url ? 'url' : 'form',
         message: '核准建立筆記', requestedSchema: { type: 'object',
           properties: expected.form ? { answer: { type: 'string' } } : {} } } });
     }
@@ -53,17 +53,17 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
   } else if (msg.method) send({ id: msg.id, result: {} });
 });
 `, { mode: 0o755 });
-  process.env.PATH = `${dir}:${oldPath}`;
   const { createCodexProvider } = await import(pathToFileURL(join(dir, 'provider.mjs')).href);
   for (const resumeId of [undefined, 'existing-thread']) {
-    provider = createCodexProvider();
+    provider = createCodexProvider(null, () => [process.execPath, [join(dir, 'codex.cjs')]]);
     const id = await provider.startSession({ workdir: dir, permission: 'auto', resumeId });
     for (const scenario of [
-      { permission: 'auto', action: 'accept', prompts: 0 },
-      { permission: 'auto', action: 'accept', prompts: 0 },
+      { permission: 'auto', action: 'accept', prompts: 1 },
+      { permission: 'auto', action: 'accept', prompts: 1 },
+      { permission: 'auto', action: 'decline', prompts: 1, serverName: 'pettools' },
       { permission: 'ask', action: 'accept', prompts: 1 },
       { permission: 'ask', action: 'decline', prompts: 1 },
-      { permission: 'auto', action: 'accept', prompts: 0 },
+      { permission: 'auto', action: 'accept', prompts: 1 },
       { permission: 'auto', action: 'decline', prompts: 1, form: true },
       { permission: 'auto', action: 'decline', prompts: 1, url: true },
       { permission: 'auto', action: 'decline', prompts: 0, orphan: true },
@@ -82,13 +82,13 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
       assert.equal(approvals, scenario.prompts, JSON.stringify(scenario));
       assert.equal(done, true, JSON.stringify(scenario));
     }
+    await provider.disconnectForTest();
     await provider.dispose();
     provider = undefined;
   }
-  console.log('PASS: 新建／恢復、全自動零核准視窗、需核准允許／拒絕、模式切換、表單／網址及未知對話保護');
+  console.log('PASS: 新建／恢復、全自動模式仍逐次確認外部 MCP、需核准允許／拒絕、模式切換、表單／網址及未知對話保護');
 } finally {
   clearTimeout(deadline);
   await provider?.dispose();
-  process.env.PATH = oldPath;
   await rm(dir, { recursive: true, force: true });
 }

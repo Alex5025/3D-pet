@@ -1,10 +1,11 @@
+import { cliEnvironment, resolveCli } from '../cliEnvironment';
 import { agentTempDirectory } from '../runtimeStorage';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { t } from '../../shared/i18n';
 import { randomUUID } from 'node:crypto';
-import { rmSync, writeFileSync } from 'node:fs';
+import { readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server, type Socket } from 'node:net';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { helperScriptPath, localSocketPath } from '../platform';
 import type { AgentEvent, AgentProvider } from './types';
@@ -46,8 +47,6 @@ class EventQueue {
   }
 }
 
-/** VRM_PET_AGENT_DEBUG=1:每次送出時把 argv / stdin / mcp-config 原樣 dump 到終端機(除錯用)。 */
-const AGENT_DEBUG = process.env['VRM_PET_AGENT_DEBUG'] === '1';
 
 function killGracefully(child: ChildProcess): void {
   child.kill('SIGTERM');
@@ -57,9 +56,27 @@ function killGracefully(child: ChildProcess): void {
   child.once('exit', () => clearTimeout(hardKill));
 }
 
+// 只清理本程式產生、且擁有行程已不存在的設定。PID 已重用時保留檔案。
+function removeOrphanedConfigs(root: string): void {
+  try {
+    for (const dir of readdirSync(root, { withFileTypes: true })) {
+      if (!dir.isDirectory() || !/^perm-[a-zA-Z0-9]{6}$/.test(dir.name)) continue;
+      const path = join(root, dir.name);
+      for (const entry of readdirSync(path, { withFileTypes: true })) {
+        const match = /^mcp-(\d+)-[0-9a-f-]{36}\.json$/.exec(entry.name);
+        if (!entry.isFile() || !match) continue;
+        try { process.kill(Number(match[1]), 0); }
+        catch (error) {
+          if ((error as NodeJS.ErrnoException).code === 'ESRCH') rmSync(join(path, entry.name), { force: true });
+        }
+      }
+    }
+  } catch { console.warn('[claude] CONFIG_CLEANUP'); }
+}
+
 export function createClaudeProvider(hub: PetToolsHub | null = null): AgentProvider {
   /** handle → workdir(spawn 每 turn 都要 cwd;handle 是 resume 的真 id 或新 session 的暫時代號)。 */
-  const sessions = new Map<string, string>();
+  const sessions = new Map<string, { workdir: string; petId?: string }>();
   /** 進行中 turn 的子行程,鍵 = handle;init 拿到真 id 後補別名(cancel 用哪個 id 都找得到)。 */
   const running = new Map<string, ChildProcess>();
   /** 使用者主動取消的行程:SIGTERM 後 claude 會優雅吐 result is_error(v0 未觀察到、e2e 實證),要轉成 done ok:false 而非紅字錯誤。 */
@@ -68,42 +85,41 @@ export function createClaudeProvider(hub: PetToolsHub | null = null): AgentProvi
   const queueByChild = new WeakMap<ChildProcess, EventQueue>();
   let pendingSeq = 0;
 
-  /* ── 權限審批基建(permission=ask 才啟用;契約依 v2.0 煙霧測試)──
+  /* ── 權限審批基建(ask 與 auto 啟用;契約依 v2.0 煙霧測試)──
    * claude 的 --permission-prompt-tool 把權限詢問導向我們的 MCP 腳本(permPromptServer.mjs),
    * 腳本經本機 socket 回連這裡 → 轉成 approval 事件 → 使用者在泡泡按 允許/拒絕 → 回寫 socket。 */
   const permToken = randomUUID();
   const permDir = agentTempDirectory('perm-', true);
+  removeOrphanedConfigs(dirname(permDir));
   const permSocketPath = localSocketPath(`perm-${permToken}`, permDir);
   let permServer: Server | null = null;
   /** turnKey → 該 turn 的事件佇列(審批事件路由)。 */
   const approvalQueues = new Map<string, EventQueue>();
   /** requestId → 等待回覆的 socket。 */
-  const pendingPerm = new Map<string, Socket>();
+  const pendingPerm = new Map<string, { socket: Socket; queue: EventQueue }>();
   let permSeq = 0;
-  /** mcp-config 內容 → 已寫入的檔案路徑(內容相同重用;permDir 整個在 dispose 時刪除)。 */
-  const mcpConfigCache = new Map<string, string>();
-  let turnSeq = 0;
   let pastedImageSeq = 0;
 
   function ensurePermServer(): void {
     if (permServer) return;
     permServer = createServer((socket) => {
       let buffer = '';
+      socket.setEncoding('utf8');
+      socket.setTimeout(600_000, () => socket.destroy());
       socket.on('error', () => undefined); // 客戶端斷線等錯誤不可炸 main
       socket.on('data', (chunk) => {
         buffer += String(chunk);
-        // 逐行切割並截斷 buffer(同 petToolsHub:只讀第一行會把後續請求解析成舊行)
-        for (let nl = buffer.indexOf('\n'); nl >= 0; nl = buffer.indexOf('\n')) {
-          const line = buffer.slice(0, nl);
-          buffer = buffer.slice(nl + 1);
-          handleLine(line);
-        }
+        if (Buffer.byteLength(buffer) > 256_000) { socket.destroy(); return; }
+        const newline = buffer.indexOf('\n');
+        if (newline < 0) return;
+        socket.pause();
+        handleLine(buffer.slice(0, newline));
       });
       function handleLine(line: string): void {
         if (socket.destroyed) return; // 前一行已 destroy,殘餘行不再處理
         let payload: Record<string, unknown>;
         try { payload = JSON.parse(line) as Record<string, unknown>; } catch { socket.destroy(); return; }
-        if (payload['token'] !== permToken) { socket.destroy(); return; }
+        if (!payload || payload['token'] !== permToken || !approvalQueues.has(String(payload['turnKey']))) { socket.destroy(); return; }
         // 寵物工具(我們自己的 MCP)的權限詢問直接放行,不打擾使用者
         if (String(payload['toolName'] ?? '').startsWith('mcp__pettools__')) {
           socket.write(JSON.stringify({ behavior: 'allow', updatedInput: (payload['input'] ?? {}) }) + '\n');
@@ -115,7 +131,7 @@ export function createClaudeProvider(hub: PetToolsHub | null = null): AgentProvi
           return;
         }
         const requestId = `perm-${++permSeq}`;
-        pendingPerm.set(requestId, socket);
+        pendingPerm.set(requestId, { socket, queue });
         socket.once('close', () => pendingPerm.delete(requestId));
         const input = (payload['input'] ?? {}) as Record<string, unknown>;
         const description = [
@@ -126,35 +142,32 @@ export function createClaudeProvider(hub: PetToolsHub | null = null): AgentProvi
         queue.push({ kind: 'approval', requestId, description });
       }
     });
+    permServer.maxConnections = 64;
+    permServer.on('error', () => console.warn('[claude] PERM_SOCKET_FAILED'));
     permServer.listen(permSocketPath);
   }
 
   /** 每 turn 一份 mcp-config:審批 server(ask 模式)+ 寵物工具 server(hub 存在時)。 */
-  function writeMcpConfig(turnKey: string | null, petId: string | undefined): string | null {
+  function writeMcpConfig(turnKey: string | null, petId: string | undefined, token?: string): string | null {
     const servers: Record<string, unknown> = {};
     if (turnKey) {
       servers['vrmpet'] = {
-        command: 'node',
+        command: resolveCli('node'),
         args: [helperScriptPath('permPromptServer.mjs')],
         env: { VRM_PET_PERM_SOCKET: permSocketPath, VRM_PET_PERM_TOKEN: permToken, VRM_PET_TURN_KEY: turnKey }
       };
     }
     if (hub && petId) {
       servers['pettools'] = {
-        command: 'node',
+        command: resolveCli('node'),
         args: [hub.scriptPath],
-        env: { VRM_PET_TOOLS_SOCKET: hub.socketPath, VRM_PET_TOOLS_TOKEN: hub.token, VRM_PET_PET_ID: petId }
+        env: { VRM_PET_TOOLS_SOCKET: hub.socketPath, VRM_PET_TOOLS_TOKEN: token, VRM_PET_PET_ID: petId }
       };
     }
     if (!Object.keys(servers).length) return null;
     const json = JSON.stringify({ mcpServers: servers });
-    // 內容相同就重用上一份檔案(非 ask 模式的 pettools 設定每 turn 都一樣,不必一 turn 一檔堆 tmp)
-    const reused = mcpConfigCache.get(json);
-    if (reused) return reused;
-    const path = join(permDir, `${turnKey ?? `plain-${++permSeq}`}.json`);
-    writeFileSync(path, json);
-    mcpConfigCache.set(json, path);
-    if (AGENT_DEBUG) console.log(`[claude][debug] mcp-config ${path}\n${JSON.stringify({ mcpServers: servers }, null, 2)}`);
+    const path = join(permDir, 'mcp-' + process.pid + '-' + randomUUID() + '.json');
+    writeFileSync(path, json, { flag: 'wx', mode: 0o600 });
     return path;
   }
 
@@ -163,14 +176,18 @@ export function createClaudeProvider(hub: PetToolsHub | null = null): AgentProvi
     async startSession(opts) {
       // claude 沒有「先開 session」的動作,真 id 在首 turn 的 init 事件才出現
       const handle = opts.resumeId ?? `pending-${++pendingSeq}`;
-      sessions.set(handle, opts.workdir);
+      const existing = sessions.get(handle);
+      if (existing && (existing.petId !== opts.petId || existing.workdir !== opts.workdir)) throw new Error('CLI_SESSION');
+      sessions.set(handle, { workdir: opts.workdir, petId: opts.petId });
       return handle;
     },
     async *sendMessage(sessionId, text, opts): AsyncIterable<AgentEvent> {
       const queue = new EventQueue();
-      const workdir = sessions.get(sessionId);
-      const env = { ...process.env };
-      delete env['ANTHROPIC_API_KEY']; // 硬性約束:不用計費 API,一律走 CLI 訂閱登入
+      const session = sessions.get(sessionId);
+      if (!session || (opts?.petId && session.petId !== opts.petId)) throw new Error('CLI_SESSION');
+      const { workdir } = session;
+      const env = cliEnvironment();
+      const executable = resolveCli('claude');
       const args = [
         '-p',
         '--output-format', 'stream-json',
@@ -187,12 +204,10 @@ export function createClaudeProvider(hub: PetToolsHub | null = null): AgentProvi
       // 權限等級 → 旗標(v2.0 實證:permission-prompt-tool 契約見 VERDICT)
       const permission = opts?.permission ?? 'readonly';
       let turnKey: string | null = null;
-      if (permission === 'ask') {
+      if (permission === 'ask' || permission === 'auto') {
         ensurePermServer();
-        turnKey = `turn-${++turnSeq}`;
+        turnKey = randomUUID();
         args.push('--permission-prompt-tool', 'mcp__vrmpet__approve');
-      } else if (permission === 'auto') {
-        args.push('--permission-mode', 'bypassPermissions');
       } else if (permission === 'plan') {
         // 原生計畫模式:可讀可查、產出計畫,但不動檔案(要動手得先退出 plan mode)。
         // 寵物工具仍放行,不然計畫過程中不能做表情動作。
@@ -209,119 +224,125 @@ export function createClaudeProvider(hub: PetToolsHub | null = null): AgentProvi
       } else {
         args.push('--disallowedTools', '*'); // 唯讀:純問答
       }
-      const mcpConfig = writeMcpConfig(turnKey, opts?.petId);
-      if (mcpConfig) args.push('--mcp-config', mcpConfig);
-      if (opts?.model) args.push('--model', opts.model);
-      if (opts?.effort) args.push('--effort', opts.effort);
-      // 角色個性 + 寵物工具提示 + 參考檔案:附加到 system prompt(逐 turn 注入,變動下一句就生效)
-      {
-        const parts: string[] = [];
-        if (opts?.persona) parts.push(`${t('prompt.petPreamble')}${t('prompt.personaIntro')}\n${opts.persona}`);
-        if (hub && opts?.petId) parts.push(t('prompt.performanceRules'), t('prompt.screenVision'));
-        const refs = refFilesPrompt(opts?.refFiles);
-        if (refs) parts.push(refs);
-        if (parts.length) args.push('--append-system-prompt', parts.join('\n'));
-      }
-      const isRealId = !sessionId.startsWith('pending-');
-      if (isRealId) args.push('--resume', sessionId);
-
-      if (AGENT_DEBUG) {
-        console.log(`[claude][debug] cwd=${workdir ?? '(無)'} spawn claude \\\n  ${args.map((a) => JSON.stringify(a)).join(' \\\n  ')}`);
-        console.log(`[claude][debug] stdin: ${JSON.stringify(text)}`);
-      }
-      const child = spawn('claude', args, { cwd: workdir, env, stdio: ['pipe', 'pipe', 'pipe'] });
-      running.set(sessionId, child);
-      queueByChild.set(child, queue);
-      if (turnKey) approvalQueues.set(turnKey, queue);
-      let realSessionId = sessionId;
-      let sawResult = false;
-      let stderrTail = '';
-
-      const imagePrompt = pastedImagePaths.length
-        ? `\n\n${t('prompt.imagesPasted')}\n${pastedImagePaths.map((path) => `- ${path}`).join('\n')}`
-        : '';
-      child.stdin.write((text || t('prompt.readImages')) + imagePrompt + '\n');
-      child.stdin.end();
-      child.stderr.on('data', (chunk) => {
-        stderrTail = (stderrTail + String(chunk)).slice(-500);
-      });
-      child.on('error', (error) => {
-        queue.push({ kind: 'error', message: t('agent.errClaudeStart', { error: error.message }) });
-        queue.end();
-      });
-
-      const rl = createInterface({ input: child.stdout });
-      rl.on('line', (line) => {
-        let msg: Record<string, unknown>;
-        try {
-          msg = JSON.parse(line) as Record<string, unknown>;
-        } catch {
-          return; // 非 JSON 行忽略(v0 樣本中不存在,防衛性)
+      const token = opts?.petId ? hub?.issueToken(opts.petId) : undefined;
+      let mcpConfig: string | null = null;
+      try {
+        mcpConfig = writeMcpConfig(turnKey, opts?.petId, token);
+        if (mcpConfig) args.push('--mcp-config', mcpConfig);
+        if (opts?.model) args.push('--model', opts.model);
+        if (opts?.effort) args.push('--effort', opts.effort);
+        // 角色個性 + 寵物工具提示:附加到 system prompt(逐 turn 注入,變動下一句就生效)
+        {
+          const parts: string[] = [];
+          if (opts?.persona) parts.push(`${t('prompt.petPreamble')}${t('prompt.personaIntro')}\n${opts.persona}`);
+          if (hub && opts?.petId) parts.push(t('prompt.performanceRules'), t('prompt.screenVision'));
+          if (parts.length) args.push('--append-system-prompt', parts.join('\n'));
         }
-        const type = msg['type'];
-        if (type === 'system' && msg['subtype'] === 'init' && typeof msg['session_id'] === 'string') {
-          realSessionId = msg['session_id'];
-          running.set(realSessionId, child); // 補真 id 別名,讓 cancel(真 id) 找得到行程
-          if (workdir) sessions.set(realSessionId, workdir); // 之後的 turn 會改用真 id 當 handle
-          queue.push({ kind: 'session', sessionId: realSessionId });
-          queue.push({ kind: 'thinking' });
-          return;
-        }
-        if (type === 'stream_event') {
-          const event = msg['event'] as Record<string, unknown> | undefined;
-          if (event?.['type'] === 'content_block_delta') {
-            const delta = event['delta'] as Record<string, unknown> | undefined;
-            if (delta?.['type'] === 'text_delta' && typeof delta['text'] === 'string') {
-              queue.push({ kind: 'text', text: delta['text'] });
+        const isRealId = !sessionId.startsWith('pending-');
+        if (isRealId) args.push('--resume', sessionId);
+
+        const child = spawn(executable, args, { cwd: workdir, env, stdio: ['pipe', 'pipe', 'pipe'] });
+        running.set(sessionId, child);
+        queueByChild.set(child, queue);
+        if (turnKey) approvalQueues.set(turnKey, queue);
+        let realSessionId = sessionId;
+        let sawResult = false;
+
+
+        const imagePrompt = pastedImagePaths.length
+          ? `\n\n${t('prompt.imagesPasted')}\n${pastedImagePaths.map((path) => `- ${path}`).join('\n')}`
+          : '';
+        child.stdin.write((text || t('prompt.readImages')) + (refFilesPrompt(opts?.refFiles) ?? '') + imagePrompt + '\n');
+        child.stdin.end();
+        child.stderr.resume();
+        child.on('error', (error) => {
+          queue.push({ kind: 'error', message: t('agent.errClaudeStart', { error: 'CLI_START' }) });
+          queue.end();
+        });
+
+        const rl = createInterface({ input: child.stdout });
+        rl.on('line', (line) => {
+          let msg: Record<string, unknown>;
+          try {
+            msg = JSON.parse(line) as Record<string, unknown>;
+          } catch {
+            return; // 非 JSON 行忽略(v0 樣本中不存在,防衛性)
+          }
+          const type = msg['type'];
+          if (type === 'system' && msg['subtype'] === 'init' && typeof msg['session_id'] === 'string') {
+            realSessionId = msg['session_id'];
+            if (sessionId !== realSessionId) sessions.delete(sessionId);
+            running.set(realSessionId, child); // 補真 id 別名,讓 cancel(真 id) 找得到行程
+            sessions.set(realSessionId, session); // 之後的 turn 會改用真 id 當 handle
+            queue.push({ kind: 'session', sessionId: realSessionId });
+            queue.push({ kind: 'thinking' });
+            return;
+          }
+          if (type === 'stream_event') {
+            const event = msg['event'] as Record<string, unknown> | undefined;
+            if (event?.['type'] === 'content_block_delta') {
+              const delta = event['delta'] as Record<string, unknown> | undefined;
+              if (delta?.['type'] === 'text_delta' && typeof delta['text'] === 'string') {
+                queue.push({ kind: 'text', text: delta['text'] });
+              }
             }
+            return;
           }
-          return;
-        }
-        if (type === 'assistant') {
-          // 文字已由 stream_event delta 給過,這裡只取 tool_use(v1 禁工具,防衛性保留)
-          const content = (msg['message'] as { content?: { type?: string; name?: string }[] })?.content ?? [];
-          for (const block of content) {
-            if (block.type === 'tool_use' && block.name) queue.push({ kind: 'tool', name: block.name });
+          if (type === 'assistant') {
+            // 文字已由 stream_event delta 給過,這裡只取 tool_use(v1 禁工具,防衛性保留)
+            const content = (msg['message'] as { content?: { type?: string; name?: string }[] })?.content ?? [];
+            for (const block of content) {
+              if (block.type === 'tool_use' && block.name) queue.push({ kind: 'tool', name: block.name });
+            }
+            return;
           }
-          return;
-        }
-        if (type === 'result') {
-          sawResult = true;
-          if (msg['is_error']) {
-            if (cancelRequested.has(child)) {
-              queue.push({ kind: 'done', ok: false }); // 使用者主動取消,不是錯誤
+          if (type === 'result') {
+            sawResult = true;
+            if (msg['is_error']) {
+              if (cancelRequested.has(child)) {
+                queue.push({ kind: 'done', ok: false }); // 使用者主動取消,不是錯誤
+              } else {
+                const detail = t('agent.errClaudeReported');
+                queue.push({ kind: 'error', message: detail });
+              }
             } else {
-              const detail = typeof msg['result'] === 'string' ? msg['result'] : t('agent.errClaudeReported');
-              queue.push({ kind: 'error', message: detail });
+              queue.push({ kind: 'done', ok: true });
             }
-          } else {
-            queue.push({ kind: 'done', ok: true });
           }
-        }
-        // rate_limit_event / system post_turn_summary 等其他型別忽略(v0 樣本)
-      });
-      child.on('close', (code) => {
-        if (AGENT_DEBUG) console.log(`[claude][debug] close code=${code} sawResult=${sawResult}`);
-        if (!sawResult && code !== 0 && code !== null && stderrTail) {
-          queue.push({ kind: 'error', message: t('agent.errClaudeExit', { code: String(code), detail: stderrTail.trim() }) });
-        }
-        // 被 cancel 殺掉(SIGTERM)→ 不吐終結事件,由 bridge 補 done ok:false。
-        // 清理只刪「仍指向本 child」的條目——同 session 的下一 turn 已經 spawn 時,
-        // 本 turn 晚到的 close 不可把新 turn 的註冊刪掉(否則 cancel 會找不到行程,e2e 實證)
-        if (running.get(sessionId) === child) running.delete(sessionId);
-        if (realSessionId && running.get(realSessionId) === child) running.delete(realSessionId);
-        if (turnKey) approvalQueues.delete(turnKey);
-        for (const path of pastedImagePaths) {
-          try { rmSync(path, { force: true }); } catch { /* 暫存檔,稍後由 permDir 一併清理 */ }
-        }
-        queue.end();
-      });
+          // rate_limit_event / system post_turn_summary 等其他型別忽略(v0 樣本)
+        });
+        child.on('close', (code) => {
+          if (!sawResult && code !== 0 && code !== null) {
+            queue.push({ kind: 'error', message: t('agent.errClaudeExit', { code: String(code), detail: 'CLI_EXIT' }) });
+          }
+          // 被 cancel 殺掉(SIGTERM)→ 不吐終結事件,由 bridge 補 done ok:false。
+          // 清理只刪「仍指向本 child」的條目——同 session 的下一 turn 已經 spawn 時,
+          // 本 turn 晚到的 close 不可把新 turn 的註冊刪掉(否則 cancel 會找不到行程,e2e 實證)
+          if (running.get(sessionId) === child) running.delete(sessionId);
+          if (realSessionId && running.get(realSessionId) === child) running.delete(realSessionId);
+          if (turnKey) approvalQueues.delete(turnKey);
+          for (const path of pastedImagePaths) {
+            try { rmSync(path, { force: true }); } catch { /* 暫存檔,稍後由 permDir 一併清理 */ }
+          }
+          queue.end();
+        });
 
-      yield* queue.drain();
+        yield* queue.drain();
+      } finally {
+        for (const [id, pending] of pendingPerm) {
+          if (pending.queue !== queue) continue;
+          pending.socket.destroy();
+          pendingPerm.delete(id);
+        }
+        if (token) hub?.revokeToken(token);
+        if (turnKey) approvalQueues.delete(turnKey);
+        if (mcpConfig) {
+          try { rmSync(mcpConfig, { force: true }); } catch { console.warn('[claude] CONFIG_CLEANUP'); }
+        }
+      }
     },
     async cancel(sessionId) {
       const child = running.get(sessionId);
-      if (AGENT_DEBUG) console.log(`[claude][debug] cancel(${sessionId}) child=${child ? child.pid : '無'}`);
       if (child) {
         cancelRequested.add(child);
         killGracefully(child);
@@ -330,10 +351,8 @@ export function createClaudeProvider(hub: PetToolsHub | null = null): AgentProvi
         // (SIGTERM 1s 寬限 + 緩衝)後 close 還沒處理就直接收隊;之後 close 真來也無害。
         setTimeout(() => {
           if (running.get(sessionId) !== child) {
-            if (AGENT_DEBUG) console.log('[claude][debug] cancel 保險:close 已正常處理,免出手');
             return;
           }
-          if (AGENT_DEBUG) console.log('[claude][debug] cancel 保險:close 未到,強制終結 turn');
           running.delete(sessionId);
           const queue = queueByChild.get(child);
           queue?.push({ kind: 'done', ok: false });
@@ -341,9 +360,11 @@ export function createClaudeProvider(hub: PetToolsHub | null = null): AgentProvi
         }, 2_500);
       }
     },
-    async respondApproval(_sessionId, requestId, allow, feedback) {
-      const socket = pendingPerm.get(requestId);
-      if (!socket) return;
+    async respondApproval(sessionId, requestId, allow, feedback) {
+      const child = running.get(sessionId);
+      const pending = pendingPerm.get(requestId);
+      if (!child || !pending || pending.queue !== queueByChild.get(child)) return;
+      const { socket } = pending;
       pendingPerm.delete(requestId);
       socket.write(JSON.stringify(
         allow
@@ -367,6 +388,7 @@ export function createClaudeProvider(hub: PetToolsHub | null = null): AgentProvi
       for (const child of new Set(running.values())) child.kill('SIGTERM');
       running.clear();
       permServer?.close();
+      try { rmSync(permDir, { recursive: true, force: true }); } catch { console.warn('[claude] CONFIG_CLEANUP'); }
     },
     async listModels() {
       // claude CLI 沒有機器可讀的模型清單指令;別名穩定(--help 明載),haiku 實測可用(2026-07)

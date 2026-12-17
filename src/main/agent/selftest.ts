@@ -1,5 +1,4 @@
 import type { AgentKind } from './types';
-import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -22,6 +21,14 @@ import { sanitizePetMeta } from '../petIpc';
  * 用 MockProvider 驗 bridge 的完整鏈——事件序、sessionId 回存、單 turn 限制、cancel、closeSession。
  * 仿 [hit] selftest 慣例:終端機印 [agent-selftest] PASS/FAIL,exit code 供 CI 化。
  */
+async function waitThinking(events: AgentEvent[]): Promise<void> {
+  const deadline = Date.now() + 5_000;
+  while (!events.some(event => event.kind === 'thinking')) {
+    if (Date.now() > deadline) throw new Error('等待代理啟動逾時');
+    await new Promise(resolve => setTimeout(resolve, 10));
+  }
+}
+
 /** 真 provider 的 headless e2e 骨架:一隻假寵物 + 事件收集,回傳操作句柄。 */
 function makeHarness(kind: AgentKind, provider: Parameters<typeof createAgentBridge>[0]['providers']['claude']): {
   profile: AgentPetProfile;
@@ -30,9 +37,11 @@ function makeHarness(kind: AgentKind, provider: Parameters<typeof createAgentBri
   waitTerminal: (count: number, timeoutMs?: number) => Promise<void>;
   textOf: () => string;
 } {
+  const root = join(process.platform === 'win32' ? tmpdir() : '/tmp', '3D-pet', 'cache-for-ai');
+  mkdirSync(root, { recursive: true });
   const profile: AgentPetProfile = {
     id: 'e2e',
-    workspacePath: mkdtempSync(join(tmpdir(), 'vrm-pet-e2e-')),
+    workspacePath: mkdtempSync(join(root, 'vrm-pet-e2e-')),
     agent: { kind }
   };
   const events: AgentEvent[] = [];
@@ -70,49 +79,53 @@ export async function runClaudeE2E(): Promise<boolean> {
   };
   const { hub, calls } = makeRecordingHub();
   const h = makeHarness('claude', createClaudeProvider(hub));
+  try {
 
-  // 1. 一問一答 + session 回存
-  h.bridge.chatSend('e2e', '請只回答數字,不要其他文字:7+7=?');
-  await h.waitTerminal(1);
-  check('回覆含 14', h.textOf().includes('14'));
-  check('done ok', h.events.some((e) => e.kind === 'done' && e.ok));
-  const sid = h.profile.agent?.sessionId;
-  check('sessionId 回存(uuid 形)', typeof sid === 'string' && sid.length > 20 && !sid.startsWith('pending-'));
+    // 1. 一問一答 + session 回存
+    h.bridge.chatSend('e2e', '請只回答數字,不要其他文字:7+7=?');
+    await h.waitTerminal(1);
+    check('回覆含 14', h.textOf().includes('14'));
+    check('done ok', h.events.some((e) => e.kind === 'done' && e.ok));
+    const sid = h.profile.agent?.sessionId;
+    check('sessionId 回存(uuid 形)', typeof sid === 'string' && sid.length > 20 && !sid.startsWith('pending-'));
 
-  // 2. resume:第二問引用第一問
-  h.events.length = 0;
-  h.bridge.chatSend('e2e', '我上一句問的算式是什麼?請只回答算式本身。');
-  await h.waitTerminal(1);
-  check('resume 上下文(答出 7+7)', h.textOf().includes('7+7'));
-  check('sessionId 不變', h.profile.agent?.sessionId === sid);
+    // 2. resume:第二問引用第一問
+    h.events.length = 0;
+    h.bridge.chatSend('e2e', '我上一句問的算式是什麼?請只回答算式本身。');
+    await h.waitTerminal(1);
+    check('resume 上下文(答出 7+7)', h.textOf().includes('7+7'));
+    check('sessionId 不變', h.profile.agent?.sessionId === sid);
 
-  // 3. cancel:長回答中殺行程 → bridge 補 done ok:false;session 不丟。
-  // 等到第一個 text 增量出現(確認 turn 真的在跑)就立刻取消,避免「寫太快先完成」的競態。
-  h.events.length = 0;
-  h.bridge.chatSend('e2e', '請寫一篇 5000 字的超長文,詳細介紹海洋的歷史、生態、洋流與人類的關係。');
-  {
-    const deadline = Date.now() + 60_000;
-    while (!h.events.some((e) => e.kind === 'text') && Date.now() < deadline) {
-      await new Promise((resolve) => setTimeout(resolve, 100));
+    // 3. cancel:長回答中殺行程 → bridge 補 done ok:false;session 不丟。
+    // 等到第一個 text 增量出現(確認 turn 真的在跑)就立刻取消,避免「寫太快先完成」的競態。
+    h.events.length = 0;
+    h.bridge.chatSend('e2e', '請寫一篇 5000 字的超長文,詳細介紹海洋的歷史、生態、洋流與人類的關係。');
+    {
+      const deadline = Date.now() + 60_000;
+      while (!h.events.some((e) => e.kind === 'text') && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
     }
+    h.bridge.chatCancel('e2e');
+    await h.waitTerminal(1, 30_000);
+    console.log('[agent-e2e:claude] cancel 後事件:', JSON.stringify(h.events.filter((e) => e.kind !== 'text').slice(-5)));
+    check('cancel → done ok:false', h.events.some((e) => e.kind === 'done' && !e.ok));
+    h.events.length = 0;
+    h.bridge.chatSend('e2e', '不用寫了。請只回答:OK');
+    await h.waitTerminal(1);
+    check('cancel 後 session 仍可用', h.textOf().includes('OK'));
+
+    // 4. 審批流(permission=ask;permission-prompt MCP 腳本 + socket 回連)
+    await runApprovalE2E('審批', h, check);
+
+    // 5. 寵物工具(readonly 下 dontAsk+白名單放行 pettools)
+    await runPetToolsE2E(h, calls, check);
+
+  } finally {
+    await h.bridge.dispose();
+    rmSync(h.profile.workspacePath!, { recursive: true, force: true });
+    hub.dispose();
   }
-  h.bridge.chatCancel('e2e');
-  await h.waitTerminal(1, 30_000);
-  console.log('[agent-e2e:claude] cancel 後事件:', JSON.stringify(h.events.filter((e) => e.kind !== 'text').slice(-5)));
-  check('cancel → done ok:false', h.events.some((e) => e.kind === 'done' && !e.ok));
-  h.events.length = 0;
-  h.bridge.chatSend('e2e', '不用寫了。請只回答:OK');
-  await h.waitTerminal(1);
-  check('cancel 後 session 仍可用', h.textOf().includes('OK'));
-
-  // 4. 審批流(permission=ask;permission-prompt MCP 腳本 + socket 回連)
-  await runApprovalE2E('審批', h, check);
-
-  // 5. 寵物工具(readonly 下 dontAsk+白名單放行 pettools)
-  await runPetToolsE2E(h, calls, check);
-
-  await h.bridge.dispose();
-  hub.dispose();
   const pass = failures.length === 0;
   console.log(`[agent-e2e:claude] ${pass ? 'PASS' : `FAIL(${failures.length}):${failures.join('、')}`}`);
   return pass;
@@ -127,42 +140,46 @@ export async function runAgyE2E(): Promise<boolean> {
     if (!ok) failures.push(name);
   };
   const h = makeHarness('agy', createAgyProvider());
+  try {
 
-  // 1. 一問一答 + conversation id 回存
-  h.bridge.chatSend('e2e', '請只回答數字,不要其他文字:7+7=?');
-  await h.waitTerminal(1);
-  check('回覆含 14', h.textOf().includes('14'));
-  check('done ok', h.events.some((e) => e.kind === 'done' && e.ok));
-  const sid = h.profile.agent?.sessionId;
-  check('sessionId 回存(uuid 形)', typeof sid === 'string' && sid.length > 20 && !sid.startsWith('pending-'));
+    // 1. 一問一答 + conversation id 回存
+    h.bridge.chatSend('e2e', '請只回答數字,不要其他文字:7+7=?');
+    await h.waitTerminal(1);
+    check('回覆含 14', h.textOf().includes('14'));
+    check('done ok', h.events.some((e) => e.kind === 'done' && e.ok));
+    const sid = h.profile.agent?.sessionId;
+    check('sessionId 回存(uuid 形)', typeof sid === 'string' && sid.length > 20 && !sid.startsWith('pending-'));
 
-  // 2. resume(--conversation):第二問引用第一問
-  h.events.length = 0;
-  h.bridge.chatSend('e2e', '我上一句問的算式是什麼?請只回答算式本身。');
-  await h.waitTerminal(1);
-  check('resume 上下文(答出 7+7)', h.textOf().includes('7+7'));
-  check('sessionId 不變', h.profile.agent?.sessionId === sid);
+    // 2. resume(--conversation):第二問引用第一問
+    h.events.length = 0;
+    h.bridge.chatSend('e2e', '我上一句問的算式是什麼?請只回答算式本身。');
+    await h.waitTerminal(1);
+    check('resume 上下文(答出 7+7)', h.textOf().includes('7+7'));
+    check('sessionId 不變', h.profile.agent?.sessionId === sid);
 
-  // 3. cancel:長回答中殺行程 → bridge 補 done ok:false;conversation 不丟。
-  // agy 的文字緩衝到 result 才發,生成中的訊號是逐片段的 thinking——等第二個 thinking
-  // (第一個來自 init)確認 turn 真的在跑,避免「寫太快先完成」的競態。
-  h.events.length = 0;
-  h.bridge.chatSend('e2e', '請寫一篇 5000 字的超長文,詳細介紹海洋的歷史、生態、洋流與人類的關係。');
-  {
-    const deadline = Date.now() + 60_000;
-    while (h.events.filter((e) => e.kind === 'thinking').length < 2 && Date.now() < deadline) {
-      await new Promise((resolve) => setTimeout(resolve, 100));
+    // 3. cancel:長回答中殺行程 → bridge 補 done ok:false;conversation 不丟。
+    // agy 的文字緩衝到 result 才發,生成中的訊號是逐片段的 thinking——等第二個 thinking
+    // (第一個來自 init)確認 turn 真的在跑,避免「寫太快先完成」的競態。
+    h.events.length = 0;
+    h.bridge.chatSend('e2e', '請寫一篇 5000 字的超長文,詳細介紹海洋的歷史、生態、洋流與人類的關係。');
+    {
+      const deadline = Date.now() + 60_000;
+      while (h.events.filter((e) => e.kind === 'thinking').length < 2 && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
     }
-  }
-  h.bridge.chatCancel('e2e');
-  await h.waitTerminal(1, 30_000);
-  check('cancel → done ok:false', h.events.some((e) => e.kind === 'done' && !e.ok));
-  h.events.length = 0;
-  h.bridge.chatSend('e2e', '不用寫了。請只回答:OK');
-  await h.waitTerminal(1);
-  check('cancel 後 session 仍可用', h.textOf().includes('OK'));
+    h.bridge.chatCancel('e2e');
+    await h.waitTerminal(1, 30_000);
+    check('cancel → done ok:false', h.events.some((e) => e.kind === 'done' && !e.ok));
+    h.events.length = 0;
+    h.bridge.chatSend('e2e', '不用寫了。請只回答:OK');
+    await h.waitTerminal(1);
+    check('cancel 後 session 仍可用', h.textOf().includes('OK'));
 
-  await h.bridge.dispose();
+  } finally {
+    await h.bridge.dispose();
+    rmSync(h.profile.workspacePath!, { recursive: true, force: true });
+  }
   const pass = failures.length === 0;
   console.log(`[agent-e2e:agy] ${pass ? 'PASS' : `FAIL(${failures.length}):${failures.join('、')}`}`);
   return pass;
@@ -242,83 +259,87 @@ export async function runCodexE2E(): Promise<boolean> {
     if (!ok) failures.push(name);
   };
   const { hub, calls } = makeRecordingHub();
-  const h = makeHarness('codex', createCodexProvider(hub));
+  const provider = createCodexProvider(hub);
+  const h = makeHarness('codex', provider);
+  try {
 
-  // 1. 一問一答 + threadId 回存
-  h.bridge.chatSend('e2e', '請只回答數字,不要其他文字:8+8=?');
-  await h.waitTerminal(1);
-  check('回覆含 16', h.textOf().includes('16'));
-  check('done ok', h.events.some((e) => e.kind === 'done' && e.ok));
-  const tid = h.profile.agent?.sessionId;
-  check('threadId 回存(uuid 形)', typeof tid === 'string' && tid.length > 20);
+    // 1. 一問一答 + threadId 回存
+    h.bridge.chatSend('e2e', '請只回答數字,不要其他文字:8+8=?');
+    await h.waitTerminal(1);
+    check('回覆含 16', h.textOf().includes('16'));
+    check('done ok', h.events.some((e) => e.kind === 'done' && e.ok));
+    const tid = h.profile.agent?.sessionId;
+    check('threadId 回存(uuid 形)', typeof tid === 'string' && tid.length > 20);
 
-  // 2. resume:第二問引用第一問
-  h.events.length = 0;
-  h.bridge.chatSend('e2e', '我上一句問的算式是什麼?請只回答算式本身。');
-  await h.waitTerminal(1);
-  check('resume 上下文(答出 8+8)', h.textOf().includes('8+8'));
+    // 2. resume:第二問引用第一問
+    h.events.length = 0;
+    h.bridge.chatSend('e2e', '我上一句問的算式是什麼?請只回答算式本身。');
+    await h.waitTerminal(1);
+    check('resume 上下文(答出 8+8)', h.textOf().includes('8+8'));
 
-  // 3. cancel = turn/interrupt:等第一個 text 增量後取消 → done ok:false;thread 可續用
-  h.events.length = 0;
-  h.bridge.chatSend('e2e', '請從 1 慢慢數到 500,每個數字單獨一行。');
-  {
-    const deadline = Date.now() + 60_000;
-    while (!h.events.some((e) => e.kind === 'text') && Date.now() < deadline) {
-      await new Promise((resolve) => setTimeout(resolve, 100));
+    // 3. cancel = turn/interrupt:等第一個 text 增量後取消 → done ok:false;thread 可續用
+    h.events.length = 0;
+    h.bridge.chatSend('e2e', '請從 1 慢慢數到 500,每個數字單獨一行。');
+    {
+      const deadline = Date.now() + 60_000;
+      while (!h.events.some((e) => e.kind === 'text') && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
     }
+    h.bridge.chatCancel('e2e');
+    await h.waitTerminal(1, 30_000);
+    check('interrupt → done ok:false', h.events.some((e) => e.kind === 'done' && !e.ok));
+    h.events.length = 0;
+    h.bridge.chatSend('e2e', '不用數了。請只回答:OK');
+    await h.waitTerminal(1);
+    check('interrupt 後 thread 仍可用', h.textOf().includes('OK'));
+
+    // 4. 僅關閉本次自測建立的 app-server 輸入管道，等待退出後驗證重連。
+    await provider.disconnectForTest();
+    h.events.length = 0;
+    h.bridge.chatSend('e2e', '我最開始問的算式是什麼?請只回答算式本身。');
+    await h.waitTerminal(1);
+    check('斷線後自動重啟 + resume(答出 8+8)', h.textOf().includes('8+8'));
+
+    // 5. 審批流(permission=ask;權限變更會觸發重啟+resume,一併驗證)
+    await runApprovalE2E('審批', h, check);
+
+    // 6. 寵物工具(thread config 掛 MCP + elicitation 自動放行)
+    await runPetToolsE2E(h, calls, check);
+
+    // 7. 死 threadId 復原:落盤 id 對應的 rollout 不存在(被清掉/從未寫入)→ 自動開新 thread 接手,
+    //    不可讓寵物永久卡在 "no rollout found"(實機回報的 bug)
+    await h.bridge.closePetSession('e2e');
+    h.profile.agent = { ...h.profile.agent, kind: 'codex', sessionId: '019f0000-0000-7000-8000-000000000000' };
+    h.events.length = 0;
+    h.bridge.chatSend('e2e', '請只回答:RECOVERED');
+    await h.waitTerminal(1, 120_000);
+    check('死 threadId → 開新 thread 復原', h.textOf().includes('RECOVERED'));
+    check('死 threadId → 新 id 已回存', typeof h.profile.agent?.sessionId === 'string' &&
+      h.profile.agent.sessionId !== '019f0000-0000-7000-8000-000000000000');
+
+    // 8. 參考檔案注入:refFiles 經 syncContext(inject_items)注入,模型答得出路徑
+    h.profile.refFiles = ['/tmp/vrm-pet-ref-demo.md'];
+    h.events.length = 0;
+    h.bridge.chatSend('e2e', '我的參考檔案清單裡有哪個路徑?請只回答那個路徑,不要其他文字。');
+    await h.waitTerminal(1, 120_000);
+    check('參考檔案路徑注入', h.textOf().includes('/tmp/vrm-pet-ref-demo.md'));
+    delete h.profile.refFiles;
+
+    // 9. auto 權限的新寵物首句(根因回歸):thread 必須以當下權限建立——
+    //    若先用假的 readonly 開再對齊,首個 turn 會 resume 一個沒有 rollout 的新 thread 而必定失敗
+    await h.bridge.closePetSession('e2e');
+    h.profile.agent = { kind: 'codex', permission: 'auto' }; // 無 sessionId = 全新寵物
+    h.events.length = 0;
+    h.bridge.chatSend('e2e', '請只回答:AUTO-OK');
+    await h.waitTerminal(1, 120_000);
+    check('auto 權限新寵物首句成功', h.textOf().includes('AUTO-OK'));
+
+  } finally {
+    await h.bridge.dispose();
+    rmSync(h.profile.workspacePath!, { recursive: true, force: true });
+    hub.dispose();
   }
-  h.bridge.chatCancel('e2e');
-  await h.waitTerminal(1, 30_000);
-  check('interrupt → done ok:false', h.events.some((e) => e.kind === 'done' && !e.ok));
-  h.events.length = 0;
-  h.bridge.chatSend('e2e', '不用數了。請只回答:OK');
-  await h.waitTerminal(1);
-  check('interrupt 後 thread 仍可用', h.textOf().includes('OK'));
-
-  // 4. crash 重連:外部殺掉 app-server → 下次對話自動重啟 + resume
-  await new Promise<void>((resolve) => execFile('pkill', ['-f', 'codex app-server'], () => resolve()));
-  await new Promise((resolve) => setTimeout(resolve, 1000));
-  h.events.length = 0;
-  h.bridge.chatSend('e2e', '我最開始問的算式是什麼?請只回答算式本身。');
-  await h.waitTerminal(1);
-  check('crash 後自動重啟 + resume(答出 8+8)', h.textOf().includes('8+8'));
-
-  // 5. 審批流(permission=ask;權限變更會觸發重啟+resume,一併驗證)
-  await runApprovalE2E('審批', h, check);
-
-  // 6. 寵物工具(thread config 掛 MCP + elicitation 自動放行)
-  await runPetToolsE2E(h, calls, check);
-
-  // 7. 死 threadId 復原:落盤 id 對應的 rollout 不存在(被清掉/從未寫入)→ 自動開新 thread 接手,
-  //    不可讓寵物永久卡在 "no rollout found"(實機回報的 bug)
-  await h.bridge.closePetSession('e2e');
-  h.profile.agent = { ...h.profile.agent, kind: 'codex', sessionId: '019f0000-0000-7000-8000-000000000000' };
-  h.events.length = 0;
-  h.bridge.chatSend('e2e', '請只回答:RECOVERED');
-  await h.waitTerminal(1, 120_000);
-  check('死 threadId → 開新 thread 復原', h.textOf().includes('RECOVERED'));
-  check('死 threadId → 新 id 已回存', typeof h.profile.agent?.sessionId === 'string' &&
-    h.profile.agent.sessionId !== '019f0000-0000-7000-8000-000000000000');
-
-  // 8. 參考檔案注入:refFiles 經 syncContext(inject_items)注入,模型答得出路徑
-  h.profile.refFiles = ['/tmp/vrm-pet-ref-demo.md'];
-  h.events.length = 0;
-  h.bridge.chatSend('e2e', '我的參考檔案清單裡有哪個路徑?請只回答那個路徑,不要其他文字。');
-  await h.waitTerminal(1, 120_000);
-  check('參考檔案路徑注入', h.textOf().includes('/tmp/vrm-pet-ref-demo.md'));
-  delete h.profile.refFiles;
-
-  // 9. auto 權限的新寵物首句(根因回歸):thread 必須以當下權限建立——
-  //    若先用假的 readonly 開再對齊,首個 turn 會 resume 一個沒有 rollout 的新 thread 而必定失敗
-  await h.bridge.closePetSession('e2e');
-  h.profile.agent = { kind: 'codex', permission: 'auto' }; // 無 sessionId = 全新寵物
-  h.events.length = 0;
-  h.bridge.chatSend('e2e', '請只回答:AUTO-OK');
-  await h.waitTerminal(1, 120_000);
-  check('auto 權限新寵物首句成功', h.textOf().includes('AUTO-OK'));
-
-  await h.bridge.dispose();
-  hub.dispose();
   const pass = failures.length === 0;
   console.log(`[agent-e2e:codex] ${pass ? 'PASS' : `FAIL(${failures.length}):${failures.join('、')}`}`);
   return pass;
@@ -353,7 +374,7 @@ export async function runAgentSelftest(): Promise<boolean> {
     resolveWorkspaceDirName('寵物 3', wsDate, (d) => !d.endsWith('-3')) === '寵物3_2026-08-06_14-30-52-3');
 
   // 啟動補建：模擬落盤後再載入，確認重複啟動不換路徑、不動工作檔案。
-  const testRoot = join(tmpdir(), '3D-pet');
+  const testRoot = join(process.platform === 'win32' ? tmpdir() : '/tmp', '3D-pet', 'cache-for-ai');
   mkdirSync(testRoot, { recursive: true });
   const workspaceTestDir = mkdtempSync(join(testRoot, 'workspace-init-'));
   try {
@@ -483,7 +504,7 @@ export async function runAgentSelftest(): Promise<boolean> {
   // 2. 單 turn 限制:running 中第二句 → error
   events.length = 0;
   bridge.chatSend('p1', 'SLOW 慢慢想');
-  await new Promise((resolve) => setTimeout(resolve, 120)); // 讓第一輪進入 running
+  await waitThinking(events);
   bridge.chatSend('p1', '插隊');
   await waitTerminal(2, 5000);
   check('running 中插隊被拒(error)', events.some((e) => e.kind === 'error' && e.message.includes('進行中')));
@@ -492,7 +513,7 @@ export async function runAgentSelftest(): Promise<boolean> {
   // 3. cancel:done ok=false
   events.length = 0;
   bridge.chatSend('p1', 'SLOW 再慢慢想');
-  await new Promise((resolve) => setTimeout(resolve, 120));
+  await waitThinking(events);
   bridge.chatCancel('p1');
   await waitTerminal(1, 5000);
   check('cancel → done ok=false', events.some((e) => e.kind === 'done' && !e.ok));
@@ -655,7 +676,7 @@ export async function runAgentSelftest(): Promise<boolean> {
     };
     // 排 3 則:第 1 則立即執行,2/3 排隊,turn 結束自動接續
     push('SLOW 第一則');
-    await new Promise((r) => setTimeout(r, 80)); // 進入 running
+    await waitThinking(qEvents);
     const second = push('第二則');
     const third = push('第三則');
     check('佇列:running 中排入不立即執行', second.position === 0 && third.position === 1 && ran.length === 1);
@@ -675,7 +696,7 @@ export async function runAgentSelftest(): Promise<boolean> {
     qEvents.length = 0;
     ran.length = 0;
     push('SLOW 會被取消');
-    await new Promise((r) => setTimeout(r, 80));
+    await waitThinking(qEvents);
     push('取消後接續');
     qBridge.chatCancel('qp');
     await qWait(2);
@@ -690,7 +711,7 @@ export async function runAgentSelftest(): Promise<boolean> {
     queue.enqueue({ text: '公用A', images: [], source: 'selftest' });
     queue.enqueue({ text: '公用B', images: [], source: 'selftest' });
     dispatcher.dispatchAll();
-    await new Promise((r) => setTimeout(r, 80));
+    await waitThinking(qEvents);
     check('歸屬:綁定任務先跑、公用單等待', ran.length === 1 && ran[0] === 'qp:SLOW 綁定優先' && queue.unboundSummaries().length === 2);
     await qWait(1);
     await qWait(2); // 綁定完 → onTurnFinished → 領公用A;公用A 完 → 領公用B

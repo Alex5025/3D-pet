@@ -26,7 +26,8 @@ export interface PetToolsDeps {
 
 export interface PetToolsHub {
   readonly socketPath: string;
-  readonly token: string;
+  issueToken(petId: string, isActive?: () => boolean): string;
+  revokeToken(token: string): void;
   readonly scriptPath: string;
   dispose(): void;
 }
@@ -34,30 +35,41 @@ export interface PetToolsHub {
 export const PET_EXPRESSIONS = ['happy', 'angry', 'sad', 'relaxed', 'surprised', 'neutral'] as const;
 
 export function createPetToolsHub(deps: PetToolsDeps): PetToolsHub {
-  const token = randomUUID();
+  const grants = new Map<string, { petId: string; isActive: () => boolean; window: number; count: number }>();
+  const sockets = new Set<import('node:net').Socket>();
   const dir = agentTempDirectory('tools-', true);
-  const socketPath = localSocketPath(`tools-${token}`, dir);
+  const socketPath = localSocketPath(`tools-${randomUUID()}`, dir);
   const scriptPath = helperScriptPath('petToolsServer.mjs');
 
   const server: Server = createServer((socket) => {
+    sockets.add(socket);
+    socket.once('close', () => sockets.delete(socket));
+    socket.setTimeout(60_000, () => socket.destroy());
     socket.setEncoding('utf8');
     let buffer = '';
-    let chain = Promise.resolve(); // 同 socket 多請求串行處理,回覆順序不亂
     socket.on('error', () => undefined); // 客戶端斷線等錯誤不可炸 main
     socket.on('data', (chunk) => {
       buffer += String(chunk);
-      // 逐行切割並截斷 buffer——只讀第一行不截斷會把同 socket 的第二個請求解析成第一個
-      for (let nl = buffer.indexOf('\n'); nl >= 0; nl = buffer.indexOf('\n')) {
-        const line = buffer.slice(0, nl);
-        buffer = buffer.slice(nl + 1);
-        chain = chain.then(() => handleLine(line));
-      }
+      // 每次工具呼叫各開一條連線，不累積待執行請求。
+      if (Buffer.byteLength(buffer) > 16_384) { socket.destroy(); return; }
+      const newline = buffer.indexOf('\n');
+      if (newline < 0) return;
+      socket.pause();
+      void handleLine(buffer.slice(0, newline));
       async function handleLine(line: string): Promise<void> {
         if (socket.destroyed) return; // 前一行已 destroy(token 錯),殘餘行不再處理
         let reply: Record<string, unknown> = { ok: false, error: '無效請求' };
         try {
           const msg = JSON.parse(line) as Record<string, unknown>;
-          if (msg['token'] !== token) {
+          const token = String(msg['token'] ?? '');
+          const grant = grants.get(token);
+          if (!grant || grant.petId !== msg['petId'] || (msg['tool'] !== '__manifest' && !grant.isActive())) {
+            socket.destroy();
+            return;
+          }
+          const now = Date.now();
+          if (now - grant.window >= 1_000) { grant.window = now; grant.count = 0; }
+          if (++grant.count > 20) {
             socket.destroy();
             return;
           }
@@ -69,9 +81,9 @@ export function createPetToolsHub(deps: PetToolsDeps): PetToolsHub {
               break;
             case 'pet_capture_screen': {
               const result = await deps.captureScreen?.(petId);
-              reply = result?.ok
+              reply = grants.has(token) && grant.isActive() && result?.ok
                 ? { ok: true, result: '這是剛擷取的螢幕畫面，請直接根據圖片回答。', image: result.image }
-                : { ok: false, error: result?.reason ?? '目前不支援擷取螢幕' };
+                : { ok: false, error: result && !result.ok ? result.reason : '目前不支援擷取螢幕' };
               break;
             }
             case 'pet_play_motion': {
@@ -95,17 +107,26 @@ export function createPetToolsHub(deps: PetToolsDeps): PetToolsHub {
         } catch {
           /* 保底回 error reply */
         }
-        if (!socket.destroyed) socket.write(JSON.stringify(reply) + '\n');
+        if (!socket.destroyed) socket.end(JSON.stringify(reply) + '\n');
       }
     });
   });
+  server.maxConnections = 64;
+  server.on('error', () => console.warn('[petTools] SOCKET_FAILED'));
   server.listen(socketPath);
 
   return {
     socketPath,
-    token,
+    issueToken(petId, isActive = () => true) {
+      const token = randomUUID();
+      grants.set(token, { petId, isActive, window: Date.now(), count: 0 });
+      return token;
+    },
+    revokeToken(token) { grants.delete(token); },
     scriptPath,
     dispose() {
+      grants.clear();
+      for (const socket of sockets) socket.destroy();
       server.close();
       try { rmSync(dir, { recursive: true, force: true }); } catch { /* tmp 檔,留著無害 */ }
     }

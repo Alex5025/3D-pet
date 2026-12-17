@@ -15,7 +15,7 @@ export function createMockProvider(kind: AgentKind): MockProvider {
   const log: string[] = [];
   let seq = 0;
   const cancelled = new Set<string>();
-  const approvals = new Map<string, (allow: boolean) => void>();
+  const approvals = new Map<string, { sessionId: string; resolve: (allow: boolean) => void }>();
 
   return {
     kind,
@@ -38,7 +38,7 @@ export function createMockProvider(kind: AgentKind): MockProvider {
       if (text.includes('APPROVAL')) {
         // 審批腳本:發 approval 事件 → 等 respondApproval → 依決定收尾
         const requestId = `mock-appr-${++seq}`;
-        const decision = new Promise<boolean>((resolve) => approvals.set(requestId, resolve));
+        const decision = new Promise<boolean>((resolve) => approvals.set(requestId, { sessionId, resolve }));
         yield { kind: 'approval', requestId, description: 'mock 想執行 $ touch mock.txt' };
         const allowed = await decision;
         log.push(`approval:${requestId}:${allowed}`);
@@ -65,10 +65,15 @@ export function createMockProvider(kind: AgentKind): MockProvider {
     },
     async cancel(sessionId) {
       cancelled.add(sessionId);
+      for (const [id, pending] of approvals) {
+        if (pending.sessionId !== sessionId) continue;
+        pending.resolve(false);
+        approvals.delete(id);
+      }
       log.push(`cancelled:${sessionId}`);
     },
     async respondApproval(_sessionId, requestId, allow, _feedback) {
-      approvals.get(requestId)?.(allow);
+      approvals.get(requestId)?.resolve(allow);
       approvals.delete(requestId);
     },
     async closeSession(sessionId) {

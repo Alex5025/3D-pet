@@ -1,3 +1,5 @@
+import { once } from 'node:events';
+import { cliEnvironment, resolveCli } from '../cliEnvironment';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { t } from '../../shared/i18n';
 import { createInterface } from 'node:readline';
@@ -20,8 +22,6 @@ import type { PetToolsHub } from './petToolsHub';
 
 const REQUEST_TIMEOUT_MS = 30_000;
 
-/** VRM_PET_AGENT_DEBUG=1:每個送往 app-server 的 JSON-RPC 請求原樣 dump 到終端機(除錯用)。 */
-const AGENT_DEBUG = process.env['VRM_PET_AGENT_DEBUG'] === '1';
 
 interface JsonRpcMessage {
   id?: number;
@@ -44,7 +44,7 @@ function readCodexDefaultEffort(): string | undefined {
   }
 }
 
-export function createCodexProvider(hub: PetToolsHub | null = null): AgentProvider {
+export function createCodexProvider(hub: PetToolsHub | null = null, launch: () => [string, string[]] = () => [resolveCli('codex'), []]): AgentProvider & { disconnectForTest(): Promise<void> } {
   let child: ChildProcess | null = null;
   let initialized: Promise<void> | null = null;
   let nextId = 1;
@@ -52,7 +52,13 @@ export function createCodexProvider(hub: PetToolsHub | null = null): AgentProvid
   /** threadId → { workdir, persona, permission, petId }(crash 後 resume 與權限變更重載用)。 */
   const sessions = new Map<string, { workdir: string; persona?: string; permission: AgentPermission; petId?: string }>();
   /** requestId → 待回覆的審批 ServerRequest(rpc id + method,回覆形狀依 method 而異)。 */
-  const pendingApprovals = new Map<string, { rpcId: number; method: string }>();
+  const grants = new Map<string, string>();
+  function revoke(id: string): void {
+    const token = grants.get(id);
+    if (token) hub?.revokeToken(token);
+    grants.delete(id);
+  }
+  const pendingApprovals = new Map<string, { threadId: string; rpcId: number; method: string }>();
   /** 本世代 server 已載入(start/resume 過)的 thread;server 重啟後清空。 */
   const loadedThreads = new Set<string>();
   /** threadId → 已對模型生效的上下文組合值(persona + 參考檔案;'' = 無);null = 未知
@@ -74,6 +80,7 @@ export function createCodexProvider(hub: PetToolsHub | null = null): AgentProvid
     }
     turnHandlers.clear();
     activeTurns.clear();
+    for (const id of grants.keys()) revoke(id);
     loadedThreads.clear();
     pendingApprovals.clear();
     child = null;
@@ -82,10 +89,11 @@ export function createCodexProvider(hub: PetToolsHub | null = null): AgentProvid
 
   async function ensureServer(): Promise<void> {
     if (child && initialized) return initialized;
-    const proc = spawn('codex', ['app-server'], { stdio: ['pipe', 'pipe', 'pipe'] });
+    const [executable, args] = launch();
+    const proc = spawn(executable, [...args, 'app-server'], { env: cliEnvironment(), stdio: ['pipe', 'pipe', 'pipe'] });
     child = proc;
     proc.stderr?.on('data', () => undefined); // stderr 只有啟動雜訊,壓掉避免洗終端機
-    proc.on('error', (error) => teardown(t('agent.errCodexStart', { error: error.message })));
+    proc.on('error', (error) => teardown(t('agent.errCodexStart', { error: 'CLI_START' })));
     proc.on('exit', () => {
       if (child === proc) teardown(t('agent.codexEnded'));
     });
@@ -119,7 +127,7 @@ export function createCodexProvider(hub: PetToolsHub | null = null): AgentProvid
       clientInfo: { name: 'vrm-pet', title: 'VRM 桌寵', version: '0.1.0' },
       capabilities: { experimentalApi: true } // granular 核准政策需要此協定能力
     }).then((res) => {
-      if (res.error) throw new Error(t('agent.initFailed', { error: res.error.message ?? t('common.unknown') }));
+      if (res.error) throw new Error(t('agent.initFailed', { error: 'CODEX_RPC' }));
     });
     return initialized;
   }
@@ -128,7 +136,6 @@ export function createCodexProvider(hub: PetToolsHub | null = null): AgentProvid
     const proc = child;
     if (!proc?.stdin?.writable) return Promise.resolve({ error: { message: t('agent.codexNotConnected') } });
     const id = nextId++;
-    if (AGENT_DEBUG) console.log(`[codex][debug] → ${method}\n${JSON.stringify(params, null, 2)}`);
     proc.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n');
     return new Promise((resolve) => {
       const timer = setTimeout(() => {
@@ -156,16 +163,15 @@ export function createCodexProvider(hub: PetToolsHub | null = null): AgentProvid
         Object.keys(schema['properties']).length === 0 &&
         (schema['required'] === undefined ||
           (Array.isArray(schema['required']) && schema['required'].length === 0));
-      const automatic = threadId && sessions.get(threadId)?.permission === 'auto';
       if (handler && msg.id !== undefined && confirmationOnly &&
-          (automatic || params['serverName'] === 'pettools')) {
+          threadId && grants.has(threadId) && params['serverName'] === 'pettools') {
         respondToServer(msg.id!, { action: 'accept', content: {}, _meta: null });
         return;
       }
       // 使用者自己在 config.toml 掛的其他 MCP server → 轉泡泡審批(message 是人話)
       if (handler && msg.id !== undefined) {
         const requestId = `appr-${msg.id}`;
-        pendingApprovals.set(requestId, { rpcId: msg.id, method: msg.method });
+        pendingApprovals.set(requestId, { threadId: threadId!, rpcId: msg.id, method: msg.method });
         handler('__approval__', { requestId, description: String(params['message'] ?? t('agent.approvalMcp')) });
       } else if (msg.id !== undefined) {
         respondToServer(msg.id, { action: 'decline', content: null, _meta: null });
@@ -181,11 +187,11 @@ export function createCodexProvider(hub: PetToolsHub | null = null): AgentProvid
     if (!handler || !known || msg.id === undefined) {
       // 沒有進行中 turn 或未知請求:decline 防呆,絕不讓 server 掛著等
       if (msg.id !== undefined) respondToServer(msg.id, { decision: 'decline' });
-      console.log('[codex] 未處理的 ServerRequest,已自動拒絕:', msg.method);
+      console.warn('[codex] REQUEST_DENIED');
       return;
     }
     const requestId = `appr-${msg.id}`;
-    pendingApprovals.set(requestId, { rpcId: msg.id, method: msg.method! });
+    pendingApprovals.set(requestId, { threadId: threadId!, rpcId: msg.id, method: msg.method! });
     const command = params['command'];
     const files = isRecordLike(params['fileChanges']) ? Object.keys(params['fileChanges'] as object).join('、') : '';
     // fileChange 的 params 常只有可為 null 的 reason(v2 實測)——fallback 要是人話,不能是方法名
@@ -212,7 +218,7 @@ export function createCodexProvider(hub: PetToolsHub | null = null): AgentProvid
     permission === 'ask'
       ? { sandbox: 'workspace-write', approvalPolicy: 'untrusted' }
       : permission === 'auto'
-        // 保留沙盒邊界、不詢問擴權;MCP 確認交由上方依此 thread 的 auto 模式處理。
+        // 保留沙盒邊界、不詢問擴權;外部 MCP 每次交由使用者確認。
         // never 會在送出 MCP 確認前直接拒絕,因此只開啟 MCP elicitation。
         ? { sandbox: 'workspace-write', approvalPolicy: { granular: {
             sandbox_approval: false, rules: false, skill_approval: false,
@@ -229,24 +235,35 @@ export function createCodexProvider(hub: PetToolsHub | null = null): AgentProvid
     if (hub && petId) parts.push(t('prompt.performanceRules'), t('prompt.screenVision'));
     const dev = parts.length > 1 ? { developerInstructions: parts.join('\n') } : {};
     // 寵物工具 MCP:以 thread config 覆寫掛載(v3.0 實測可行)
+    const node = hub && petId ? resolveCli('node') : undefined;
+    // MCP 可能在 thread/start 回應前讀取工具清單。僅當對應回合執行中才允許真正呼叫。
+    let owner = threadId;
+    const token = petId ? hub?.issueToken(petId, () => !!owner && turnHandlers.has(owner)) : undefined;
     const mcp = hub && petId
-      ? { config: { mcp_servers: { pettools: { command: 'node', args: [hub.scriptPath], env: {
-          VRM_PET_TOOLS_SOCKET: hub.socketPath, VRM_PET_TOOLS_TOKEN: hub.token, VRM_PET_PET_ID: petId
+      ? { config: { mcp_servers: { pettools: { command: node, args: [hub.scriptPath], env: {
+          VRM_PET_TOOLS_SOCKET: hub.socketPath, VRM_PET_TOOLS_TOKEN: token, VRM_PET_PET_ID: petId
         } } } } }
       : {};
     if (threadId) {
       // 注意:resume 的 developerInstructions「不會」生效(2026-07 實測,連全新 server 也一樣,
       // schema 有欄位但 server 沿用 rollout 裡的舊指示)——既有 thread 的上下文走 syncContext 注入。
       const res = await request('thread/resume', { threadId, cwd: workdir, ...perm, ...mcp });
-      if (res.error) throw new Error(t('agent.resumeFailed', { error: res.error.message ?? t('common.unknown') }));
+      if (res.error && token) hub?.revokeToken(token);
+      if (res.error) throw new Error(t('agent.resumeFailed', { error: 'CODEX_RPC' }));
+      revoke(threadId);
+      if (token) grants.set(threadId, token);
       loadedThreads.add(threadId);
       appliedContext.set(threadId, null); // rollout 裡的舊指示看不到,上下文狀態未知
       return threadId;
     }
     const res = await request('thread/start', { cwd: workdir, ...perm, ...dev, ...mcp });
-    if (res.error) throw new Error(t('agent.startFailed', { error: res.error.message ?? t('common.unknown') }));
+    if (res.error && token) hub?.revokeToken(token);
+    if (res.error) throw new Error(t('agent.startFailed', { error: 'CODEX_RPC' }));
     const id = (res.result?.['thread'] as { id?: string } | undefined)?.id;
+    if (!id && token) hub?.revokeToken(token);
     if (!id) throw new Error(t('agent.noThreadId'));
+    owner = id;
+    if (token) grants.set(id, token);
     loadedThreads.add(id);
     appliedContext.set(id, composeContext(persona, undefined, permission, !!hub && !!petId)); // 參考檔由首個 turn 的 syncContext 補上
     return id;
@@ -292,7 +309,7 @@ export function createCodexProvider(hub: PetToolsHub | null = null): AgentProvid
       { type: 'message', role: 'developer', content: [{ type: 'input_text', text }] }
     ] });
     if (res.error) {
-      console.log(`[codex] 上下文注入失敗(下個 turn 重試):${res.error.message ?? '未知'}`);
+      console.warn('[codex] CONTEXT_FAILED');
       return;
     }
     appliedContext.set(threadId, wanted);
@@ -300,11 +317,20 @@ export function createCodexProvider(hub: PetToolsHub | null = null): AgentProvid
 
   return {
     kind: 'codex',
+    async disconnectForTest() {
+      const proc = child;
+      if (!proc?.stdin?.writable) throw new Error('CODEX_NOT_CONNECTED');
+      const exited = once(proc, 'exit', { signal: AbortSignal.timeout(5_000) });
+      proc.stdin.end();
+      await exited;
+    },
     async startSession(opts) {
       // thread 直接以「當下權限」建立——不可先用假的 readonly 再讓 sendMessage 對齊:
       // 那會在首個 turn 觸發「權限變更 → 重啟 server + resume」,而剛建立、還沒跑過 turn 的
       // thread 在 codex 那邊沒有 rollout 檔,resume 必定失敗(no rollout found,實測)。
       const permission: AgentPermission = opts.permission ?? 'readonly';
+      const existing = opts.resumeId && sessions.get(opts.resumeId);
+      if (existing && (existing.petId !== opts.petId || existing.workdir !== opts.workdir)) throw new Error('CLI_SESSION');
       const threadId = await loadThread(opts.resumeId ?? null, opts.workdir, opts.persona, permission, opts.petId);
       sessions.set(threadId, { workdir: opts.workdir, persona: opts.persona, permission, petId: opts.petId });
       return threadId;
@@ -316,6 +342,7 @@ export function createCodexProvider(hub: PetToolsHub | null = null): AgentProvid
       // 代價:其他 codex 寵物進行中的 turn 會收到 error(權限切換是罕見操作,可接受)。
       // persona/參考檔不走這條:resume 的 developerInstructions 實測無效,改由 syncContext 注入(免重啟)。
       const saved = sessions.get(threadId);
+      if (!saved || (opts?.petId && opts.petId !== saved.petId)) throw new Error('CLI_SESSION');
       const permission: AgentPermission = opts?.permission ?? 'readonly';
       // persona 以本 turn 傳入為準(bridge 每 turn 帶當下 profile.persona;undefined = 已清空)——
       // 不能讓 saved 舊值優先,否則設定面板改了個性、這裡永遠用舊的
@@ -336,7 +363,7 @@ export function createCodexProvider(hub: PetToolsHub | null = null): AgentProvid
         } catch (error) {
           // resume 失敗(rollout 被清掉/從未寫入)→ 開全新 thread 接手,不讓寵物永久卡死。
           // 本 turn 起改用新 id;下方每 turn 固定 push 的 session 事件會帶新 id 給 bridge 持久化。
-          console.log(`[codex] resume 失敗,改開新 thread:${String(error)}`);
+          console.warn('[codex] RESUME_FAILED');
           const fresh = await loadThread(null, workdir, persona, permission, petId);
           sessions.delete(threadId);
           appliedContext.delete(threadId);
@@ -389,7 +416,7 @@ export function createCodexProvider(hub: PetToolsHub | null = null): AgentProvid
           activeTurns.delete(threadId);
           if (turn?.status === 'completed') push({ kind: 'done', ok: true });
           else if (turn?.status === 'interrupted') push({ kind: 'done', ok: false });
-          else push({ kind: 'error', message: turn?.error?.message ?? t('agent.turnEnded', { status: turn?.status ?? t('common.unknown') }) });
+          else push({ kind: 'error', message: 'CODEX_TURN_FAILED' });
           end();
         }
       });
@@ -408,7 +435,7 @@ export function createCodexProvider(hub: PetToolsHub | null = null): AgentProvid
         if (opts?.effort) turnParams['effort'] = opts.effort;
         const res = await request('turn/start', turnParams, 120_000);
         if (res.error) {
-          push({ kind: 'error', message: t('agent.turnStartFailed', { error: res.error.message ?? t('common.unknown') }) });
+          push({ kind: 'error', message: t('agent.turnStartFailed', { error: 'CODEX_RPC' }) });
           end();
         }
         for (;;) {
@@ -418,6 +445,9 @@ export function createCodexProvider(hub: PetToolsHub | null = null): AgentProvid
           wake = null;
         }
       } finally {
+        for (const [id, request] of pendingApprovals) {
+          if (request.threadId === threadId) pendingApprovals.delete(id);
+        }
         turnHandlers.delete(threadId);
         activeTurns.delete(threadId);
       }
@@ -428,7 +458,7 @@ export function createCodexProvider(hub: PetToolsHub | null = null): AgentProvid
     },
     async respondApproval(threadId, requestId, allow, feedback) {
       const pending = pendingApprovals.get(requestId);
-      if (!pending) return;
+      if (!pending || pending.threadId !== threadId) return;
       pendingApprovals.delete(requestId);
       if (pending.method === 'mcpServer/elicitation/request') {
         respondToServer(pending.rpcId, { action: allow ? 'accept' : 'decline', content: allow ? {} : null, _meta: null });
@@ -458,6 +488,8 @@ export function createCodexProvider(hub: PetToolsHub | null = null): AgentProvid
     },
     async closeSession(threadId) {
       // thread 在磁碟($CODEX_HOME),清掉本地載入狀態即可;下次以 resume 恢復
+      revoke(threadId);
+      appliedContext.delete(threadId);
       sessions.delete(threadId);
       loadedThreads.delete(threadId);
       activeTurns.delete(threadId);
@@ -474,6 +506,7 @@ export function createCodexProvider(hub: PetToolsHub | null = null): AgentProvid
       }
     },
     shutdownSync() {
+      for (const id of grants.keys()) revoke(id);
       const proc = child;
       child = null;
       proc?.kill('SIGTERM');
@@ -484,7 +517,7 @@ export function createCodexProvider(hub: PetToolsHub | null = null): AgentProvid
       // model/list 不回這個值,只能讀設定檔(唯讀,讀不到就當不知道)
       const defaultEffort = readCodexDefaultEffort();
       const res = await request('model/list', {});
-      if (res.error) throw new Error(res.error.message ?? 'model/list 失敗');
+      if (res.error) throw new Error('CODEX_MODELS_FAILED');
       const data = (res.result?.['data'] ?? []) as Array<{
         id?: string;
         displayName?: string;
