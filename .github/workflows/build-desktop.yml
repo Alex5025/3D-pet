@@ -1,35 +1,103 @@
-name: Build desktop apps
-
+name: 桌面版驗證
 on:
+  push:
+    branches: [main]
   pull_request:
+  schedule:
+    - cron: '24 4 * * 1'
   workflow_dispatch:
+  workflow_call:
+    outputs:
+      manifest:
+        value: ${{ jobs.verify.outputs.mac_manifest }}
+    secrets:
+      CSC_LINK:
+        required: true
+      CSC_KEY_PASSWORD:
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: desktop-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   verify:
+    timeout-minutes: 45
+    outputs:
+      mac_manifest: ${{ steps.signed.outputs.manifest }}
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-14, windows-2022]
+        os: [macos-15, windows-2022]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          node-version: 22
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.24.0'
           cache: npm
+      - run: node scripts/check-dependencies.mjs
       - run: npm ci
-      - run: npm run typecheck
-      - run: npm run check:i18n
-      - run: npm test
+      - run: node scripts/check-dependencies.mjs --installed
+      - name: 核對新增提交及 PR 摘要
+        shell: bash
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            node scripts/check-title.mjs --pr
+          fi
+          if [[ "$BASE" =~ ^0+$ ]]; then
+            BASE=$(git merge-base origin/main "$HEAD_SHA")
+          fi
+          if [[ -n "$BASE" ]]; then
+            node scripts/check-title.mjs --range "$BASE..$HEAD_SHA"
+          fi
+      - run: npm run check:quality
+      - run: npm run check:history
+      - run: npm audit --audit-level=high
       - run: npm run build
-      - name: Package macOS
-        if: runner.os == 'macOS'
-        run: npx electron-builder --mac zip --arm64 --publish never
-      - name: Package Windows
-        if: runner.os == 'Windows'
-        run: npx electron-builder --win nsis --x64 --publish never
-      - uses: actions/upload-artifact@v4
+      - run: npm run test:ci
+        env:
+          TEST_REPORT_PATH: test-results.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
         with:
-          name: vrm-pet-${{ runner.os }}
-          path: release/*
+          name: tests-${{ runner.os }}
+          path: test-results.json
+          if-no-files-found: warn
+      - name: 建置 Windows 安裝包
+        if: runner.os == 'Windows'
+        run: npx --no-install electron-builder --win nsis --x64 --publish never
+      - name: 建置 macOS 預覽
+        if: runner.os == 'macOS' && github.ref_type != 'tag'
+        run: npx --no-install electron-builder --mac zip --arm64 --publish never
+      - name: 建置並驗證 macOS 發行檔
+        id: signed
+        if: runner.os == 'macOS' && github.ref_type == 'tag'
+        env:
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "v$(node -p 'require("./package.json").version')" = "$GITHUB_REF_NAME"
+          npx --no-install electron-builder --mac dmg zip --arm64 --publish never
+          bash scripts/verify-release.sh prepare
+          echo "manifest=$(shasum -a 256 "release/${GITHUB_REF_NAME#v}/mac/SHA256SUMS" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: vrm-pet-${{ runner.os }}-${{ github.sha }}
+          path: |
+            release/*/*/*.zip
+            release/*/*/*.dmg
+            release/*/*/*.exe
+            release/*/*/SHA256SUMS
+            release/*/*/COMMIT
           if-no-files-found: error

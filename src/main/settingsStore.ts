@@ -1,5 +1,7 @@
+import { isAgentKind } from '../shared/agentEvents';
 import { cpSync, copyFileSync, constants, existsSync, mkdirSync, readFileSync, realpathSync, renameSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
+import { dirname, join, resolve, isAbsolute } from 'node:path';
 import { HistoryStore } from './historyStore';
 import { randomUUID } from 'node:crypto';
 import { atomicYaml, characterParameters, modelHash, parseCharacterYaml, parseStoredCharacter, signature, writeCharacters, migrateCharacterDatabase, CharacterStore } from './characterStore';
@@ -41,7 +43,8 @@ export function parseBoot(raw: unknown): BootSettings {
       paths.add(project.workspacePath as string);
       if (project.agent !== undefined) {
         const agent = project.agent;
-        if (!record(agent) || !['codex', 'claude', 'agy'].includes(String(agent.kind))) throw new Error('專案 Agent 無效');
+        if (!record(agent) || !isAgentKind(agent.kind)) throw new Error('專案 Agent 無效');
+        if (agent.permission !== undefined && !['readonly', 'plan', 'ask', 'auto'].includes(String(agent.permission))) throw new Error('專案 Agent 權限無效');
         for (const key of ['sessionId', 'model', 'effort', 'permission']) if (agent[key] !== undefined && typeof agent[key] !== 'string') throw new Error('專案 Agent 欄位無效');
       }
     }
@@ -59,6 +62,7 @@ export class SettingsStore {
     this.ownsHistory = !history;
     this.history = history ?? new HistoryStore(join(dirname(filePath), 'history.sqlite'));
   }
+  get runtimeDir(): string { return dirname(this.history.filePath); }
   /** 先提交可重試的 SQLite 匯入，再發布只含啟動欄位的 YAML。 */
   private initialize(boot: BootSettings): BootSettings {
     const before = signature(this.filePath);
@@ -70,7 +74,8 @@ export class SettingsStore {
     if (signature(this.filePath) !== before) throw new Error('app.yaml 遷移來源正在被修改');
     mkdirSync(dirname(this.filePath), { recursive: true });
     const migrated = parseBoot({ schemaVersion: 2, port: boot.port, charactersPath: path, ...this.history.liveSettings() });
-    atomicYaml(this.filePath, { schemaVersion: 3, port: boot.port, charactersPath: path });
+    atomicYaml(this.filePath, { schemaVersion: 3, port: boot.port, charactersPath: path,
+      ...(dirname(this.filePath) === this.runtimeDir ? {} : { dataDir: this.runtimeDir }) });
     return migrated;
   }
   loadRaw(): Record<string, unknown> {
@@ -82,7 +87,8 @@ export class SettingsStore {
       if (!record(raw) || ![1, 2, 3].includes(Number(raw.schemaVersion))) throw new Error('app.yaml 版本無效');
       if (signature(this.filePath) !== before) throw new Error('app.yaml 正在被外部修改');
       if (raw.schemaVersion === 3) {
-        if (Object.keys(raw).some(key => !['schemaVersion', 'port', 'charactersPath'].includes(key))) throw new Error('app.yaml 只接受啟動設定；即時設定請由介面修改');
+        if (raw.dataDir !== undefined && (typeof raw.dataDir !== 'string' || !isAbsolute(raw.dataDir))) throw new Error('dataDir 必須是絕對路徑');
+        if (Object.keys(raw).some(key => !['schemaVersion', 'port', 'charactersPath', 'dataDir'].includes(key))) throw new Error('app.yaml 只接受啟動設定；即時設定請由介面修改');
         const live = this.history.liveSettings();
         if (!live) throw new Error('缺少本地即時設定資料庫，請還原 history.sqlite；不會從舊 YAML 覆蓋資料');
         this.cached = parseBoot({ schemaVersion: 2, port: raw.port, charactersPath: raw.charactersPath, ...live }) as unknown as Record<string, unknown>;
@@ -95,7 +101,7 @@ export class SettingsStore {
   load(): BootSettings { return parseBoot(this.loadRaw()); }
   snapshot(): BootSettings { return parseBoot(structuredClone(this.cached)); }
   save(patch: Partial<BootSettings>, characters?: CharacterStore, reset?: { petId: string; workspace: string }): void {
-    const next = parseBoot({ ...this.cached, ...patch });
+    const next = parseBoot(structuredClone({ ...this.cached, ...patch }));
     if (this.cached.schemaVersion !== 2 || this.cached.initialized !== true) {
       this.cached = this.initialize(next) as unknown as Record<string, unknown>;
       return;
@@ -103,7 +109,7 @@ export class SettingsStore {
     if (next.port !== this.cached.port || next.charactersPath !== this.cached.charactersPath) throw new Error('啟動設定請修改 app.yaml，重啟後生效');
     // 一般儲存不讀寫 YAML，外部修改 port 不影響本次即時設定提交。
     this.history.saveLiveSettings(liveSettings(next), characters, reset);
-    this.cached = structuredClone(next) as unknown as Record<string, unknown>;
+    this.cached = next as unknown as Record<string, unknown>;
   }
   close(): void { if (this.ownsHistory) this.history.close(); }
 }
@@ -116,7 +122,7 @@ export async function migrateSettings(store: SettingsStore, defaultModel: string
   const boot = store.loadRaw();
   if (boot.schemaVersion === 2 && boot.initialized === true) return parseBoot(boot);
   if (/\.sqlite$/i.test(sharedPath) && !existsSync(sharedPath)) sharedPath = sharedPath.replace(/\.sqlite$/i, '.yaml');
-  const runtime = dirname(store.filePath);
+  const runtime = store.runtimeDir;
   const ownData = dirname(runtime);
   const hasOwn = boot.initialized === true || ['app.json', 'characters.yaml', 'config.json', 'pets'].some((n) => existsSync(join(runtime, n)));
   const sourceData = !hasOwn && baseline ? baseline : ownData;
@@ -129,7 +135,7 @@ export async function migrateSettings(store: SettingsStore, defaultModel: string
     const text = readFileSync(path, 'utf8');
     return yaml ? parseCharacterYaml(text) : JSON.parse(text) as unknown;
   };
-  let sourceBoot = read(join(source, 'app.yaml'), true);
+  let sourceBoot = read(copying ? join(source, 'app.yaml') : store.filePath, true);
   if (record(sourceBoot) && sourceBoot.schemaVersion === 3) {
     const live = HistoryStore.readLiveSettings(join(source, 'history.sqlite'));
     if (!live) throw new Error('基準實例缺少即時設定資料庫');
@@ -227,6 +233,7 @@ export async function migrateSettings(store: SettingsStore, defaultModel: string
       const agent = project.agent ? { ...project.agent } : undefined;
       if (copying && agent) delete agent.sessionId;
       local.projects.push({ workspacePath: path, agent });
+      if (project.workspacePath === profile.workspacePath) local.workspacePath = path;
       local.workspacePath ??= path;
     }
   }
@@ -254,8 +261,8 @@ export async function migrateSettings(store: SettingsStore, defaultModel: string
     shared.flush();
   } else writeCharacters(sharedPath, globalSignature, nextDocuments);
   const check = new CharacterStore(existingDatabase ? databasePath : sharedPath); check.loadForWake();
-  const verified = { characters: check.all() };
-  if (verified.characters.length !== globals.size) throw new Error('共用角色讀回驗證失敗');
+  if (check.all().length !== globals.size || nextDocuments.some(doc =>
+    !isDeepStrictEqual(check.get(doc.id), parseStoredCharacter(doc)))) throw new Error('共用角色讀回驗證失敗');
   // 同實例升級保留歷史：舊檔保留，另複製到「角色＋專案」的新索引。
   // 新平行世界不繼承基準對話。
   if (!copying) {
@@ -263,13 +270,15 @@ export async function migrateSettings(store: SettingsStore, defaultModel: string
       if (typeof profile.id !== 'string') continue;
       const id = oldToNew.get(profile.id);
       if (!id) continue;
+      if (/[\\/\0]/.test(profile.id)) continue;
       const projects = Array.isArray(profile.projects) ? profile.projects as PetProject[]
         : typeof profile.workspacePath === 'string' ? [{ workspacePath: profile.workspacePath }] : [];
       for (const project of projects) {
         const workspace = existsSync(project.workspacePath) ? realpathSync.native(project.workspacePath) : project.workspacePath;
         const oldKey = modelHash(Buffer.from(JSON.stringify([profile.id, workspace])));
         const candidates = [join(runtime, 'transcripts', `${oldKey}.json`), join(runtime, 'transcripts', `${profile.id}.json`)];
-        const existing = candidates.find(existsSync);
+        const existing = existsSync(candidates[0]) ? candidates[0]
+          : profile.workspacePath === project.workspacePath && existsSync(candidates[1]) ? candidates[1] : undefined;
         if (!existing) continue;
         const targetKey = modelHash(Buffer.from(JSON.stringify([id, workspace])));
         const target = join(runtime, 'transcripts', `${targetKey}.json`);

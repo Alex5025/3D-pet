@@ -1,3 +1,4 @@
+import { isAgentKind } from '../../shared/agentEvents';
 import { BrowserWindow, Tray, app, dialog, shell } from 'electron';
 import { readFile, stat } from 'node:fs/promises';
 import { parseCharacterExport, type CharacterFileResult } from '../../shared/character';
@@ -41,6 +42,10 @@ export interface IpcSettingsDeps {
 /** ipc/settings 的狀態與資源由此實例管理；建立時不註冊 IPC 或啟動背景工作。 */
 export function createIpcSettings(deps: IpcSettingsDeps) {
   const scope = createResourceScope();
+  function allowed(event: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent, ...windows: (BrowserWindow | null)[]): boolean {
+    return !!event.senderFrame && event.senderFrame === event.sender.mainFrame &&
+      windows.some(win => !!win && event.sender === win.webContents);
+  }
 
   /** 集中套用:main 自己換語言 → 廣播三視窗 → Tray/標題/tooltip 重建 → 清模型清單快取(label 含翻譯)。 */
   function applyLocaleEverywhere(locale: Locale): void {
@@ -71,7 +76,7 @@ export function createIpcSettings(deps: IpcSettingsDeps) {
     scope.ipc.handle('character-storage-status', (event) => event.sender === deps.settingsWin?.webContents ? deps.storageError : '');
 
     scope.ipc.handle('character-file', async (event, id: string, action: unknown): Promise<CharacterFileResult> => {
-      if (!deps.settingsWin || event.sender !== deps.settingsWin.webContents || !deps.pets.has(id)
+      if (!allowed(event, deps.settingsWin) || !deps.pets.has(id)
         || (action !== 'import' && action !== 'export')) return { ok: false, message: '無法操作角色設定' };
       return deps.serializeCharacter(async () => {
         try {
@@ -81,20 +86,22 @@ export function createIpcSettings(deps: IpcSettingsDeps) {
           const document = deps.characters.get(characterId);
           if (!document) throw new Error('尚未載入角色設定');
           const parent = deps.settingsWin!;
+          app.focus({ steal: true });
+          parent.focus();
           if (action === 'export') {
-            const result = await dialog.showSaveDialog(parent, { title: '匯出角色設定', defaultPath: 'character.yaml', filters: [{ name: 'YAML', extensions: ['yaml', 'yml'] }] });
+            const result = await dialog.showSaveDialog(parent, { title: t('settings.exportCharacter'), defaultPath: 'character.yaml', filters: [{ name: 'YAML', extensions: ['yaml', 'yml'] }] });
             if (result.canceled || !result.filePath) return { ok: false, canceled: true };
             if (deps.getPet(id)?.characterId !== characterId) throw new Error('角色已變更，請重新操作');
             deps.characters.flush();
             atomicYaml(result.filePath, { schemaVersion: 1, modelHash: document.modelHash, parameters: document.parameters });
           } else {
-            const result = await dialog.showOpenDialog(parent, { title: '匯入角色設定', properties: ['openFile'], filters: [{ name: '角色設定', extensions: ['yaml', 'yml', 'json'] }] });
+            const result = await dialog.showOpenDialog(parent, { title: t('settings.importCharacter'), properties: ['openFile'], filters: [{ name: t('settings.characterFile'), extensions: ['yaml', 'yml', 'json'] }] });
             const path = result.filePaths[0];
             if (result.canceled || !path) return { ok: false, canceled: true };
             if ((await stat(path)).size > 2_000_000) throw new Error('角色設定檔過大');
             const imported = parseCharacterExport(parseCharacterYaml(await readFile(path, 'utf8')));
             if (imported.modelHash !== document.modelHash) throw new Error('設定檔的 VRM 與目前模型不符');
-            const answer = await appPrompt({ message: `以匯入設定覆寫「${profile.name}」的光影與角色參數？`, buttons: ['取消', '覆寫'], cancelId: 0 });
+            const answer = await appPrompt({ message: t('settings.confirmImport', { name: profile.name }), buttons: [t('quit.cancel'), t('settings.overwrite')], cancelId: 0 });
             if (answer.response !== 1) return { ok: false, canceled: true };
             if (deps.getPet(id)?.characterId !== characterId) throw new Error('角色已變更，請重新操作');
             deps.characters.update(characterId, imported.parameters);
@@ -107,7 +114,7 @@ export function createIpcSettings(deps: IpcSettingsDeps) {
           }
           return { ok: true };
         } catch (error) {
-          return { ok: false, message: error instanceof Error ? error.message : String(error) };
+          return { ok: false, message: 'CHARACTER_FILE_FAILED' };
         }
       });
     });
@@ -130,7 +137,7 @@ export function createIpcSettings(deps: IpcSettingsDeps) {
       if (!deps.controlWin || event.sender !== deps.controlWin.webContents) return '未授權視窗';
       try {
         const error = await shell.openPath(runtimeLayout().runtime);
-        return error ? `無法開啟執行資料夾：${error}` : '';
+        return error ? '無法開啟執行資料夾（RUNTIME_OPEN_FAILED）' : '';
       } catch {
         return '無法開啟執行資料夾，請稍後重試。';
       }
@@ -144,7 +151,7 @@ export function createIpcSettings(deps: IpcSettingsDeps) {
       try {
         if (!(await stat(path)).isDirectory()) return '專案路徑不是資料夾';
         const error = await shell.openPath(path);
-        return error ? `無法開啟專案資料夾：${error}` : '';
+        return error ? '無法開啟專案資料夾（WORKSPACE_OPEN_FAILED）' : '';
       } catch {
         return '專案資料夾不存在或無法存取，請確認工作目錄。';
       }
@@ -160,11 +167,11 @@ export function createIpcSettings(deps: IpcSettingsDeps) {
     });
 
     /* ── 全域:新寵物預設工作根目錄 ── */
-    scope.ipc.handle('workspace-root-get', () => deps.workspaceRoot());
+    scope.ipc.handle('workspace-root-get', event => allowed(event, deps.controlWin) ? deps.workspaceRoot() : '');
 
     scope.ipc.handle('choose-workspace-root', async (event): Promise<string> => {
       // 僅中控面板可變更(全域設定歸中控,循語言下拉的 sender 驗證慣例)
-      if (!deps.controlWin || event.sender !== deps.controlWin.webContents) return deps.workspaceRoot();
+      if (!deps.controlWin || !allowed(event, deps.controlWin)) return '';
       app.focus({ steal: true }); // 背景 app 的 dialog 會被壓在其他視窗底下
       deps.controlWin.focus();
       const result = await dialog.showOpenDialog(deps.controlWin, {
@@ -216,7 +223,7 @@ export function createIpcSettings(deps: IpcSettingsDeps) {
           settings: await readProjectSandboxSettings(profile.workspacePath),
         };
       } catch (error) {
-        return { ok: false, message: error instanceof Error ? error.message : String(error) };
+        return { ok: false, message: 'SANDBOX_READ_FAILED' };
       }
     });
 
@@ -235,29 +242,37 @@ export function createIpcSettings(deps: IpcSettingsDeps) {
             settings: await writeProjectSandboxSettings(profile.workspacePath, settings),
           };
         } catch (error) {
-          return { ok: false, message: error instanceof Error ? error.message : String(error) };
+          return { ok: false, message: 'SANDBOX_WRITE_FAILED' };
         }
       },
     );
 
-    scope.ipc.handle('agent-models', async (_event, kind: string) => {
-      if (kind !== 'codex' && kind !== 'claude' && kind !== 'agy') return [];
+    scope.ipc.handle('agent-models', async (event, kind: string) => {
+      const failure = { status: 'failed', code: 'AGENT_MODELS_UNAVAILABLE', list: [] };
+      if (!allowed(event, deps.win, deps.settingsWin) || !isAgentKind(kind) || !deps.bridge) return failure;
       const cached = modelListCache.get(kind);
-      if (cached && Date.now() - cached.at < 600_000) return cached.list;
-      const list = (await deps.bridge?.listModels(kind)) ?? [];
-      if (list.length) modelListCache.set(kind, { at: Date.now(), list });
-      else if (cached) return cached.list; // 拉失敗時寧可用過期清單也不回空
-      return list;
+      if (cached && Date.now() - cached.at < 600_000) return { status: 'fresh-cache', list: cached.list };
+      try {
+        const list = await deps.bridge.listModels(kind);
+        modelListCache.set(kind, { at: Date.now(), list });
+        return { status: 'ok', list };
+      } catch (error) {
+        const code = error instanceof Error && /^AGENT_MODELS_(ENDPOINT|TIMEOUT|HTTP_\d{3}|FAILED)$/.test(error.message)
+          ? error.message : 'AGENT_MODELS_FAILED';
+        return { status: cached ? 'cached' : 'failed', code, list: cached?.list ?? [] };
+      }
     });
 
-    scope.ipc.handle('motion-list', async () => {
-      await deps.refreshMotions(); // 面板打開時可能剛放了新檔,跟 popup 前刷新同一個保險
+    scope.ipc.handle('motion-list', async event => {
+      if (!allowed(event, deps.win, deps.settingsWin)) return [];
+      await deps.refreshMotions();
       return deps.motionFiles;
     });
 
-    scope.ipc.on('set-default-pose', (_event, petId: string, file: string | null) => {
-      if (!deps.pets.has(petId)) return;
-      void deps.setDefaultPose(petId, typeof file === 'string' ? file : null);
+    scope.ipc.on('set-default-pose', (event, petId: string, file: string | null) => {
+      if (!allowed(event, deps.win, deps.settingsWin) || !deps.pets.has(petId)) return;
+      if (file !== null && (!deps.motionFiles.includes(file) || /[\\/]/.test(file))) return;
+      void deps.setDefaultPose(petId, file).catch(() => console.warn('POSE_SAVE_FAILED'));
     });
   }
   return {

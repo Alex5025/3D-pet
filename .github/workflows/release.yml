@@ -2,25 +2,43 @@ name: 發行 macOS 安裝包
 on:
   push:
     tags: ['v*.*.*']
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  release:
-    runs-on: macos-14
+  verify:
+    uses: ./.github/workflows/build-desktop.yml
+    secrets:
+      CSC_LINK: ${{ secrets.CSC_LINK }}
+      CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+  publish:
+    needs: verify
+    timeout-minutes: 15
+    runs-on: macos-15
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          node-version: 22
-          cache: npm
-      - name: 確認版本
-        run: test "v$(node -p 'require("./package.json").version')" = "$GITHUB_REF_NAME"
-      - run: npm ci
-      - run: npm run dist:mac -- --arm64 --publish never
-      - name: 發布安裝包
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.24.0'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: vrm-pet-macOS-${{ github.sha }}
+          path: release
+      - run: bash scripts/verify-release.sh verify
+        env:
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          EXPECTED_MANIFEST: ${{ needs.verify.outputs.manifest }}
+      - name: 發布已驗證的原始檔案
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)" = "$GITHUB_SHA"
           cd "release/${GITHUB_REF_NAME#v}/mac"
-          gh release create "$GITHUB_REF_NAME" --verify-tag --title "VRM Pet $GITHUB_REF_NAME" --generate-notes ./*.dmg ./*.zip
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "VRM Pet $GITHUB_REF_NAME" --generate-notes ./*.dmg ./*.zip SHA256SUMS COMMIT

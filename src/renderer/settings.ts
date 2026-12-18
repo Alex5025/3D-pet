@@ -1,3 +1,4 @@
+import { isAgentKind } from '../shared/agentEvents';
 import { appDialog } from './appDialog';
 import { DEFAULT_LIGHTING, DEFAULT_SWAY, type Lighting, type Sway } from './viewer';
 import type { AgentKind, AgentModelInfo, PetProfile, PetState, WardrobeItem } from '../preload/index';
@@ -145,7 +146,6 @@ function renderWorkSettings(): void {
   path.textContent = profile?.workspacePath ?? t('settings.noWorkspace');
   path.classList.toggle('empty', !profile?.workspacePath);
   (el('open-workspace') as HTMLButtonElement).disabled = !profile?.workspacePath;
-  el('change-workspace').textContent = '新增負責專案…';
   const projects = el('project-select') as HTMLSelectElement;
   projects.replaceChildren(...(profile?.projects ?? []).map((project) => {
     const option = document.createElement('option'); option.value = project.workspacePath; option.textContent = project.workspacePath;
@@ -169,7 +169,7 @@ async function loadSelectedPet(notifyMain = true): Promise<void> {
   input('character-model-path').value = profile.vrmPath ?? t('settings.defaultCharacterModel');
   input('character-model-path').title = input('character-model-path').value;
   input('character-model-path').scrollLeft = 0;
-  el('character-load-error').textContent = profile.characterError ?? '';
+  el('character-load-error').textContent = profile.characterError ? t('settings.loadFailed') : '';
   for (const action of ['import', 'export']) (el(`character-${action}`) as HTMLButtonElement).disabled = !profile.enabled || !profile.characterReady || !!profile.characterError;
   // 打字中(textarea 聚焦)不回寫——存檔廣播回來的 profiles 會蓋掉正在輸入的內容
   if (displayedPet !== profile.id || displayedCharacter !== (profile.characterId ?? '') || displayedRevision !== (profile.characterRevision ?? 0)) {
@@ -245,7 +245,7 @@ const modelLists: Partial<Record<AgentKind, AgentModelInfo[]>> = {};
 
 function selectedKind(): AgentKind {
   const value = (el('agent-kind') as HTMLSelectElement).value;
-  return value === 'claude' || value === 'agy' ? value : 'codex'; // 未知值退回 codex(與 bridge DEFAULT_KIND 一致)
+  return isAgentKind(value) ? value : 'codex'; // 未知值退回 codex(與 bridge DEFAULT_KIND 一致)
 }
 
 /** 依所選模型重建力度選項(codex 由 model/list 逐模型回報,含 ultra;沒資料退回通用清單)。 */
@@ -270,7 +270,7 @@ async function renderAgentModelOptions(keepModel: string, keepEffort: string): P
   const fill = (list: AgentModelInfo[]): void => {
     modelSelect.innerHTML = '';
     modelSelect.append(new Option(t('settings.modelDefault'), ''));
-    for (const m of list) modelSelect.append(new Option(m.isDefault ? `${m.label}（CLI 預設）` : m.label, m.id));
+    for (const m of list) modelSelect.append(new Option(m.isDefault ? t('settings.cliDefault', { model: m.label }) : m.label, m.id));
     if (keepModel && !list.some((m) => m.id === keepModel)) {
       modelSelect.append(new Option(t('settings.modelCustom', { model: keepModel }), keepModel));
     }
@@ -278,10 +278,18 @@ async function renderAgentModelOptions(keepModel: string, keepEffort: string): P
     rebuildEffortOptions(keepEffort);
   };
   fill(modelLists[kind] ?? []);
-  if (!modelLists[kind]) {
-    const list = await window.pet.listAgentModels(kind);
+  {
+    const { list, status, code } = await window.pet.getAgentModelResult(kind);
     if (list.length) modelLists[kind] = list;
     if (selectedKind() !== kind) return; // 等待期間使用者換了家
+    let feedback = document.getElementById('agent-model-feedback');
+    if (!feedback) {
+      feedback = document.createElement('small');
+      feedback.id = 'agent-model-feedback';
+      feedback.setAttribute('role', 'status');
+      modelSelect.after(feedback);
+    }
+    feedback.textContent = !code ? '' : `${t(status === 'cached' ? 'settings.modelsCached' : 'settings.modelsFailed')} (${code})`;
     fill(list);
   }
 }
@@ -359,9 +367,9 @@ el('open-workspace').addEventListener('click', async () => {
   button.disabled = true;
   try {
     const error = await window.pet.openWorkspace(profile.id);
-    if (error) await appDialog({ message: error, buttons: ['確定'], cancelId: 0 });
+    if (error) await appDialog({ message: t('settings.openFailed'), buttons: [t('settings.ok')], cancelId: 0 });
   } catch {
-    await appDialog({ message: '無法開啟專案資料夾，請稍後重試。', buttons: ['確定'], cancelId: 0 });
+    await appDialog({ message: t('settings.openFailed'), buttons: [t('settings.ok')], cancelId: 0 });
   } finally {
     button.disabled = !selectedProfile()?.workspacePath;
   }
@@ -699,6 +707,7 @@ el('reset').addEventListener('click', () => {
 window.pet.onLocale((next) => {
   setLocale(next as Locale);
   applyI18nDom();
+  refreshCharacterErrors();
   // 動態文字含翻譯的區塊全部重繪;模型清單快取的 label 是舊語言,清掉重抓
   for (const key of Object.keys(modelLists) as AgentKind[]) delete modelLists[key];
   renderPetSelector();
@@ -710,6 +719,7 @@ window.pet.onLocale((next) => {
 void window.pet.getLocale().then((locale) => {
   setLocale(locale as Locale);
   applyI18nDom();
+  refreshCharacterErrors();
   return window.pet.getPetCollection();
 }).then((collection) => {
   selectedPetId = collection.selectedPetId;
@@ -719,9 +729,13 @@ activateTab(initialTab);
 render();
 
 // 儲存錯誤保留到成功寫入，重新開啟設定頁亦可讀回。
+function refreshCharacterErrors(): void {
+  el('character-load-error').textContent = selectedProfile()?.characterError ? t('settings.loadFailed') : '';
+  el('character-storage-error').textContent = el('character-retry').hidden ? '' : t('settings.storageFailed');
+}
 function showStorageError(message: string): void {
-  el('character-storage-error').textContent = message;
   el('character-retry').hidden = !message;
+  refreshCharacterErrors();
 }
 window.pet.onCharacterStorageError(showStorageError);
 void window.pet.characterStorageStatus().then(showStorageError);
@@ -735,7 +749,7 @@ for (const action of ['import', 'export'] as const) {
     await savePersona();
     flushPendingAppearance();
     const result = await window.pet.characterFile(profile.id, action);
-    if (!result.ok && !result.canceled) await appDialog({ message: result.message ?? '角色設定操作失敗', buttons: ['確定'], cancelId: 0 });
+    if (!result.ok && !result.canceled) await appDialog({ message: t('settings.fileFailed'), buttons: [t('settings.ok')], cancelId: 0 });
   });
 }
 

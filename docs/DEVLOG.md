@@ -1118,3 +1118,9 @@ resourceScope 管理 IPC listener／handler、事件監聽與計時器；start �
 測試涵蓋 MCP 與泡泡取得同一圖片、專案隔離、執行中／完成回填、失敗與取消不推送新圖；Electron UI 驗證貼圖／AI 截圖同時預覽、草稿保留、附件送出隔離及清除時機。畫面預覽存於 `/tmp/3D-pet/ai-screen-preview.png`。
 
 0.1.2 已通過 typecheck、完整 npm test、語系檢查、建置及 vrmtest.html 模型載入回歸。Apple Silicon DMG／ZIP 位於 `release/0.1.2/`；打包 App 的隔離啟動、截圖預覽 UI、Mock 對話與 Agent selftest 通過，封裝內容與完整 out 建置雜湊一致。交付包尚無 Developer ID 簽署／公證；真實螢幕擷取仍待使用者開啟 macOS 權限。
+
+## 2026-12-17 API 金鑰與子程序隔離
+
+原先 CLI 繼承主程序環境，可能同時取得其他供應商的金鑰。現由主程序使用 API 金鑰，啟動 CLI 時另建必要環境，並核對工具位置。以本機替身驗證 Codex 審批、環境過濾與 API 回應。未連線外部服務，桌面金鑰管理仍暫緩。
+
+外部 MCP 的空白確認也可能觸發寫入，改為逐次詢問。內建 pettools 僅自動接受空白確認，工具要求傳送畫面時仍須預覽並同意。Codex 替身測試涵蓋允許、拒絕與未知對話。

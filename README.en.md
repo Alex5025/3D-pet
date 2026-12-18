@@ -23,7 +23,7 @@ One pet is a desktop companion. A few of them are an engineering team.
 - Lighting (directional/point light, shadows, color temperature 1800–12000 K), **per-part physics sway** (hair / clothes / chest / tail — independent spring-bone tuning), outfit visibility toggles
 - VRMA motion playback, startup pose, idle motions (pick a set; plays randomly every 20–60 s)
 - Power tiers: idle throttling + `powerMonitor` integration (battery/thermal downshift, full stop on lock/sleep, ProMotion displays clamped to the 60 Hz design rate)
-- Pets can "rest" to release resources (WebGL context / caches / agent session) and wake on demand
+- Resting cancels the pet’s current task, clears its queue and releases WebGL resources, caches and live agent connections. Saved conversations and session IDs remain available when the pet wakes.
 
 **AI assistant (speech bubble)**
 - Each pet binds to **Codex** (`codex app-server`, persistent JSON-RPC), **Claude Code** (CLI spawn), or **Antigravity** (`agy` CLI spawn; Gemini 3.x / Claude / GPT-OSS models; read-only / plan / full-auto modes, no ask-approval mode); dynamic model list, reasoning effort low–ultra, persona injected into the system prompt
@@ -50,13 +50,15 @@ One pet is a desktop companion. A few of them are an engineering team.
 ## Requirements
 
 - macOS (tested on Apple Silicon) or Windows 11 x64
-- Node.js 22+
+- Node.js 22.24.0（CI） / 24.15+（24.x） / 26+
 - For AI features: [Codex CLI](https://github.com/openai/codex), [Claude Code](https://claude.com/claude-code), and/or [Antigravity](https://antigravity.google) (`agy` CLI) installed and logged in (subscription account) — any one of the three is enough
 
 ## Quick Start
 
+[Latest release](https://github.com/Alex5025/3D-pet/releases/latest) · [Wiki](wiki/Getting-Started-en.md)
+
 ```bash
-npm install
+npm ci
 npm run dev     # shared development command for macOS and Windows
 ```
 
@@ -69,7 +71,7 @@ npm run dev     # shared development command for macOS and Windows
 
 模型與動作存放在共用產品資料目錄；工作樹設定與歷史位於 `runtime_data/`，詳細規則見「本地設定與歷史儲存」。
 
-> `.codex/config.toml` may contain project sandbox policy and local paths. Review before committing; credentials, tokens, and API keys must never enter the repository.
+> `.codex/config.toml` 僅供本機使用，不進版控。參考[代理登記還原步驟](agents/README.md#還原本專案登記)。
 
 ## Launch Parameters (Environment Variables)
 
@@ -80,7 +82,6 @@ Behavior can be tuned at launch via environment variables, e.g. `VRM_PET_DATA_DI
 | `VRM_PET_DATA_DIR` | 路徑 | 覆寫本地資料根目錄；設定與 SQLite 在 `runtime_data/`，日誌等在 `3D-pet/instances/`。不隔離共用角色與資產，測試另設 `VRM_PET_SHARED_CHARACTERS` |
 | `VRM_PET_AGENT_SELFTEST` | `1` \| `claude` \| `codex` \| `agy` | Headless regression self-test (no window, exits when done). `1` = MockProvider full-chain test, no quota; `claude`/`codex`/`agy` = e2e against the real CLI, **consumes subscription quota**, runs only when explicitly requested |
 | `VRM_PET_AGENT_MOCK` | `1` | All pets use a fake agent (scripted events) while the full UI runs normally — verify the UI without spending quota |
-| `VRM_PET_AGENT_DEBUG` | `1` | Dump agent child-process argv and payloads to the terminal, for debugging integrations |
 | `VRM_PET_PERF_LOG` | `1` | Print the renderer's render/rAF ratio every 5 s (the overlay window can't open DevTools — this is the only perf channel) |
 
 > `VRM_PET_PERM_SOCKET` / `VRM_PET_PERM_TOKEN` / `VRM_PET_TOOLS_SOCKET` / `VRM_PET_TOOLS_TOKEN` / `VRM_PET_PET_ID` / `VRM_PET_TURN_KEY` are internal channels the main process sets for agent child processes (approvals and MCP pet tools) — **do not set them manually**.
@@ -98,9 +99,12 @@ VRM_PET_DATA_DIR=$(mktemp -d) VRM_PET_AGENT_SELFTEST=claude npm run dev  # real 
 VRM_PET_DATA_DIR=$(mktemp -d) VRM_PET_AGENT_SELFTEST=codex npm run dev   # real codex e2e (uses subscription quota)
 VRM_PET_DATA_DIR=$(mktemp -d) VRM_PET_AGENT_SELFTEST=agy npm run dev     # real agy (Antigravity) e2e (uses quota)
 VRM_PET_AGENT_MOCK=1 npm run dev                                          # fake agent through the UI, no quota
-VRM_PET_AGENT_DEBUG=1 npm run dev                                         # dump agent argv/payload
 VRM_PET_PERF_LOG=1 npm run dev                                            # perf metrics (the only channel — overlay has no DevTools)
 ```
+
+Installers go in `release/<version>/<platform>/`. Keep the latest verified release locally. Packaging automatically removes only older unpacked builds for the same platform. Verify the new installers and checksums before manually removing older packages.
+
+Desktop checks run on pull requests and pushes to `main`. Pushing a feature branch does not start a second run. Weekly, manual and release runs remain available.
 
 The packaging icon source is `build/icon.png`; Electron Builder derives the platform-specific formats. Public releases still require Windows Authenticode and macOS Developer ID/notarization credentials.
 
@@ -120,8 +124,9 @@ Code is under the [MIT License](LICENSE). The sample VRM model (`AvatarSample_A`
 
 ### 本地設定與歷史儲存
 
-- 工作樹設定：`<worktree>/runtime_data/app.yaml`；對話與設定版本：同目錄 `history.sqlite`（含 SQLite 的 WAL／SHM 檔）。
-- 日誌、PID、快取及臨時附件：`<worktree>/3D-pet/instances/`，均不進 Git。只有 Unix socket 路徑超過平台長度限制時，通訊暫存退回 `/tmp/3D-pet/instances/`。
+- 開發版預設讀取 `<worktree>/runtime_data/app.yaml`（v3）。可用 `npm run dev -- --app-config=/absolute/app.yaml` 指定既有設定。選填的 `dataDir` 必須為絕對路徑，預設在設定檔同目錄保存 `history.sqlite`。詳見[儲存規範](docs/design/runtime-storage-spec.md)。
+- 移除寵物只解除本實例綁定。共用角色與工作區保留，原對話仍按 30 天清理，不建立 `.trash`。
+- 預設日誌、PID、快取及臨時附件：`<worktree>/3D-pet/instances/`，均不進 Git。只有 Unix socket 路徑超過平台長度限制時，通訊暫存退回 `/tmp/3D-pet/instances/`。
 - 對話保存最近 30 天，每秒保存串流、結束立即保存；開新對話保留舊歷史，但泡泡只回填目前對話最後一輪。不保存附件二進位或完整工具輸出。
 - `app.yaml` 仍是設定唯一依據；SQLite 只保留前兩次不同版本，不包含目前版本。原有共用角色備份與遷移備份不裁剪。
 - 日誌按 UTC 日分檔，啟動及每日清除超過 30 天的日期檔；同日檔以整日保留。只清理本專案已知日誌檔名。

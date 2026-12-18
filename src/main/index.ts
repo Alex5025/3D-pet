@@ -1,4 +1,6 @@
 import { app } from 'electron';
+import { t } from '../shared/i18n';
+import { agentKindLabels, isAgentKind } from '../shared/agentEvents';
 import { configureCliEnvironment } from './cliEnvironment';
 import { runAgentSelftest, runAgyE2E, runClaudeE2E, runCodexE2E } from './agent/selftest';
 import { appPrompt } from './appPrompt';
@@ -32,6 +34,7 @@ const paths: Paths = createPaths({
 });
 const characters: Characters = createCharacters({
   syncHouse: () => petHouse.sync(),
+  configPath: paths.configPath,
   get runtimeDataDir() { return paths.runtimeDataDir; },
   get history() { return paths.history; },
   get settingsWin() { return windows.settingsWin; },
@@ -79,6 +82,16 @@ const tray: TrayService = createTray({
   get shutdownSync() { return lifecycle.shutdownSync; },
 });
 const chat: Chat = createChat({
+  async confirmCapture(petId, image, provider, workspace) {
+    const pet = characters.getPet(petId);
+    if (!pet || !isAgentKind(provider)) return false;
+    const result = await appPrompt({
+      message: t('screen.confirmShare', { name: pet.name, provider: agentKindLabels[provider] }),
+      detail: workspace,
+      buttons: [t('quit.cancel'), t('screen.share')], cancelId: 0,
+    }, image);
+    return result.response === 1;
+  },
   get win() { return windows.win; },
   get history() { return paths.history; },
   get getPet() { return characters.getPet; },
@@ -252,7 +265,7 @@ const power: Power = createPower({
 
 app.whenReady().then(async () => {
   paths.writeSystemPidRecord();
-  const selftestMode = process.env['VRM_PET_AGENT_SELFTEST'];
+  const selftestMode = !app.isPackaged && process.env['VRM_PET_AGENT_MOCK'] !== '1' && process.env['VRM_PET_AGENT_SELFTEST'];
   if (selftestMode) {
     const pass = selftestMode === 'claude' ? await runClaudeE2E()
       : selftestMode === 'codex' ? await runCodexE2E()
@@ -267,7 +280,7 @@ app.whenReady().then(async () => {
     await paths.ensureDefaultVrm();
     await characters.loadConfig();
   } catch (error) {
-    await appPrompt({ message: `設定初始化失敗，原檔已保留：${String(error)}`, buttons: ['結束'], cancelId: 0 });
+    await appPrompt({ message: `設定初始化失敗，請檢查設定與資料庫版本（SETTINGS_INIT）`, buttons: ['結束'], cancelId: 0 });
     app.exit(1);
     return;
   }

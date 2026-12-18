@@ -38,7 +38,7 @@
 
 ## 資料與安全
 
-- `runtime-data/`：本機 profile、PID 與執行狀態，不納入版控。
+- 開發版預設讀取 `runtime_data/app.yaml`，安裝版使用產品資料目錄下的 `runtime-data/app.yaml`。各實例的 `history.sqlite` 保存對話與即時設定，角色資料由 `characters.sqlite` 共用。
 - `models/`、`motions/`：本機角色與動作資產。
 - 安裝版設定放在系統 `userData`；Agent helper 以 `extraResources` 放在 asar 外。
 - Renderer 不直接取得 Node.js 權限。
@@ -48,10 +48,11 @@
 ## 開發指令
 
 ```bash
-npm install
+npm ci
 npm run dev
 npm run typecheck
 npm run build
+npm run test:ci
 npm run pack
 npm run dist:win
 npm run dist:mac
@@ -64,6 +65,8 @@ npm run check:secrets
 - `/bubbletest.html`：泡泡 Markdown、附件、審批與佇列。
 - `VRM_PET_AGENT_SELFTEST=1`：MockProvider 全鏈自驗。
 - `VRM_PET_AGENT_SELFTEST=codex|claude|agy`：真實 CLI e2e，會消耗訂閱額度。
+
+桌面驗證會在 PR 更新和推送至 `main` 時執行。單獨推送功能分支不會再跑一份。另保留每週排程、手動執行與發行流程呼叫。
 
 GitHub Actions 分別在 macOS 與 Windows runner 建置平台產物。Windows 使用 NSIS x64，macOS 使用 DMG/ZIP；正式公開發行另需 Authenticode 與 Developer ID/notarization。
 

@@ -1,18 +1,18 @@
+import { testRoot } from './scratch.mjs';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { createRequire } from 'node:module';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { tmpdir } from 'node:os';
 
-const root = process.platform === 'win32' ? join(tmpdir(), '3D-pet') : '/tmp/3D-pet';
+const root = testRoot;
 await mkdir(root, { recursive: true });
 const scratch = await mkdtemp(join(root, 'screen-capture-'));
 const mock = `
 import { EventEmitter } from 'node:events';
 export const state = { permission: 'granted', calls: 0, sources: [], fail: false, wait: null, display: 2 };
 export const systemPreferences = { getMediaAccessStatus: () => state.permission };
-export const screen = { getCursorScreenPoint: () => ({ x: -100, y: 20 }), getDisplayNearestPoint: () => ({ id: state.display }) };
+export const screen = { getAllDisplays: () => state.displays, getPrimaryDisplay: () => state.displays[0], getCursorScreenPoint: () => ({ x: -100, y: 20 }), getDisplayNearestPoint: () => ({ id: state.display }) };
 export const desktopCapturer = { getSources: async options => {
   state.calls++; state.options = options;
   if (state.wait) await state.wait;
@@ -47,7 +47,13 @@ try {
   assert.equal(state.options.thumbnailSize.width, 2560);
   state.display = 9;
   assert.equal((await captureScreen()).ok, false, '多螢幕對應失敗不可靜默送出另一個螢幕');
+  state.displays = [{ id: 9 }];
+  state.sources = [source(1, 'wrong-display')];
+  assert.equal((await captureScreen()).ok, false, '單一來源識別碼不符必須拒絕');
   state.sources = [source('', 'single-display')];
+  state.displays.push({ id: 10 });
+  assert.equal((await captureScreen()).ok, false, '多螢幕無識別碼不可推測來源');
+  state.displays.pop();
   assert.equal((await captureScreen()).ok, true, '只有一個來源時允許平台缺少 display_id');
   state.sources = [source(9, '', true)];
   assert.equal((await captureScreen()).ok, false, '空畫面不作為附件');

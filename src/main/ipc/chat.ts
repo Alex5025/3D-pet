@@ -71,8 +71,8 @@ export function createIpcChat(deps: IpcChatDeps) {
         const stored = deps.history.latest(id, project.workspacePath);
         return stored ? { ...stored, ...extra } : null;
       } catch (error) {
-        console.error('[history] 讀取失敗', error);
-        deps.win?.webContents.send('chat-event-apply', id, { kind: 'tool', name: `對話紀錄讀取失敗：${String(error)}` }, workspacePath);
+        console.error('HISTORY_READ_FAILED');
+        deps.win?.webContents.send('chat-event-apply', id, { kind: 'tool', name: `對話紀錄讀取失敗（HISTORY_READ_FAILED）` }, workspacePath);
         return null;
       }
     });
@@ -85,8 +85,8 @@ export function createIpcChat(deps: IpcChatDeps) {
       if (deps.bridge?.petStates().some((s) => s.petId === id && s.workspacePath === selected && s.running)) return;
       try { if (!deps.newSession(id)) return; deps.clearTranscript(id, false); } // 舊歷史保留，切換目前對話索引。
       catch (error) {
-        console.error('[history] 建立新對話失敗', error);
-        deps.win?.webContents.send('chat-event-apply', id, { kind: 'tool', name: `建立新對話失敗：${String(error)}` }, selected);
+        console.error('HISTORY_RESET_FAILED');
+        deps.win?.webContents.send('chat-event-apply', id, { kind: 'tool', name: `建立新對話失敗（HISTORY_RESET_FAILED）` }, selected);
         return;
       }
       deps.petRefFiles.delete(deps.refKey(id)); // 參考檔是「當次對話」的:開新對話一併清空

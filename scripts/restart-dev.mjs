@@ -20,7 +20,7 @@ const waitForExit = () => new Promise((resolve) => {
 });
 
 await waitForExit();
-const child = spawn('node', [join(projectDir, 'scripts/run-logged.mjs')], {
+const child = spawn(process.execPath, [join(projectDir, 'scripts/run-logged.mjs')], {
   cwd: projectDir,
   detached: true,
   stdio: 'ignore',

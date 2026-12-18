@@ -24,7 +24,7 @@ export function createLifecycle(deps: LifecycleDeps) {
     shuttingDown = true;
     // 每項各自隔離：某個外部程序或 watcher 清理失敗，不可阻止設定落盤與 app 結束／重啟。
     const cleanup = (label: string, action: () => void): void => {
-      try { action(); } catch (error) { console.log(`[main] ${label} cleanup failed`, error); }
+      try { action(); } catch { console.error(`CLEANUP_${label.toUpperCase()}_FAILED`); }
     };
     cleanup('background', deps.stopBackground);
     cleanup('agents', deps.stopAgents);
@@ -39,7 +39,7 @@ export function createLifecycle(deps: LifecycleDeps) {
       app.relaunch();
     } else {
       const scriptPath = join(app.getAppPath(), 'scripts/restart-dev.mjs');
-      const child = spawn('node', [scriptPath, String(process.pid), app.getAppPath()], {
+      const child = spawn(process.env['VRM_PET_NODE'] || process.env['npm_node_execpath'] || 'node', [scriptPath, String(process.pid), app.getAppPath()], {
         cwd: app.getAppPath(), detached: true, stdio: 'ignore', windowsHide: true,
       });
       child.unref();
@@ -54,9 +54,11 @@ export function createLifecycle(deps: LifecycleDeps) {
   function start() {
     if (!scope.start()) return;
 
-    if (process.env['ELECTRON_RENDERER_URL'] && !app.isPackaged && process.platform !== 'win32') {
+    if (process.platform !== 'win32') {
       // 開發啟動器要求重啟時先保存資料；Vite 結束後無法再載入離開確認視窗。
-      scope.listen(process, 'SIGTERM', () => { shutdownSync(); app.exit(0); });
+      for (const signal of ['SIGTERM', 'SIGHUP', 'SIGINT']) {
+        scope.listen(process, signal, () => { shutdownSync(); app.exit(0); });
+      }
     }
 
     scope.listen(app, 'window-all-closed', () => { /* 常駐 */ });

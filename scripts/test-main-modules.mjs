@@ -1,23 +1,24 @@
+import { testRoot, testEnvironment } from './scratch.mjs';
+import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { build } from 'esbuild';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, truncate, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { EventEmitter } from 'node:events';
 import { createHash } from 'node:crypto';
-import { tmpdir } from 'node:os';
 import YAML from 'yaml';
 
 if (!process.versions.electron) {
   const require = createRequire(import.meta.url);
-  execFileSync(require('electron'), [new URL(import.meta.url).pathname], { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }, stdio: 'inherit' });
+  execFileSync(require('electron'), [fileURLToPath(import.meta.url)], { env: { ...testEnvironment(), ELECTRON_RUN_AS_NODE: '1' }, stdio: 'inherit' });
   process.exit(0);
 }
 const require = createRequire(import.meta.url);
 
 // 模擬 Electron 邊界，直接執行正式模組；不啟動日常桌寵或讀取其設定。
-const root = process.platform === 'win32' ? join(tmpdir(), '3D-pet') : '/tmp/3D-pet';
+const root = testRoot;
 await mkdir(root, { recursive: true });
 const scratch = await mkdtemp(join(root, 'main-modules-'));
 const mock = `
@@ -30,7 +31,7 @@ ipcMain.handle = (name, handler) => {
 };
 ipcMain.removeHandler = name => ipcMain.handlers.delete(name);
 export const app = Object.assign(new EventEmitter(), {
-  focus() {}, getLocale: () => 'zh-TW', getPath: () => '/tmp/3D-pet', getAppPath: () => process.cwd(), isPackaged: false,
+  focus() {}, getLocale: () => 'zh-TW', getPath: () => ${JSON.stringify(scratch)}, getAppPath: () => ${JSON.stringify(scratch)}, isPackaged: false,
 });
 export const screen = Object.assign(new EventEmitter(), {
   getPrimaryDisplay: () => ({ bounds: { x: 0, y: 0, width: 800, height: 600 } }),
@@ -55,7 +56,7 @@ export class BrowserWindow extends EventEmitter {
   setFocusable(value) { this.focusable = value; }
   setIgnoreMouseEvents(value) { this.ignoreMouse = value; }
   getBounds() { return this.bounds; } setBounds(bounds) { this.bounds = bounds; }
-  setOpacity() {} loadFile() { return Promise.resolve(); } loadURL() { return Promise.resolve(); }
+  setOpacity() {} loadFile(path) { this.loadedFile = path; return Promise.resolve(); } loadURL(url) { this.loadedUrl = url; return Promise.resolve(); }
 }
 export const desktopCapturer = {};
 export const systemPreferences = {};
@@ -65,7 +66,7 @@ export const Menu = {};
 export const nativeImage = {};
 export class Tray {}
 `;
-const modules = ['windows', 'resourceScope', 'power', 'lifecycle', 'motions', 'characters', 'drop', 'historyStore', 'characterStore'];
+const modules = ['modelFile', 'runtimeStorage', 'diagnostics', 'windows', 'resourceScope', 'power', 'lifecycle', 'motions', 'characters', 'drop', 'chatQueue', 'historyStore', 'characterStore'];
 const ipcNames = ['overlay', 'pets', 'references', 'chat', 'settings', 'control', 'menu'];
 const entry = [...modules.map(n => `export * from './src/main/${n}';`), ...ipcNames.map(n => `export * from './src/main/ipc/${n}';`), `export * from 'electron';`].join('\n');
 try {
@@ -80,6 +81,25 @@ try {
     } }],
   });
   const api = createRequire(import.meta.url)(output);
+  for (const [name, limit] of [['test.vrm', 256], ['test.vrma', 32]]) {
+    const path = join(scratch, name);
+    await writeFile(path, '');
+    await truncate(path, limit * 1024 * 1024 + 1);
+    await assert.rejects(api.readModelFile(path, name.endsWith('.vrma')), /MODEL_SIZE/);
+    await rm(path);
+  }
+  const restoreLogging = api.installRuntimeLogging();
+  try {
+    console.error('[fixture] private-prompt', 'test-token');
+    console.warn('[agent]', 'SHUTDOWN_FAILED');
+    api.recordRequest(performance.now() - 100, true);
+    api.recordRequest(performance.now() - 20, false);
+  } finally { restoreLogging(); }
+  const log = await readFile(join(api.runtimeLayout().logs, `main-${new Date().toISOString().slice(0, 10)}.log`), 'utf8');
+  assert.match(log, /\[error\] \[fixture\]/);
+  assert.match(log, /\[warn\] \[agent\] SHUTDOWN_FAILED/);
+  assert.doesNotMatch(log, /private-prompt|test-token/);
+  assert.match(log, /IPC total=2 recent=2 errorRate=0.5000 p95ms=\d+ p99ms=\d+/);
   const defaults = new Proxy({}, { get: () => () => undefined });
   const names = ipcNames.map(n => 'createIpc' + n[0].toUpperCase() + n.slice(1));
   const expected = JSON.parse(await readFile(new URL('./fixtures/main-ipc-channels.json', import.meta.url), 'utf8'));
@@ -96,6 +116,28 @@ try {
     for (const service of services.reverse()) { service.dispose(); service.dispose(); }
     assert.equal(api.ipcMain.handlers.size, 0);
     assert.equal(api.ipcMain.eventNames().length, 0);
+  }
+  // 中控以正斜線顯示 Windows 目錄，領單時必須使用角色實際綁定的路徑。
+  {
+    const native = String.raw`C:\Users\tester\project`;
+    const other = String.raw`C:\Users\tester\other`;
+    const controlWin = { webContents: {} };
+    const chatQueue = api.createChatQueue();
+    const taskLedger = new Map();
+    const ipc = api.createIpcControl({
+      controlWin, chatQueue, taskLedger, ledgerSummary: text => text,
+      pets: new Map([['fox', { projects: [{ workspacePath: native }] }]]),
+      chatDispatcher: { dispatchAll() {} },
+    });
+    ipc.start();
+    try {
+      const publish = path => api.ipcMain.handlers.get('control-enqueue')({ sender: controlWin.webContents }, 'test', undefined, path);
+      assert.equal(publish('C:/Users/tester/unknown').queued, false);
+      assert.equal(publish('C:/Users/tester/project').queued, true);
+      assert.equal([...taskLedger.values()][0].workspacePath, native);
+      assert.equal(chatQueue.claimUnbound('cat', other), undefined);
+      assert.equal(chatQueue.claimUnbound('fox', other, [native])?.workspacePath, native);
+    } finally { ipc.dispose(); }
   }
   // 右鍵選單使用實際內容起點與工作區；包含 macOS 下移、負座標螢幕與頁面縮放。
   let menuBounds = { x: 0, y: 38, width: 1440, height: 900 };
@@ -145,11 +187,14 @@ try {
   }, { get(target, key) { return key in target ? target[key] : defaults[key]; } }));
   await petIpc.start();
   const readPose = api.ipcMain.handlers.get('get-default-pose');
-  assert.deepEqual(await readPose({}, 'fox'), poseData, '啟動姿勢必須讀共用動作目錄，不依賴 worktree 資料目錄');
+  petWindow.webContents.mainFrame = {};
+  const poseEvent = { sender: petWindow.webContents, senderFrame: petWindow.webContents.mainFrame };
+  assert.equal(await readPose({ ...poseEvent, senderFrame: {} }, 'fox'), null);
+  assert.deepEqual(await readPose(poseEvent, 'fox'), poseData, '啟動姿勢必須讀共用動作目錄，不依賴 worktree 資料目錄');
   activePet.defaultPose = undefined;
-  assert.equal(await readPose({}, 'fox'), null, '未指定姿勢不載入');
+  assert.equal(await readPose(poseEvent, 'fox'), null, '未指定姿勢不載入');
   activePet.defaultPose = 'missing.vrma';
-  assert.equal(await readPose({}, 'fox'), null, '缺少動作不阻止模型啟動');
+  assert.equal(await readPose(poseEvent, 'fox'), null, '缺少動作不阻止模型啟動');
 
   await api.ipcMain.handlers.get('update-pet-meta')({ sender: petWindow.webContents }, 'fox', {
     agent: { kind: 'codex', sessionId: 'existing', model: 'new-model', effort: 'high', permission: 'auto' },
@@ -164,12 +209,23 @@ try {
   const registry = { selectedPetId: 'fox' };
   const windows = api.createWindows({ registry, selectPet() {} });
   assert.equal(api.BrowserWindow.instances.length, 0, '建立服務不開視窗');
+  api.app.isPackaged = true;
+  process.env.ELECTRON_RENDERER_URL = 'http://127.0.0.1:1';
   const overlay = windows.createOverlay();
+  assert.ok(overlay.loadedFile.endsWith('index.html'));
+  assert.equal(overlay.loadedUrl, undefined);
   assert.equal(windows.createOverlay(), overlay, '不重複建立疊層');
   const calls = [];
   const settings = api.createIpcSettings(new Proxy({
     get win() { return windows.win; }, get settingsWin() { return windows.settingsWin; },
     get controlWin() { return windows.controlWin; }, pets: new Map([['fox', {}]]),
+    workspaceRoot: () => '/private-workspace',
+    bridge: { listModels: async kind => {
+      if (kind === 'claude') throw new Error('AGENT_MODELS_TIMEOUT');
+      return kind === 'codex' ? [{ id: 'fixture' }] : [];
+    } },
+    motionFiles: ['pose.vrma'], refreshMotions: async () => {},
+    setDefaultPose: async (...args) => { calls.push(args); },
     chooseVrm: async (...args) => { calls.push(args); },
     chooseWorkspace: async (...args) => { calls.push(args); },
   }, { get(target, key) { return key in target ? target[key] : defaults[key]; } }));
@@ -196,16 +252,69 @@ try {
   await choose({ sender: overlay.webContents }, 'missing');
   assert.equal(calls.length, 0, '舊視窗、未知 sender 與無效角色不可選模型');
   const control = windows.controlWin;
+  assert.ok(first.loadedFile.endsWith('settings.html'));
+  assert.ok(control.loadedFile.endsWith('control.html'));
+  api.app.isPackaged = false;
+  control.webContents.mainFrame = {};
+  const trusted = { sender: control.webContents, senderFrame: control.webContents.mainFrame };
+  const invalid = { ...trusted, senderFrame: {} };
+  assert.equal(api.ipcMain.handlers.get('workspace-root-get')(trusted), '/private-workspace');
+  assert.equal(api.ipcMain.handlers.get('workspace-root-get')(invalid), '');
+  assert.equal(await api.ipcMain.handlers.get('choose-workspace-root')(invalid), '');
+  assert.deepEqual(await api.ipcMain.handlers.get('motion-list')(trusted), []);
+  assert.equal((await api.ipcMain.handlers.get('agent-models')(trusted, 'codex')).status, 'failed');
+  overlay.webContents.mainFrame = {};
+  const overlayEvent = { sender: overlay.webContents, senderFrame: overlay.webContents.mainFrame };
+  assert.deepEqual(await api.ipcMain.handlers.get('motion-list')(overlayEvent), ['pose.vrma']);
+  assert.equal((await api.ipcMain.handlers.get('agent-models')(overlayEvent, 'codex')).status, 'ok');
+  const listModels = api.ipcMain.handlers.get('agent-models');
+  assert.equal((await listModels(overlayEvent, 'codex')).status, 'fresh-cache');
+  assert.deepEqual(await listModels(overlayEvent, 'claude'), { status: 'failed', list: [], code: 'AGENT_MODELS_TIMEOUT' });
+  api.ipcMain.emit('set-default-pose', trusted, 'fox', 'pose.vrma');
+  api.ipcMain.emit('set-default-pose', overlayEvent, 'fox', '../pose.vrma');
+  assert.equal(calls.length, 0);
+  api.ipcMain.emit('set-default-pose', overlayEvent, 'fox', 'pose.vrma');
+  assert.deepEqual(calls.pop(), ['fox', 'pose.vrma']);
   windows.openSettings();
   assert.equal(control.isDestroyed(), true);
+  assert.ok(windows.settingsWin.loadedUrl.startsWith(process.env.ELECTRON_RENDERER_URL));
+  delete process.env.ELECTRON_RENDERER_URL;
   await choose({ sender: windows.settingsWin.webContents }, 'fox');
   assert.equal(calls.pop()[1], windows.settingsWin, '重開後使用新視窗授權');
   windows.setInputMode(true); windows.setInteractive(true); windows.syncOverlayMouseEvents();
   assert.equal(overlay.ignoreMouse, false);
-  overlay.webContents.emit('render-process-gone', {}, { reason: 'test' });
+  const originalTimer = globalThis.setTimeout;
+  const originalClear = globalThis.clearTimeout;
+  const originalError = console.error;
+  const overlayErrors = [];
+  try {
+    const timers = new Set();
+    console.error = (...args) => overlayErrors.push(args);
+    globalThis.setTimeout = (callback, delay) => {
+      const handle = { callback, delay };
+      timers.add(handle);
+      return handle;
+    };
+    globalThis.clearTimeout = handle => { timers.delete(handle); };
+    for (const expected of [1000, 2000, 4000, null]) {
+      overlay.reloaded = false;
+      overlay.webContents.emit('render-process-gone', {}, { reason: 'test' });
+      assert.equal(overlay.reloaded, false);
+      assert.equal(timers.size, expected === null ? 0 : 1);
+      const [timer] = timers;
+      timers.delete(timer);
+      assert.equal(timer?.delay ?? null, expected);
+      timer?.callback();
+      assert.equal(overlay.reloaded, expected !== null);
+    }
+    assert.deepEqual(overlayErrors, [...Array(4).fill(['OVERLAY_CRASH']), ['OVERLAY_RETRY_EXHAUSTED']]);
+  } finally {
+    globalThis.setTimeout = originalTimer;
+    globalThis.clearTimeout = originalClear;
+    console.error = originalError;
+  }
   assert.equal(overlay.ignoreMouse, true);
   assert.equal(overlay.focusable, false);
-  assert.equal(overlay.reloaded, true);
   overlay.destroy();
   await choose({ sender: overlay.webContents }, 'fox');
   assert.equal(calls.length, 0, '已關閉疊層不可操作');
@@ -267,9 +376,12 @@ try {
   await writeFile(join(runtime, 'app.yaml'), YAML.stringify({ schemaVersion: 2, initialized: true, port: 52749,
     charactersPath, selectedPetId: 'fox', pets: [{ id: 'fox', name: '測試角色', enabled: true,
       workspacePath: project, projects: [{ workspacePath: project }] }] }));
+  const closing = Promise.withResolvers();
+  const started = Promise.withResolvers();
   const characterService = api.createCharacters(new Proxy({
-    history: undefined, runtimeDataDir: () => runtime, defaultVrmPath: () => model, modelsDir: () => scratch,
-    bridge: null, win: null, settingsWin: null, controlWin: null,
+    history: undefined, configPath: join(runtime, 'app.yaml'), runtimeDataDir: () => runtime, defaultVrmPath: () => model, modelsDir: () => scratch,
+    bridge: { closePetSession(id) { started.resolve(id); return closing.promise; } },
+    win: null, settingsWin: null, controlWin: null,
   }, { get(target, key) { return key in target ? target[key] : defaults[key]; } }));
   characterService.prepareStore(); await characterService.loadConfig();
   await characterService.initializeCharacters();
@@ -278,7 +390,13 @@ try {
   characterService.updatePet('fox', { persona: '即時更新' });
   const observer = new api.CharacterStore(charactersPath); observer.loadForWake();
   assert.equal(observer.get('fox').parameters.persona, '即時更新');
-  await characterService.setPetEnabled('fox', false);
+  let settled = false;
+  const sleeping = characterService.setPetEnabled('fox', false).then(() => { settled = true; });
+  assert.equal(await started.promise, 'fox');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(settled, false);
+  closing.resolve();
+  await sleeping;
   assert.equal(characterService.getPet('fox').characterReady, false);
   stored.characters[0].parameters.persona = '外部個性';
   observer.update('fox', stored.characters[0].parameters); observer.flush();
@@ -294,7 +412,8 @@ try {
   assert.deepEqual(characterService.getPet('fox'), savedProfile);
   observer.loadForWake();
   assert.equal(observer.get('fox').parameters.persona, '外部個性');
-  assert.match(characterService.storageError, /injected/);
+  assert.ok(characterService.storageError);
+  assert.doesNotMatch(characterService.storageError, /injected/);
   inspector.exec('DROP TRIGGER fail_live');
   characterService.updatePet('fox', { agent: { kind: 'codex', sessionId: 'kept', permission: 'ask' } });
   const beforeSession = structuredClone(characterService.getPet('fox'));
@@ -321,7 +440,12 @@ try {
     closeWindows() { order.push('windows'); },
   });
   lifecycle.start(); lifecycle.start();
-  lifecycle.shutdownSync(); lifecycle.shutdownSync(); lifecycle.dispose();
+  const cleanupErrors = [];
+  try {
+    console.error = (...args) => cleanupErrors.push(args);
+    lifecycle.shutdownSync(); lifecycle.shutdownSync();
+  } finally { console.error = originalError; lifecycle.dispose(); }
+  assert.deepEqual(cleanupErrors, [['CLEANUP_BACKGROUND_FAILED']]);
   assert.deepEqual(order, ['background', 'agents', 'save', 'windows']);
   assert.equal(api.app.listenerCount('before-quit'), 0);
   console.log('通過：IPC 契約、重複註冊／清理、視窗重新授權、崩潰恢復、省電監聽、動作 watcher 與結束儲存');

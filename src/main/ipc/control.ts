@@ -55,10 +55,12 @@ export function createIpcControl(deps: IpcControlDeps) {
         const known = new Set(
           [...deps.pets.values()].flatMap((p) => p.projects?.map((project) => project.workspacePath) ?? [])
         );
-        if (!normalized || !known.has(normalized)) {
+        // 顯示格式僅用於查找，佇列與帳本保留已綁定的原生路徑。拒絕歧義。
+        const matches = [...known].filter(path => normalizeWorkspacePath(path) === normalized);
+        if (!normalized || matches.length !== 1) {
           return { queued: false, position: -1, reason: t('reason.workspaceUnknown') };
         }
-        restrict = normalized;
+        restrict = matches[0];
       }
       const result = deps.chatQueue.enqueue({
         assignee: target,

@@ -1,14 +1,15 @@
+import { testRoot, testEnvironment } from './scratch.mjs';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, existsSync, realpathSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { once } from 'node:events';
 import YAML from 'yaml';
 const require = createRequire(import.meta.url);
-mkdirSync('/tmp/3D-pet', { recursive: true });
-const root = realpathSync(mkdtempSync('/tmp/3D-pet/storage-startup-'));
+
+const root = realpathSync.native(mkdtempSync(join(testRoot, 'storage-startup-')));
 const legacy = join(root, 'runtime-data');
 const shared = join(root, 'shared/characters.yaml');
 mkdirSync(join(legacy, 'transcripts'), { recursive: true }); mkdirSync(join(root, 'shared'));
@@ -21,12 +22,34 @@ writeFileSync(join(legacy, 'app.yaml'), YAML.stringify(config));
 writeFileSync(join(legacy, 'transcripts', `${hash(JSON.stringify(['storage-test', root]))}.json`), JSON.stringify({ user: '遷移前問題', reply: '遷移前回覆', at: Date.now() }));
 const original = readFileSync(join(legacy, 'app.yaml'), 'utf8');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// 隔離腳本實際核對 Electron 身分和 PID 描述符，攔截所有終止訊號。
+function probeCleanup(directory) {
+  const result = spawnSync(process.execPath, ['-e', `
+    const kill = process.kill;
+    process.kill = (id, signal) => {
+      if (signal !== 0) { console.log('INTERCEPTED', signal); throw Error('僅攔截，不送訊號'); }
+      return kill(id, 0);
+    };
+    import('./scripts/cleanup-dev.mjs');
+  `], { env: { ...testEnvironment(), VRM_PET_DATA_DIR: directory }, encoding: 'utf8', timeout: 10000 });
+  assert.ifError(result.error);
+  return result;
+}
+async function timed(operation, describe) {
+  let timer;
+  try {
+    return await Promise.race([operation, new Promise((_, reject) => {
+      timer = setTimeout(() => reject(Error(describe())), 10_000);
+    })]);
+  } finally { clearTimeout(timer); }
+}
+
 let child, socket;
-async function launch() {
+async function launch(args = []) {
   let port;
   let errors = '';
-  child = spawn(require('electron'), ['.', '--remote-debugging-port=0'], {
-    cwd: process.cwd(), env: { ...process.env, VRM_PET_DATA_DIR: root, VRM_PET_SHARED_CHARACTERS: shared, VRM_PET_AGENT_MOCK: '1' }, stdio: ['ignore', 'pipe', 'pipe'],
+  child = spawn(require('electron'), ['.', '--remote-debugging-port=0', ...args], {
+    cwd: process.cwd(), env: { ...testEnvironment(), VRM_PET_DATA_DIR: root, VRM_PET_SHARED_CHARACTERS: shared, VRM_PET_AGENT_MOCK: '1' }, stdio: ['ignore', 'pipe', 'pipe'],
   });
   child.stderr.on('data', chunk => { errors += chunk; port ??= /DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)/.exec(errors)?.[1]; });
   child.stdout.on('data', chunk => { errors += chunk; });
@@ -38,39 +61,84 @@ async function launch() {
     if (!target) await sleep(100);
   }
   if (!target) throw new Error(`啟動逾時：${errors}`);
-  socket = new WebSocket(target.webSocketDebuggerUrl); await once(socket, 'open');
+  const connection = socket = new WebSocket(target.webSocketDebuggerUrl);
   let seq = 0;
   const pending = new Map();
-  socket.addEventListener('message', event => { const result = JSON.parse(event.data); const request = pending.get(result.id); if (request) { pending.delete(result.id); request(result); } });
+  const disconnect = event => {
+    for (const [id, request] of pending) request.reject(Object.assign(
+      Error(`CDP ${event.type}，請求 #${id}`), { code: 'CDP_DISCONNECTED' }));
+    pending.clear();
+  };
+  connection.addEventListener('close', disconnect);
+  connection.addEventListener('error', disconnect);
+  await timed(once(connection, 'open'), () => 'CDP 連線逾時');
+  connection.addEventListener('message', event => {
+    const result = JSON.parse(event.data);
+    pending.get(result.id)?.resolve(result);
+  });
   const evaluate = async expression => {
     const id = ++seq;
-    const reply = new Promise(resolve => pending.set(id, resolve));
-    socket.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } }));
-    const response = await Promise.race([reply, sleep(10000).then(() => { throw Error('頁面評估逾時'); })]);
-    if (response.result?.exceptionDetails || response.error) throw new Error(JSON.stringify(response));
-    return response.result.result.value;
+    try {
+      const reply = new Promise((resolve, reject) => {
+        pending.set(id, { resolve, reject });
+        connection.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } }));
+      });
+      const response = await timed(reply, () => `頁面評估逾時 #${id}，CDP 狀態 ${connection.readyState}`);
+      const exception = response.result?.exceptionDetails;
+      if (exception || response.error) throw Error(`頁面評估失敗 #${id}，${response.error?.code ?? exception.exception?.className ?? '例外'}`);
+      return response.result.result.value;
+    } finally { pending.delete(id); }
   };
   while (!(await evaluate('typeof window.pet !== "undefined"'))) { if (Date.now() > deadline) throw Error('preload 逾時'); await sleep(100); }
   return evaluate;
 }
 async function quit(evaluate) {
-  const exited = once(child, 'exit');
-  void evaluate('window.pet.systemQuit()').catch(() => {});
-  await Promise.race([exited, sleep(10000).then(() => { throw Error('結束逾時'); })]);
+  const controller = new AbortController();
+  const exited = once(child, 'exit', { signal: controller.signal });
+  let status = '尚未回覆';
+  // Electron 可能在回覆 CDP 前正常退出，仍以實際退出碼驗證。
+  const quitRequest = evaluate('window.pet.systemQuit()').then(() => {
+    status = '已回覆';
+  }, error => {
+    status = error.message;
+    if (error.code !== 'CDP_DISCONNECTED') throw error;
+  });
+  try {
+    const [code, signal] = await timed(Promise.race([exited, quitRequest.then(() => exited)]),
+      () => `結束逾時，systemQuit ${status}`);
+    assert.ok(code === 0 && signal === null, `結束異常 code=${code} signal=${signal}，systemQuit ${status}`);
+  } finally { controller.abort(); }
   socket.close(); socket = null; child = null;
 }
 try {
+  process.env.VRM_PET_AGENT_SELFTEST = 'codex';
+  assert.equal(testEnvironment().VRM_PET_AGENT_SELFTEST, undefined);
   let evaluate = await launch();
+  if (process.platform === 'darwin') {
+    const other = join(root, 'other');
+    const dir = join(other, '3D-pet/instances');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'pet-system.pid'), String(child.pid));
+    const wrong = probeCleanup(other);
+    assert.doesNotMatch(wrong.stdout, /INTERCEPTED/);
+    assert.match(wrong.stderr, /PID 對應其他程序/);
+    const right = probeCleanup(root);
+    assert.match(right.stdout, /INTERCEPTED SIGTERM/, right.stderr);
+  }
   assert.equal((await evaluate('window.pet.getPetCollection()')).pets[0].agent.sessionId, 'previous-session');
-  assert.equal((await evaluate('window.pet.getChatTranscript("storage-test")')).reply, '遷移前回覆');
+  const migrated = await evaluate('window.pet.getChatTranscript("storage-test")');
+  assert.ok(migrated, '遷移後應能以角色及工作區路徑讀回原對話');
+  assert.equal(migrated.reply, '遷移前回覆');
   assert.equal(readFileSync(join(legacy, 'app.yaml'), 'utf8'), original, '遷移保留原檔');
   assert.equal((await evaluate('window.pet.chatSend("storage-test", "儲存啟動驗證")')).queued, true);
   const end = Date.now() + 6000;
   let transcript;
   do { await sleep(100); transcript = await evaluate('window.pet.getChatTranscript("storage-test")'); } while ((transcript?.running || !transcript?.reply?.includes('儲存啟動驗證')) && Date.now() < end);
+  assert.equal(transcript.running, false);
   assert.ok(transcript.reply.includes('儲存啟動驗證'));
   await evaluate('(async () => { const p = (await window.pet.getPetCollection()).pets[0]; return window.pet.updatePetMeta(p.id, { agent: { ...p.agent, effort: "high" } }); })()');
   await quit(evaluate);
+  if (process.platform === 'darwin') assert.equal(probeCleanup(root).status, 0, '過期 PID 不阻擋重新啟動');
   assert.equal(existsSync(join(root, 'runtime_data/history.sqlite')), true);
   assert.equal(existsSync(join(root, '3D-pet/instances/pet-system.pid')), true);
   let saved = YAML.parse(readFileSync(join(root, 'runtime_data/app.yaml'), 'utf8'));
@@ -81,10 +149,26 @@ try {
   assert.equal((await evaluate('window.pet.getChatTranscript("storage-test")')).reply, transcript.reply);
   assert.equal((await evaluate('window.pet.getPetCollection()')).pets[0].agent.effort, 'high');
   await evaluate('window.pet.newSession("storage-test")');
-  await sleep(100);
+  const deadline = Date.now() + 5000;
+  while (await evaluate('window.pet.getChatTranscript("storage-test")')) {
+    if (Date.now() > deadline) throw Error('工作階段未清空');
+    await sleep(50);
+  }
   assert.equal((await evaluate('window.pet.getPetCollection()')).pets[0].agent.sessionId, undefined);
   assert.equal(await evaluate('window.pet.getChatTranscript("storage-test")'), null);
   await quit(evaluate);
+  // 同一個隔離資料庫改用外部設定路徑，檢查 CLI、PID、快取與日誌歸屬。
+  const external = join(root, 'external config.yaml');
+  const dataDir = join(root, 'runtime_data');
+  const previousPid = readFileSync(join(root, '3D-pet/instances/pet-system.pid'), 'utf8');
+  writeFileSync(external, YAML.stringify({ ...saved, dataDir }));
+  evaluate = await launch(['--app-config', external]);
+  assert.equal((await evaluate('window.pet.getPetCollection()')).pets[0].agent.effort, 'high');
+  assert.equal(Number(readFileSync(join(dataDir, 'instances/pet-system.pid'), 'utf8')), child.pid);
+  for (const dir of ['Cache', 'logs', 'temp']) assert.ok(existsSync(join(dataDir, 'instances', dir)));
+  await quit(evaluate);
+  assert.equal(readFileSync(join(root, '3D-pet/instances/pet-system.pid'), 'utf8'), previousPid);
+  assert.equal(YAML.parse(readFileSync(external, 'utf8')).dataDir, dataDir);
   console.log('通過：真實主程序啟動、舊資料遷移、IPC 對話與設定寫入、正常結束、刪除快取後重啟回填');
 } finally {
   socket?.close(); child?.kill('SIGKILL');

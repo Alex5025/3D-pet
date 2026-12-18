@@ -5,6 +5,7 @@ export interface AppDialogOptions {
   detail?: string;
   buttons: string[];
   cancelId: number;
+  preview?: HTMLImageElement;
 }
 
 /** 共用應用程式對話框:文字一律用 textContent,保留焦點與鍵盤取消。 */
@@ -22,6 +23,7 @@ export function appDialog(options: AppDialogOptions): Promise<number> {
       detail.textContent = options.detail;
       dialog.append(detail);
     }
+    if (options.preview) dialog.append(options.preview);
     const actions = document.createElement('div');
     actions.className = 'app-dialog-actions';
     const finish = (result: number): void => {

@@ -9,9 +9,11 @@
     "prepare": "git config core.hooksPath .githooks",
     "check:secrets": "node scripts/check-secrets.mjs",
     "check:secrets:all": "node scripts/check-secrets.mjs --tracked",
+    "check:quality": "node scripts/check-quality.mjs",
+    "check:history": "node scripts/check-secrets.mjs --history",
+    "test:ci": "node scripts/test.mjs --startup",
     "check:i18n": "node scripts/check-i18n.mjs",
-    "predev": "node scripts/cleanup-dev.mjs",
-    "dev": "electron-vite dev",
+    "dev": "node scripts/dev.mjs",
     "start": "zsh scripts/start-pet-system.sh",
     "build": "electron-vite build",
     "pack": "npm run build && electron-builder --dir",
@@ -19,6 +21,7 @@
     "dist:win": "npm run build && electron-builder --win nsis --x64",
     "dist:mac": "npm run build && electron-builder --mac dmg zip",
     "typecheck": "tsc --noEmit",
+    "test:api": "node scripts/test-api-providers.mjs",
     "test": "node scripts/test.mjs",
     "test:characters": "node scripts/test-characters.mjs",
     "test:codex": "node scripts/test-codex-approvals.mjs",
@@ -32,11 +35,12 @@
   "devDependencies": {
     "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^22.7.4",
-    "electron": "^33.4.11",
-    "electron-builder": "^25.1.8",
-    "electron-vite": "^2.3.0",
+    "electron": "45.8.1",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
+    "esbuild": "^0.28.2",
     "typescript": "^5.6.2",
-    "vite": "^5.4.8"
+    "vite": "^8.4.4"
   },
   "build": {
     "appId": "com.vrmpet.desktop",
@@ -88,14 +92,29 @@
     "@pixiv/three-vrm": "^3.5.5",
     "@pixiv/three-vrm-animation": "^3.5.5",
     "@types/three": "^0.169.0",
-    "better-sqlite3": "^11.10.0",
-    "dompurify": "^3.4.14",
+    "better-sqlite3": "13.2.0",
+    "dompurify": "^3.5.1",
     "marked": "^18.0.7",
     "three": "^0.169.0",
     "yaml": "^2.9.1"
   },
   "allowScripts": {
-    "electron@33.4.11": true,
-    "better-sqlite3@11.10.0": true
+    "better-sqlite3@13.2.0": true,
+    "esbuild@0.28.2": true,
+    "electron-winstaller@5.4.0": true,
+    "fsevents@2.3.3": true
+  },
+  "overrides": {
+    "@electron/asar": "^4.3.4",
+    "tar": "^8.1.9",
+    "app-builder-lib": {
+      "@electron/universal": "^3.0.6",
+      "minimatch": "^11.0.15",
+      "semver": "^7.8.6"
+    },
+    "@electron/rebuild": {
+      "node-gyp": "^13.2.0"
+    },
+    "glob": "^14.0.9"
   }
 }

@@ -1,10 +1,11 @@
 import { app } from 'electron';
 import { appendFileSync, mkdirSync, mkdtempSync } from 'node:fs';
 import { join } from 'node:path';
-import { format } from 'node:util';
+import { currentTrace, requestSummary } from './diagnostics';
 import { storageLayout, pruneLogs } from '../../scripts/storage-layout.mjs';
 
-export const runtimeLayout = () => storageLayout(app.getAppPath(), process.env, app.isPackaged);
+let layout: ReturnType<typeof storageLayout> | undefined;
+export const runtimeLayout = () => layout ??= storageLayout(app.getAppPath(), process.env, app.isPackaged);
 
 export function agentTempDirectory(prefix: string, socket = false): string {
   let root = runtimeLayout().temp;
@@ -14,18 +15,33 @@ export function agentTempDirectory(prefix: string, socket = false): string {
   return mkdtempSync(join(root, prefix));
 }
 
-/** 主程序日誌按 UTC 日期分檔；console 原輸出仍保留，寫檔失敗不遞迴呼叫 console。 */
+/** 主程序日誌按 UTC 日期分檔；主控台和檔案均只留代碼，寫檔失敗不遞迴呼叫 console。 */
 export function installRuntimeLogging(): () => void {
   const { logs } = runtimeLayout();
   mkdirSync(logs, { recursive: true });
+  function write(level: string, message: string): void {
+    try { appendFileSync(join(logs, `main-${new Date().toISOString().slice(0, 10)}.log`), `${new Date().toISOString()} [${level}] ${message}\n`, 'utf8'); }
+    catch { originals.error('LOG_WRITE_FAILED'); }
+  }
   const originals = { log: console.log, warn: console.warn, error: console.error };
   for (const level of ['log', 'warn', 'error'] as const) {
     console[level] = (...args: unknown[]) => {
-      originals[level](...args);
-      try { appendFileSync(join(logs, `main-${new Date().toISOString().slice(0, 10)}.log`), `${new Date().toISOString()} [${level}] ${format(...args)}\n`, 'utf8'); }
-      catch (error) { originals.error('[storage] 日誌寫入失敗', error); }
+      const tag = typeof args[0] === 'string' ? args[0] : '';
+      const code = /^[A-Z][A-Z_]{2,63}$/.test(tag) ? tag : /^\[[a-zA-Z-]{1,30}\]/.exec(tag)?.[0] ?? 'MAIN_EVENT';
+      originals[level](code);
+      const trace = currentTrace();
+      const reason = code === '[agent]' && typeof args[1] === 'string' &&
+        /^(?:(?:CANCEL|CLOSE|DISPOSE|RESUME|SHUTDOWN)_FAILED|AGENT_MODELS_(?:ENDPOINT|TIMEOUT|HTTP_\d{3}|FAILED))$/.test(args[1])
+        ? ' ' + args[1] : '';
+      write(level, code + reason + (trace ? ' trace=' + trace : ''));
     };
   }
   pruneLogs(logs);
-  return () => { Object.assign(console, originals); };
+  const timer = setInterval(() => write('metrics', requestSummary()), 60_000);
+  timer.unref();
+  return () => {
+    clearInterval(timer);
+    write('metrics', requestSummary());
+    Object.assign(console, originals);
+  };
 }

@@ -7,7 +7,7 @@
 ## 系統需求
 
 - macOS（Apple Silicon 已實測）或 Windows 11 x64
-- Node.js 22 或更新版本
+- Node.js 22.24.0（CI） / 24.15+（24.x） / 26+
 - npm
 - AI 功能至少安裝並登入其中一項：
   - OpenAI Codex CLI
@@ -20,9 +20,9 @@
 ## 安裝與啟動
 
 ```bash
-git clone <YOUR_GITLAB_PROJECT_URL>
+git clone https://github.com/Alex5025/3D-pet.git
 cd 3D-pet
-npm install
+npm ci
 npm run dev
 ```
 
@@ -58,10 +58,12 @@ npm run dev
 ```bash
 npm run typecheck
 npm run build
-npm run pack
-npm run dist:win
-npm run dist:mac
+npm run test:ci
 ```
+
+如需安裝包，在 macOS 執行 `npm run dist:mac`，或在 Windows 執行 `npm run dist:win`。
+
+安裝包放在 `release/<版本>/<平台>/`。本機只保留最近一次驗證通過的發行版。打包腳本只會自動清除同平台舊版的解壓目錄。確認新版安裝包與校驗資訊完整後，再手動清理舊版安裝包。
 
 若要測試 agent 管線但不消耗訂閱額度：
 

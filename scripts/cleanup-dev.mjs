@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { readFile, realpath } from 'node:fs/promises';
+import { lstat, readFile, realpath } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { setTimeout as delay } from 'node:timers/promises';
 import { layout, projectDir } from './data-dir.mjs';
@@ -25,8 +25,14 @@ async function ownsDevProcess(pid) {
     return await realpath(`/proc/${pid}/exe`) === executable
       && await realpath(`/proc/${pid}/cwd`) === await realpath(projectDir);
   }
-  return run('ps', ['-p', String(pid), '-o', 'comm=']) === executable
-    && run('lsof', ['-a', '-p', String(pid), '-d', 'cwd', '-Fn']).split('\n').includes(`n${await realpath(projectDir)}`);
+  if (process.platform !== 'darwin' || run('/bin/ps', ['-p', String(pid), '-o', 'comm=']) !== executable) return false;
+  const file = await lstat(paths.pid);
+  if (!file.isFile() || file.nlink !== 1 || (await readFile(paths.pid, 'utf8')).trim() !== String(pid)) return false;
+  const cwd = await realpath(projectDir);
+  const files = run('/usr/sbin/lsof', ['-p', String(pid), '-Ffn']).split('\n');
+  const expected = 'n' + await realpath(paths.pid);
+  return files.some((line, i) => line === 'fcwd' && files[i + 1] === 'n' + cwd)
+    && files.some((line, i) => /^f\d+$/.test(line) && files[i + 1] === expected);
 }
 
 async function stopPrevious() {

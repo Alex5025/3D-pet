@@ -4,12 +4,12 @@
 
 > **授權提醒**:遊戲資產受著作權保護。抽出來的模型與動作**僅限個人使用**,不要散布轉出的檔案。
 
-背景知識與踩坑記錄見 [DEVLOG §48](DEVLOG.md);工具都在專案的 `extract-yourmom/`。
+背景知識與踩坑記錄見 [DEVLOG §48](DEVLOG.md);工具都在專案的 `tools/extract-yourmom/`。
 
 ## 0. 環境準備
 
 ```bash
-cd extract-yourmom
+cd tools/extract-yourmom
 python3 -m venv .venv
 ./.venv/bin/pip install UnityPy TypeTreeGeneratorAPI
 ```
@@ -78,20 +78,17 @@ Unity 的全身動作存的是**肌肉空間曲線**(每條 muscle 一個 -1~1 �
 
 ## 5. 驗證(必做)
 
-**不能開 `npm run dev` 來驗**——predev 會 pkill Electron,把正在跑的桌寵一起殺掉。用獨立 vite + headless Chrome:
+1. 將授權測試模型放入 `/tmp/3D-pet/cache-for-ai/models/`。確認專案根目錄的 `tmp` 連至 `/tmp/3D-pet/`。避免將素材放進 `src/renderer/public/` 或打包來源。
+2. 在專案根目錄執行 `npx --no-install vite serve src/renderer --host 127.0.0.1 --port 5199 --strictPort`，開啟 [VRM 測試頁](http://127.0.0.1:5199/vrmtest.html)。
+3. 把暫存的 `.vrm` 拖入頁面。頁面用 `File.arrayBuffer()` 交給 `viewer.loadFromBuffer()`。確認左上角顯示檔名與 loaded，再檢查模型。正式桌寵經主程序讀檔與 IPC 傳遞 buffer。
+4. 若要測試動作，於測試頁的開發者工具使用檔案選擇器讀取本機素材。
 
-```bash
-npx vite serve src/renderer --port 5199 --strictPort &
-"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new \
-  --remote-debugging-port=9333 --user-data-dir=/tmp/chrome-vrmtest about:blank &
-cp extract-yourmom/xxx.vrm src/renderer/public/__test.vrm   # 暫置,驗完刪
-
-# 截圖(cdp-shot.mjs:載模型 → 執行任意 JS → 截圖;CDP_W/CDP_H 調視窗)
-node extract-yourmom/cdp-shot.mjs /__test.vrm /tmp/shot.png \
-  "__viewer.setExpression('happy');__viewer.wake();'ok'" 800
-# 播動作驗證
-node extract-yourmom/cdp-shot.mjs /__test.vrm /tmp/shot.png \
-  "(async()=>{const b=await (await fetch('/xxx.vrma')).arrayBuffer();await __viewer.playVRMA(b);__viewer.wake();return 'ok';})()" 1500
+```js
+const input = document.createElement('input');
+input.type = 'file';
+input.accept = '.vrma';
+input.onchange = async () => window.__viewer.playVRMA(await input.files[0].arrayBuffer());
+input.click();
 ```
 
 檢查清單:T-pose 正面(臉朝鏡頭)、貼圖無破圖、六種表情有可見變化、`?rootMotion=1` 彈簧骨會晃、idle 動作第 0 幀是自然站姿(手臂上舉=骨序錯,見 DEVLOG §48)。結構驗證:`npx --yes @gltf-transform/cli validate xxx.vrm`。

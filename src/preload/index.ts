@@ -105,6 +105,8 @@ const api = {
   retryCharacterStorage: (): Promise<string> => ipcRenderer.invoke('character-storage-retry'),
   characterStorageStatus: (): Promise<string> => ipcRenderer.invoke('character-storage-status'),
   onCharacterStorageError: (callback: (message: string) => void) => ipcRenderer.on('character-storage-error', (_event, message: string) => callback(message)),
+  onPromptImage: (receive: (image: ChatImage) => void) =>
+    ipcRenderer.once('app-prompt-image', (_event, image: ChatImage) => receive(image)),
   respondToPrompt: (response: number): void => ipcRenderer.send('app-prompt-response', response),
   setInteractive: (value: boolean) => ipcRenderer.send('set-interactive', value),
   setInputMode: (value: boolean): Promise<void> => ipcRenderer.invoke('set-input-mode', value),
@@ -177,6 +179,8 @@ const api = {
   ): Promise<ProjectSandboxSettingsResult> => ipcRenderer.invoke('sandbox-settings-set', petId, settings),
 
   listAgentModels: (kind: AgentKind): Promise<AgentModelInfo[]> =>
+    ipcRenderer.invoke('agent-models', kind).then(result => result.list),
+  getAgentModelResult: (kind: AgentKind): Promise<{ status: 'ok' | 'fresh-cache' | 'cached' | 'failed'; code?: string; list: AgentModelInfo[] }> =>
     ipcRenderer.invoke('agent-models', kind),
   captureScreen: (petId: string): Promise<ScreenCaptureResult> =>
     ipcRenderer.invoke('chat-capture-screen', petId),

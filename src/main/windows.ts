@@ -55,7 +55,7 @@ export function createWindows(deps: WindowsDeps) {
       }
     });
     settingsWin.on('closed', () => (settingsWin = null));
-    const dev = process.env['ELECTRON_RENDERER_URL'];
+    const dev = !app.isPackaged && process.env['ELECTRON_RENDERER_URL'];
     if (dev) settingsWin.loadURL(`${dev}/settings.html?tab=${tab}`);
     else settingsWin.loadFile(join(__dirname, '../renderer/settings.html'), { query: { tab } });
     app.focus({ steal: true });
@@ -84,7 +84,7 @@ export function createWindows(deps: WindowsDeps) {
       }
     });
     controlWin.on('closed', () => (controlWin = null));
-    const dev = process.env['ELECTRON_RENDERER_URL'];
+    const dev = !app.isPackaged && process.env['ELECTRON_RENDERER_URL'];
     if (dev) controlWin.loadURL(`${dev}/control.html?tab=${tab}`);
     else controlWin.loadFile(join(__dirname, '../renderer/control.html'), { query: { tab } });
     app.focus({ steal: true });
@@ -114,14 +114,23 @@ export function createWindows(deps: WindowsDeps) {
       }
     });
     configureOverlayWindow(overlay);
-    overlay.webContents.on('console-message', (_event, _level, message) => console.log('[overlay]', message));
-    overlay.webContents.on('render-process-gone', (_event, details) => {
-      console.log('[main] renderer gone:', details.reason, '→ 強制恢復穿透並重載');
+    let crashes = 0;
+    let retry: NodeJS.Timeout | undefined;
+    overlay.webContents.on('console-message', (_event, level) => {
+      const log = level >= 3 ? console.error : level === 2 ? console.warn : console.log;
+      log('OVERLAY_MESSAGE');
+    });
+    overlay.webContents.on('render-process-gone', () => {
+      console.error('OVERLAY_CRASH');
       overlayInteractive = false;
       overlayInputMode = false;
       overlay.setFocusable(false);
       overlay.setIgnoreMouseEvents(true, { forward: true });
-      overlay.webContents.reload();
+      clearTimeout(retry);
+      if (++crashes > 3) { console.error('OVERLAY_RETRY_EXHAUSTED'); return; }
+      retry = setTimeout(() => {
+        if (!overlay.isDestroyed()) overlay.webContents.reload();
+      }, 1000 * 2 ** (crashes - 1));
     });
     overlay.on('unresponsive', () => {
       overlayInteractive = false;
@@ -129,11 +138,11 @@ export function createWindows(deps: WindowsDeps) {
       overlay.setFocusable(false);
       overlay.setIgnoreMouseEvents(true, { forward: true });
     });
-    const dev = process.env['ELECTRON_RENDERER_URL'];
+    const dev = !app.isPackaged && process.env['ELECTRON_RENDERER_URL'];
     if (dev) overlay.loadURL(`${dev}/index.html`);
     else overlay.loadFile(join(__dirname, '../renderer/index.html'));
     win = overlay;
-    overlay.on('closed', () => { if (win === overlay) win = null; });
+    overlay.on('closed', () => { clearTimeout(retry); if (win === overlay) win = null; });
     return overlay;
   }
   function start() {

@@ -7,7 +7,7 @@
 ## Requirements
 
 - macOS (tested on Apple Silicon) or Windows 11 x64
-- Node.js 22 or later
+- Node.js 22.24.0（CI） / 24.15+（24.x） / 26+
 - npm
 - At least one installed and authenticated agent CLI:
   - OpenAI Codex CLI
@@ -20,9 +20,9 @@ The project uses subscription-based local CLI authentication. Do not place API k
 ## Install and launch
 
 ```bash
-git clone <YOUR_GITLAB_PROJECT_URL>
+git clone https://github.com/Alex5025/3D-pet.git
 cd 3D-pet
-npm install
+npm ci
 npm run dev
 ```
 
@@ -58,10 +58,12 @@ The character appears in a transparent desktop overlay. Move the pointer over a 
 ```bash
 npm run typecheck
 npm run build
-npm run pack
-npm run dist:win
-npm run dist:mac
+npm run test:ci
 ```
+
+To build an installer, run `npm run dist:mac` on macOS or `npm run dist:win` on Windows.
+
+Installers go in `release/<version>/<platform>/`. Keep the latest verified release locally. Packaging automatically removes only older unpacked builds for the same platform. Verify the new installers and checksums before manually removing older packages.
 
 Run the agent pipeline without consuming subscription quota:
 

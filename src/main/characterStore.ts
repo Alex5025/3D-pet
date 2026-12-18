@@ -84,33 +84,80 @@ function mergeChanges(base: unknown, local: unknown, disk: unknown, path: string
 export function characterDatabasePath(path: string): string {
   return /\.ya?ml$/i.test(path) ? path.replace(/\.ya?ml$/i, '.sqlite') : path;
 }
+/** 備份不佔用寫入鎖，取鎖後若有其他提交就中止，避免用過期備份升級。 */
+export function prepareUpgrade(db: Database.Database, path: string, version: number): () => void {
+  const revision = db.pragma('data_version', { simple: true });
+  if (db.prepare('SELECT 1 FROM sqlite_schema LIMIT 1').get() || version > 0) {
+    const backup = `${path}.v${version}.${randomUUID()}.bak`;
+    db.prepare('VACUUM INTO ?').run(backup);
+    const check = new Database(backup, { readonly: true });
+    try {
+      if (check.pragma('quick_check', { simple: true }) !== 'ok'
+        || check.pragma('user_version', { simple: true }) !== version) throw new Error('資料庫升級備份驗證失敗');
+    } finally { check.close(); }
+  }
+  return () => {
+    if (db.pragma('data_version', { simple: true }) !== revision
+      || db.pragma('user_version', { simple: true }) !== version) throw new Error('備份期間資料庫已變更，請重試');
+  };
+}
+
 export function migrateCharacterDatabase(source: string): string {
   const path = characterDatabasePath(source);
   mkdirSync(dirname(path), { recursive: true });
+  // 開發版無法從檔名判斷正式庫位置。只有本次獨佔建立的新檔可以初始化。
+  // 舊版升級驗證由隔離測試程序對副本執行，不檢視其他使用者資料路徑。
+  let protectedDatabase = false;
+  if (process.defaultApp) {
+    try { closeSync(openSync(path, 'wx', 0o600)); }
+    catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+      protectedDatabase = true;
+    }
+  }
+  if (protectedDatabase) {
+    const probe = new Database(path, { readonly: true });
+    try {
+      if (probe.pragma('user_version', { simple: true }) !== 1) throw new Error('開發版不可升級正式共用角色庫，請使用隔離副本');
+    } finally { probe.close(); }
+  }
   const db = new Database(path);
   try {
     db.pragma('busy_timeout = 5000');
-    db.pragma('journal_mode = DELETE');
-    db.pragma('synchronous = FULL');
     const version = db.pragma('user_version', { simple: true });
     if (version !== 0 && version !== 1) throw new Error('不支援的共用角色資料庫版本');
+    if (protectedDatabase && version !== 1) throw new Error('開發版不可升級正式共用角色庫');
+    db.pragma('journal_mode = DELETE');
+    db.pragma('synchronous = FULL');
+    if (version === 1) {
+      if (!db.prepare("SELECT 1 FROM character_meta WHERE key='initialized'").get()) throw new Error('共用角色庫未初始化');
+      return path;
+    }
+    const verify = prepareUpgrade(db, path, version);
+    if (db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='character_meta'").get()
+      && db.prepare("SELECT 1 FROM character_meta WHERE key='initialized'").get()) {
+      db.transaction(() => {
+        verify();
+        db.pragma('user_version = 1');
+      }).immediate();
+      return path;
+    }
+    if (source === path || !existsSync(source)) throw new Error('缺少共用角色遷移來源，請還原角色設定');
+    const before = signature(source);
+    const raw = parseCharacterYaml(readFileSync(source, 'utf8')) as { schemaVersion?: number; characters?: unknown[] };
+    if (raw?.schemaVersion !== 3 || !Array.isArray(raw.characters)) throw new Error('共用角色 YAML 無效');
+    const documents = raw.characters.map(parseStoredCharacter);
+    if (new Set(documents.map(d => d.id)).size !== documents.length) throw new Error('共用角色 ID 重複');
+    const backup = `${source}.pre-sqlite.bak`;
+    if (!existsSync(backup)) copyFileSync(source, backup, constants.COPYFILE_EXCL);
     db.transaction(() => {
+      verify();
+      if (signature(source) !== before) throw new Error('共用角色遷移來源正在被修改');
       db.exec('CREATE TABLE IF NOT EXISTS characters (id TEXT PRIMARY KEY, document TEXT NOT NULL); CREATE TABLE IF NOT EXISTS character_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);');
-      if (!db.prepare("SELECT 1 FROM character_meta WHERE key='initialized'").get()) {
-        if (source === path || !existsSync(source)) throw new Error('缺少共用角色遷移來源，請還原角色設定');
-        const before = signature(source);
-        const raw = parseCharacterYaml(readFileSync(source, 'utf8')) as { schemaVersion?: number; characters?: unknown[] };
-        if (raw?.schemaVersion !== 3 || !Array.isArray(raw.characters)) throw new Error('共用角色 YAML 無效');
-        const documents = raw.characters.map(parseStoredCharacter);
-        if (new Set(documents.map(d => d.id)).size !== documents.length) throw new Error('共用角色 ID 重複');
-        const backup = `${source}.pre-sqlite.bak`;
-        if (!existsSync(backup)) copyFileSync(source, backup, constants.COPYFILE_EXCL);
-        if (signature(source) !== before) throw new Error('共用角色遷移來源正在被修改');
-        const insert = db.prepare('INSERT INTO characters VALUES (?,?)');
-        for (const document of documents) insert.run(document.id, JSON.stringify(document));
-        db.prepare("INSERT INTO character_meta VALUES ('initialized','1')").run();
-      }
-      if (version === 0) db.pragma('user_version = 1');
+      const insert = db.prepare('INSERT INTO characters VALUES (?,?)');
+      for (const document of documents) insert.run(document.id, JSON.stringify(document));
+      db.prepare("INSERT INTO character_meta VALUES ('initialized','1')").run();
+      db.pragma('user_version = 1');
     }).immediate();
     return path;
   } finally { db.close(); }
@@ -148,8 +195,8 @@ export class CharacterStore {
     this.flush();
     const db = this.open();
     try {
-      this.documents = new Map((db.prepare('SELECT document FROM characters').all() as { document: string }[])
-        .map(row => { const document = parseStoredCharacter(JSON.parse(row.document)); return [document.id, document]; }));
+      this.documents = new Map((db.prepare('SELECT id,document FROM characters').all() as { id: string; document: string }[])
+        .map(row => { const document = parseStoredCharacter(JSON.parse(row.document)); if (row.id !== document.id) throw new Error('共用角色 ID 不符'); return [document.id, document]; }));
       this.baseline = structuredClone(this.documents);
       this.loaded = true;
     } finally { db.close(); }
@@ -180,17 +227,28 @@ export class CharacterStore {
     this.dirty = false;
   }
   /** 呼叫者必須持有寫入交易；回呼只可在 COMMIT 成功後執行。 */
-  writeInTransaction(db: Database.Database, schema: 'main' | 'shared'): () => void {
+  writeInTransaction(db: Database.Database, schema: 'main' | 'shared',
+    onMerged?: (documents: ReadonlyMap<string, CharacterDocument>) => void): () => void {
     if (!this.dirty) return () => {};
     if (!db.inTransaction) throw new Error('角色儲存需要交易');
-    const rows = db.prepare(`SELECT document FROM ${schema}.characters`).all() as { document: string }[];
-    const disk = new Map(rows.map(row => { const d = parseStoredCharacter(JSON.parse(row.document)); return [d.id, d]; }));
+    if (db.pragma(`${schema}.user_version`, { simple: true }) !== 1) throw new Error('不支援的共用角色資料庫版本');
+    const rows = db.prepare(`SELECT id,document FROM ${schema}.characters`).all() as { id: string; document: string }[];
+    const disk = new Map(rows.map(row => {
+      const d = parseStoredCharacter(JSON.parse(row.document));
+      if (row.id !== d.id) throw new Error('共用角色 ID 不符');
+      return [d.id, d];
+    }));
     const insert = db.prepare(`INSERT INTO ${schema}.characters VALUES (?,?) ON CONFLICT(id) DO UPDATE SET document=excluded.document`);
     for (const [id, local] of this.documents) {
       const merged = mergeChanges(this.baseline.get(id), local, disk.get(id), id);
-      if (merged !== undefined) insert.run(id, JSON.stringify(parseStoredCharacter(merged)));
+      if (merged === undefined || merged === disk.get(id)) continue;
+      const document = parseStoredCharacter(merged);
+      if (insert.run(id, JSON.stringify(document)).changes !== 1) throw new Error('角色寫入失敗');
+      disk.set(id, document);
     }
-    return () => { this.baseline = structuredClone(this.documents); this.dirty = false; };
+    onMerged?.(disk);
+    const baseline = structuredClone(disk);
+    return () => { this.documents = disk; this.baseline = baseline; this.dirty = false; };
   }
   flush(): void {
     if (!this.dirty) return;

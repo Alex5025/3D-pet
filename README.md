@@ -24,7 +24,7 @@ macOS 桌面透明疊層上的 VRM 3D 桌寵(Electron + three.js + [@pixiv/three
 - 光影(平行光/點光源/陰影/色溫 1800~12000K)、**逐部位物理晃動強度**(頭髮/衣服/胸部/尾巴,spring bone 物理各自獨立調)、服裝顯示開關(可脫???)
 - VRMA 動作播放、開機預設姿勢、待機動作(勾一組,20~60 秒隨機播放)
 - 功率檔位:閒置節流 + `powerMonitor` 聯動(電池/過熱降頻、鎖屏/睡眠全停、ProMotion 螢幕鎖回 60Hz 設計值)
-- 寵物可「休息」釋放資源(WebGL context/快取/agent session),要用再喚醒
+- 休息會取消該寵物的工作、清空牠的佇列並釋放 WebGL、快取及 Agent 連線。已儲存的對話與 Session ID 會保留，喚醒後可接續。
 
 **AI 助手(對話泡泡)**
 - 每寵綁定 **Codex**(`codex app-server`,JSON-RPC 長駐)、**Claude Code**(CLI spawn)或 **Antigravity**(`agy` CLI spawn,Gemini 3.x/Claude/GPT-OSS 模型;運行模式支援唯讀/計畫/全自動,無審批模式);模型動態清單、推理力度 low~ultra、角色個性注入 system prompt
@@ -55,13 +55,15 @@ Codex 的全自動模式保留 `workspace-write` 沙盒，只自動接受目前�
 ## 需求
 
 - macOS(Apple Silicon 實測)或 Windows 11 x64
-- Node.js 22+
+- Node.js 22.24.0（CI） / 24.15+（24.x） / 26+
 - 要用 AI 功能:[Codex CLI](https://github.com/openai/codex)、[Claude Code](https://claude.com/claude-code) 與/或 [Antigravity](https://antigravity.google)(`agy` CLI)已安裝並登入(訂閱帳號),三家擇一即可
 
 ## 快速開始
 
+[最新發行版](https://github.com/Alex5025/3D-pet/releases/latest) · [Wiki](wiki/Getting-Started-zh-Hant.md)
+
 ```bash
-npm install
+npm ci
 npm run dev     # macOS 與 Windows 共用的開發啟動方式
 ```
 
@@ -93,7 +95,7 @@ npm run dev     # macOS 與 Windows 共用的開發啟動方式
 - 儲存失敗仍會在設定頁顯示錯誤與重試操作。詳細目錄與遷移方式見 [系統架構與資料清單](docs/SYSTEM-INVENTORY.md)。
 
 
-> `.codex/config.toml` 可能包含專案沙盒策略與本機路徑,提交前請確認內容適合分享;憑證、token、API key 不得寫入 repository。
+> `.codex/config.toml` 僅供本機使用，不進版控。新副本參考[代理登記還原步驟](agents/README.md#還原本專案登記)。
 
 ## 主程序模組
 
@@ -117,7 +119,7 @@ npm run build           # 建置 Electron 主程序、預載與介面
 
 自動測試使用隔離資料及假代理，不呼叫真實 AI、不消耗訂閱額度。新增可自動執行的測試時，使用 `scripts/test-*.mjs` 命名即可納入 `npm test`。測試暫存資料位於系統暫存目錄下的 `3D-pet/`。
 
-pre-commit 執行機密、型別及語系鍵檢查；pre-push 執行所有追蹤檔案的機密檢查、`npm test` 與建置。桌面 CI 的 macOS／Windows 工作也包含測試步驟；本次本機驗證為 macOS，Windows 結果仍以 CI 實際執行為準。
+提交前驗證暫存快照。推送前檢查目標分支、實際提交與中間版本的機密，並依變更執行靜態、型別與語系檢查。完整驗證依序執行 `npm run check:quality`、`npm run check:history`、`npm run build` 與 `npm run test:ci`。CI 另有依賴稽核與雙平台打包。
 
 ## 啟動參數(環境變數)
 
@@ -128,7 +130,6 @@ pre-commit 執行機密、型別及語系鍵檢查；pre-push 執行所有追蹤
 | `VRM_PET_DATA_DIR` | 路徑 | 覆寫本地資料根目錄；設定與 SQLite 在 `runtime_data/`，日誌等在 `3D-pet/instances/`。不隔離共用角色與資產，測試另設 `VRM_PET_SHARED_CHARACTERS` |
 | `VRM_PET_AGENT_SELFTEST` | `1` \| `claude` \| `codex` \| `agy` | Headless 回歸自驗(不開視窗,跑完即退出)。`1`=MockProvider 全鏈自驗,不耗額度;`claude`/`codex`/`agy`=對真 CLI 跑 e2e,**會耗訂閱額度**,顯式觸發才跑 |
 | `VRM_PET_AGENT_MOCK` | `1` | 所有寵物改用假 agent(照腳本吐事件),正常開視窗走完整 UI 鏈路,驗 UI 不耗額度 |
-| `VRM_PET_AGENT_DEBUG` | `1` | 把 agent 子行程的 argv 與收發 payload 印到終端機,除錯串接問題用 |
 | `VRM_PET_PERF_LOG` | `1` | 每 5 秒印 renderer 的 render/rAF 比例(疊層視窗開不了 DevTools,這是唯一的效能觀測通道) |
 
 > `VRM_PET_PERM_SOCKET` / `VRM_PET_PERM_TOKEN` / `VRM_PET_TOOLS_SOCKET` / `VRM_PET_TOOLS_TOKEN` / `VRM_PET_PET_ID` / `VRM_PET_TURN_KEY` 是主程序自動設給 agent 子行程的內部通道(審批與 MCP 寵物工具),**不要手動設定**。
@@ -146,25 +147,52 @@ VRM_PET_DATA_DIR=$(mktemp -d) VRM_PET_AGENT_SELFTEST=claude npm run dev  # 真 c
 VRM_PET_DATA_DIR=$(mktemp -d) VRM_PET_AGENT_SELFTEST=codex npm run dev   # 真 codex e2e(耗訂閱額度)
 VRM_PET_DATA_DIR=$(mktemp -d) VRM_PET_AGENT_SELFTEST=agy npm run dev     # 真 agy(Antigravity)e2e(耗額度)
 VRM_PET_AGENT_MOCK=1 npm run dev                                          # 假 agent 走 UI,不耗額度
-VRM_PET_AGENT_DEBUG=1 npm run dev                                         # dump agent argv/payload
 VRM_PET_PERF_LOG=1 npm run dev                                            # 效能量測(疊層無 DevTools 的通道)
 npm run check:secrets                                                     # 掃描已暫存檔案中的疑似憑證
 npm run check:secrets:all                                                 # 掃描所有 Git 追蹤檔案
 ```
 
+安裝包放在 `release/<版本>/<平台>/`。本機只保留最近一次驗證通過的發行版。打包腳本只會自動清除同平台舊版的解壓目錄。確認新版安裝包與校驗資訊完整後，再手動清理舊版安裝包。
+
+桌面驗證會在 PR 更新和推送至 `main` 時執行。單獨推送功能分支不會再跑一份。另保留每週排程、手動執行與發行流程呼叫。
+
 打包圖示來源為 `build/icon.png`；Electron Builder 會為各平台產生對應格式。公開發行仍需另外設定 Windows Authenticode 與 macOS Developer ID／notarization 憑證。
 
-`npm install` 或 `npm ci` 會透過 `prepare` 將 Git hooks 路徑設為 `.githooks`。提交前會執行密鑰掃描與型別檢查；推送前會執行全量密鑰掃描與完整建置。
+`npm ci` 會透過 `prepare` 將 Git hooks 路徑設為 `.githooks`。檢查範圍見[建置與交付](docs/design/adr/delivery.md)。
 
 瀏覽器驗證頁(dev server 起來後):`/vrmtest.html` 驗渲染(`window.__viewer`)、`/bubbletest.html` 驗泡泡(`window.__bubble`)。
 
+## 目錄結構
+
+```text
+3D-pet/
+├── src/            # 應用程式原始碼（main / preload / renderer / shared）
+├── scripts/        # 開發啟動、測試、CI 檢查與打包腳本
+├── tools/          # 離線資產處理工具（Unity 抽取與 Blender／VRM 轉檔，見 tools/README.md）
+├── docs/           # 內部開發文件（design / sessions / todos / archive / DEVLOG 等）
+├── wiki/           # GitHub Wiki 對外說明
+├── build/          # 打包圖示與資源
+├── models/         # 預設範例模型（AvatarSample_A.vrm，其餘本機模型忽略）
+├── runtime_data/   # 開發期本地資料預設入口（僅追蹤 README.md，設定與資料庫不進版控）
+├── archives/       # 個人大型壓縮備份（不進版控，以 .gitkeep 保留結構）
+├── out/            # 編譯中繼產物（electron-vite build，不進版控）
+└── release/        # 發行安裝包（electron-builder，不進版控）
+```
+
+完整目錄放置規則與開發／安裝版資料隔離規範見 [AGENTS.md](AGENTS.md)。
+
 ## 文件
 
-- [docs/DEVLOG.md](docs/DEVLOG.md) — 開發日誌:每個議題的症狀 → 根因 → 處理(含大量 macOS 疊層視窗的平台實證知識)
-- [docs/AGENT-BRIDGE-DESIGN.md](docs/AGENT-BRIDGE-DESIGN.md) — agent 串接架構(AgentProvider 抽象、審批、佇列、MCP 寵物工具)
-- [docs/SYSTEM-INVENTORY.md](docs/SYSTEM-INVENTORY.md) — 系統盤點:能力清單與資料流(IPC/事件地圖,改了介面請順手更新)
-- [docs/EXTRACT-GUIDE.md](docs/EXTRACT-GUIDE.md) — Unity 遊戲 → VRM/VRMA 抽取教學(模型/動作/姿勢轉換管線,僅限個人使用)
-- [CLAUDE.md](CLAUDE.md) — 開發守則(渲染逐行對照 three-vrm 官方範例,不自創)
+- [AGENTS.md](AGENTS.md) — 開發規範單一事實來源（目錄結構、執行期資料隔離、平台實證知識、測試與提交規範）
+- [CLAUDE.md](CLAUDE.md) — Claude Code 入口指標（同步遵循 `AGENTS.md`）
+- [tools/README.md](tools/README.md) — 離線模型與動作處理工具說明
+- [docs/DEVLOG.md](docs/DEVLOG.md) — 開發日誌：每個議題的症狀 → 根因 → 處理（含大量 macOS 疊層視窗的平台實證知識）
+- [docs/AGENT-BRIDGE-DESIGN.md](docs/AGENT-BRIDGE-DESIGN.md) — agent 串接架構（AgentProvider 抽象、審批、佇列、MCP 寵物工具）
+- [文件導覽](docs/README.md)與[架構決策索引](docs/design/adr/README.md)
+- [docs/design/design-api-mode.md](docs/design/design-api-mode.md) — API 模式與角色層／專案層隔離設計
+- [docs/design/runtime-storage-spec.md](docs/design/runtime-storage-spec.md) — 執行期資料與跨平台儲存規範（macOS／Windows 路徑與隔離決策）
+- [docs/SYSTEM-INVENTORY.md](docs/SYSTEM-INVENTORY.md) — 系統盤點：能力清單與資料流（IPC／事件地圖，改了介面請順手更新）
+- [docs/EXTRACT-GUIDE.md](docs/EXTRACT-GUIDE.md) — Unity 遊戲 → VRM／VRMA 抽取教學（僅限個人使用）
 
 ## 授權
 
@@ -172,8 +200,9 @@ npm run check:secrets:all                                                 # 掃�
 
 ### 本地設定與歷史儲存
 
-- 工作樹設定：`<worktree>/runtime_data/app.yaml`；對話與設定版本：同目錄 `history.sqlite`（若有 journal 檔須一併保存）。
-- 日誌、PID、快取及臨時附件：`<worktree>/3D-pet/instances/`，均不進 Git。只有 Unix socket 路徑超過平台長度限制時，通訊暫存退回 `/tmp/3D-pet/instances/`。
+- 開發版預設讀取 `<worktree>/runtime_data/app.yaml`（v3）。可用 `npm run dev -- --app-config=/absolute/app.yaml` 指定既有設定。選填的 `dataDir` 必須為絕對路徑，預設在設定檔同目錄保存 `history.sqlite`。詳見[儲存規範](docs/design/runtime-storage-spec.md)。
+- 移除寵物只解除本實例綁定。共用角色與工作區保留，原對話仍按 30 天清理，不建立 `.trash`。
+- 預設日誌、PID、快取及臨時附件：`<worktree>/3D-pet/instances/`，均不進 Git。只有 Unix socket 路徑超過平台長度限制時，通訊暫存退回 `/tmp/3D-pet/instances/`。
 - 對話保存最近 30 天，每秒保存串流、結束立即保存；開新對話保留舊歷史，但泡泡只回填目前對話最後一輪。不保存附件二進位或完整工具輸出。
 - 啟動設定以 `app.yaml` 為準，即時設定以 SQLite 為準，不雙向同步。SQLite 保存目前即時設定及前兩次不同版本；共用角色備份與遷移備份不裁剪。
 - 即時變更提交成功後才套用；本地及共用設定以同一 SQLite 交易提交，失敗回滾。開新對話的 Session 清除與對話索引更新也一起提交。

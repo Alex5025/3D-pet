@@ -2,7 +2,7 @@ import { BrowserWindow } from 'electron';
 import { realpathSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
-import type { HistoryStore, SavedTurn, TurnStatus } from './historyStore';
+import { TurnConflictError, transientTurnFailure, type HistoryStore, type SavedTurn, type TurnStatus } from './historyStore';
 import { join } from 'node:path';
 import type { AgentEvent } from '../shared/agentEvents';
 import type { ChatImage, ChatTranscript, ControlTaskRecord } from '../shared/chat';
@@ -19,6 +19,7 @@ import { captureScreen } from './screenCapture';
 import { t } from '../shared/i18n';
 
 export interface ChatDeps {
+  readonly confirmCapture?: (petId: string, image: ChatImage, provider: string, workspace: string) => Promise<boolean>;
   readonly win: BrowserWindow | null;
   readonly history: HistoryStore;
   readonly getPet: (id?: string | undefined) => PetProfile | null;
@@ -71,23 +72,60 @@ export function createChat(deps: ChatDeps) {
   const completedTranscripts = new Map<string, ChatTranscript>();
   let storageFailure = '';
   function reportHistoryError(petId: string, error: unknown): void {
-    const message = `對話紀錄儲存失敗：${String(error)}`;
+    const message = error instanceof TurnConflictError ? 'HISTORY_TURN_CONFLICT'
+      : transientTurnFailure(error) ? 'HISTORY_TEMPORARILY_UNAVAILABLE' : 'HISTORY_WRITE_FAILED';
     if (storageFailure !== message) {
       console.error('[history]', message);
-      deps.win?.webContents.send('chat-event-apply', petId, { kind: 'tool', name: message }, turns.get(petId)?.workspace);
+      try { deps.win?.webContents.send('chat-event-apply', petId, { kind: 'tool', name: message }, turns.get(petId)?.workspace); }
+      catch { console.error('[history] 無法顯示儲存失敗提示'); }
     }
     storageFailure = message;
+  }
+  const pending = new Map<string, { turn: SavedTurn; failures: number; next: number; durable: boolean }>();
+  function writeTurn(turn: SavedTurn): void {
+    const previous = pending.get(turn.id);
+    try {
+      if (!turn.conversation) turn.conversation = deps.history.conversation(turn.petId, turn.workspace);
+      deps.history.saveTurn(turn);
+      if (previous?.durable) deps.history.acknowledgeTurn(turn.id);
+      pending.delete(turn.id);
+      if (!pending.size) storageFailure = '';
+    } catch (error) {
+      const failures = (previous?.failures ?? 0) + 1;
+      const retry = failures <= 3 && transientTurnFailure(error);
+      let durable = previous?.durable ?? false;
+      if (turn.status !== 'running' && !durable && !(error instanceof TurnConflictError)) {
+        // 取不到原對話時，保留獨立歷史，絕不掛到之後新建的對話。
+        turn.conversation ||= randomUUID();
+        try { deps.history.preserveTurn(turn); durable = true; }
+        catch { console.error('[history] 待寫回合無法暫存'); }
+      }
+      if (turn.status === 'running' || retry || (!durable && !(error instanceof TurnConflictError))) {
+        pending.set(turn.id, { turn, failures, next: retry ? Date.now() + 1000 * 2 ** (failures - 1) : Infinity, durable });
+      } else {
+        if (durable && error instanceof TurnConflictError) deps.history.acknowledgeTurn(turn.id);
+        pending.delete(turn.id);
+      }
+      reportHistoryError(turn.petId, error);
+    }
+  }
+  function retryPending(exiting = false): void {
+    for (const item of pending.values()) {
+      if (item.turn.status === 'running') continue;
+      if (item.next <= Date.now()) writeTurn(item.turn);
+      else if (exiting && !item.durable) {
+        try { deps.history.preserveTurn(item.turn); }
+        catch { console.error('[history] 退出前仍無法暫存回合'); }
+      }
+    }
   }
   function saveLive(petId: string, status: TurnStatus = 'running'): void {
     const live = liveTranscripts.get(petId);
     const turn = turns.get(petId);
     if (!live || !turn) return;
-    try {
-      if (!turn.conversation) turn.conversation = deps.history.conversation(petId, turn.workspace);
-      Object.assign(turn, { user: live.user, reply: live.reply, updatedAt: Date.now(), status });
-      deps.history.saveTurn(turn);
-      storageFailure = '';
-    } catch (error) { reportHistoryError(petId, error); }
+    if (status === 'running' && (pending.get(turn.id)?.next ?? 0) > Date.now()) return;
+    Object.assign(turn, { user: live.user, reply: live.reply, updatedAt: Math.max(Date.now(), turn.updatedAt + 1), status });
+    writeTurn(turn);
   }
   function beginTranscript(petId: string, userText: string, workspacePath?: string): void {
     liveTranscripts.set(petId, { user: userText, reply: '', workspacePath });
@@ -109,13 +147,32 @@ export function createChat(deps: ChatDeps) {
     turns.delete(petId);
   }
   const clearTranscript = (petId: string, rotate = true) => {
+    if (!deps.pets.has(petId)) {
+      const turn = turns.get(petId);
+      if (turn && !turn.conversation) turn.conversation = randomUUID();
+      persistTranscript(petId, 'interrupted');
+      chatTextBuffers.delete(petId);
+      for (const cache of [completedTranscripts, chatRevisions, deps.petRefFiles]) {
+        for (const key of cache.keys()) if (key.startsWith(`[${JSON.stringify(petId)},`)) cache.delete(key);
+      }
+      for (const record of deps.taskLedger.values()) {
+        if (record.assignee === petId && ['running', 'queued'].includes(record.status)) record.status = 'removed';
+      }
+      deps.runningTaskByPet.delete(petId);
+      return;
+    }
     const selected = deps.getPet(petId)?.workspacePath;
     if (rotate) deps.history.newConversation(petId, selected ?? '');
-    if (liveTranscripts.get(petId)?.workspacePath === selected) { liveTranscripts.delete(petId); turns.delete(petId); }
+    if (liveTranscripts.get(petId)?.workspacePath === selected) {
+      const turn = turns.get(petId);
+      if (turn && !turn.conversation) turn.conversation = randomUUID();
+      persistTranscript(petId, 'interrupted');
+    }
     completedTranscripts.delete(chatKey(petId, selected));
   };
 
   function sendChatEvent(petId: string, event: AgentEvent, workspacePath = bridge?.petStates().find((s) => s.petId === petId && s.running)?.workspacePath ?? deps.getPet(petId)?.workspacePath): void {
+    if (scope.disposed || !deps.pets.has(petId)) return;
     const key = chatKey(petId, workspacePath);
     const revision = (chatRevisions.get(key) ?? 0) + 1;
     chatRevisions.set(key, revision);
@@ -183,7 +240,7 @@ export function createChat(deps: ChatDeps) {
   const dispatchAll = () => chatDispatcher.dispatchAll();
   async function start() {
     if (!scope.start()) return;
-    scope.interval(() => { for (const petId of liveTranscripts.keys()) saveLive(petId); }, 1000);
+    scope.interval(() => { retryPending(); for (const petId of liveTranscripts.keys()) saveLive(petId); }, 1000);
 
     // 寵物工具中樞(v3):agent 經 MCP 呼叫 → socket 回連這裡 → 操縱桌寵
     petToolsHub = createPetToolsHub({
@@ -220,6 +277,8 @@ export function createChat(deps: ChatDeps) {
         const result = await captureScreen();
         // 擷取期間取消、休眠或結束時，不把圖片交給已失效的呼叫端。
         if (!active()) return { ok: false, reason: t('screen.noActiveTurn') };
+        if (result.ok && !await deps.confirmCapture?.(petId, result.image, turn.provider, turn.workspace)) return { ok: false, reason: t('quit.cancel') };
+        if (!active()) return { ok: false, reason: t('screen.noActiveTurn') };
         if (result.ok) sendChatEvent(petId, { kind: 'screenCapture', image: result.image }, turn.workspace);
         sendChatEvent(petId, { kind: 'tool', name: result.ok ? t('screen.agentCaptured') : result.reason }, turn.workspace);
         return result;
@@ -254,6 +313,7 @@ export function createChat(deps: ChatDeps) {
   scope.add(() => { petToolsHub?.dispose(); petToolsHub = null; });
   scope.add(() => { bridge?.shutdownSync(); bridge = null; });
   scope.add(flushChatText);
+  scope.add(() => retryPending(true));
   scope.add(() => { for (const petId of liveTranscripts.keys()) persistTranscript(petId, 'interrupted'); });
   return {
     get clearChatQueue() { return clearChatQueue; },

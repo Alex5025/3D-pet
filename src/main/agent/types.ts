@@ -8,19 +8,19 @@ export type { AgentEvent, AgentKind, AgentPermission };
  *  只給路徑不塞內容——讓 AI 自己用工具讀,大檔塞 prompt 是反模式。 */
 export function refFilesPrompt(refFiles: string[] | undefined): string | null {
   if (!refFiles?.length) return null;
-  const lines = refFiles.map((p) => `- ${p}${p.endsWith('/') ? t('prompt.refFolderSuffix') : ''}`);
-  return `${t('prompt.refFiles')}\n${lines.join('\n')}`;
+  return '\n\n' + t('prompt.refFiles') + '\n' + JSON.stringify({ paths: refFiles });
 }
 
 /** provider.sendMessage 的每 turn 選項(全部來自 profile,空 = 預設)。 */
 export interface TurnOptions {
+  signal?: AbortSignal;
   model?: string;
   effort?: string;
   persona?: string;
   permission?: AgentPermission;
   /** 寵物 id:寵物工具 MCP(v3)路由用。 */
   petId?: string;
-  /** 參考檔案絕對路徑(資料夾以尾斜線標記):注入 system prompt,AI 據此查找/更新文件。 */
+  /** 參考檔案絕對路徑(資料夾以尾斜線標記):附於使用者訊息,AI 據此查找/更新文件。 */
   refFiles?: string[];
   /** 從剪貼簿貼上的當輪圖片附件。 */
   images?: ChatImage[];
@@ -48,7 +48,7 @@ export interface AgentProvider {
    * handle 不持久化——可持久化的真 id 由 sendMessage 的 `session` 事件給(codex 的 handle 即真 threadId;
    * claude 新 session 在首 turn 才拿得到 id,handle 是暫時代號)。resume 失敗應丟例外,由 bridge 清 id 重開。
    */
-  startSession(opts: { workdir: string; resumeId?: string; persona?: string; petId?: string; permission?: AgentPermission }): Promise<string>;
+  startSession(opts: { signal?: AbortSignal; workdir: string; resumeId?: string; persona?: string; petId?: string; permission?: AgentPermission }): Promise<string>;
   /**
    * 送一句話,串流回統一事件。契約:結尾必須恰好 yield 一個終結事件(done 或 error);
    * 若 provider 因故無法保證(如行程被殺),bridge 會補發。

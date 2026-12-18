@@ -1,3 +1,4 @@
+import { testRoot, testEnvironment } from './scratch.mjs';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { createRequire } from 'node:module';
@@ -5,10 +6,9 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { tmpdir } from 'node:os';
 
 const require = createRequire(import.meta.url);
-const root = process.platform === 'win32' ? join(tmpdir(), '3D-pet') : '/tmp/3D-pet';
+const root = testRoot;
 await mkdir(root, { recursive: true });
 const scratch = await mkdtemp(join(root, 'screen-preview-'));
 try {
@@ -50,7 +50,7 @@ try {
         assert.equal(await run('bubble.input.value'), '下一個問題', 'AI 預覽保留草稿');
         await new Promise(resolve => setTimeout(resolve, 100));
         const rect = await run("(()=>{const r=bubble.element.getBoundingClientRect();return {x:Math.floor(r.x)-20,y:Math.floor(r.y)-20,width:Math.ceil(r.width)+40,height:Math.ceil(r.height)+40};})()");
-        writeFileSync(${JSON.stringify(join(root, 'ai-screen-preview.png'))}, (await window.webContents.capturePage(rect)).toPNG());
+        writeFileSync(${JSON.stringify(join(scratch, 'ai-screen-preview.png'))}, (await window.webContents.capturePage(rect)).toPNG());
         await run("bubble.input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))");
         assert.equal(await run('sent[0].images.length'), 1, '只送使用者附件，不重送 AI 截圖');
         assert.equal(await imageCount(), 1, '清空輸入框與完成回覆均保留 AI 預覽');
@@ -71,7 +71,7 @@ try {
       } catch (error) { console.error(error); clearTimeout(timeout); app.exit(1); }
     });
   `);
-  const env = { ...process.env };
+  const env = testEnvironment();
   delete env.ELECTRON_RUN_AS_NODE;
   const child = spawn(require('electron'), [join(scratch, 'main.cjs')], { env, stdio: 'inherit' });
   const [code] = await once(child, 'exit');

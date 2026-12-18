@@ -23,7 +23,7 @@ macOS の透明オーバーレイ上で動く VRM 3D デスクトップペット
 - ライティング(平行光源/点光源/影/色温度 1800〜12000K)、**部位ごとの物理揺れ**(髪/服/胸/しっぽ——スプリングボーンを個別調整)、衣装の表示切り替え
 - VRMA モーション再生、起動時ポーズ、待機モーション(セットを選ぶと 20〜60 秒間隔でランダム再生)
 - 電力ティア:アイドルスロットリング + `powerMonitor` 連動(バッテリー/発熱でダウンシフト、ロック/スリープで完全停止、ProMotion ディスプレイは設計値の 60Hz にクランプ)
-- ペットは「休憩」でリソース解放(WebGL コンテキスト/キャッシュ/エージェントセッション)、必要なときに起こせます
+- 休憩すると、そのペットの作業を中断し、待ち行列を空にして WebGL リソース、キャッシュ、エージェント接続を解放します。保存済みの会話とセッション ID は残り、復帰後に会話を再開できます。
 
 **AI アシスタント(吹き出し)**
 - ペットごとに **Codex**(`codex app-server`、JSON-RPC 常駐)、**Claude Code**(CLI spawn)、または **Antigravity**(`agy` CLI spawn。Gemini 3.x / Claude / GPT-OSS モデル。読み取り専用/プラン/全自動モード対応、承認モードは非対応)をバインド。モデルは動的リスト、推論強度 low〜ultra、ペルソナは system prompt に注入
@@ -50,14 +50,17 @@ macOS の透明オーバーレイ上で動く VRM 3D デスクトップペット
 ## 動作環境
 
 - macOS(Apple Silicon で実測)
-- Node.js 22+
+- Node.js 22.24.0（CI） / 24.15+（24.x） / 26+
 - AI 機能を使う場合:[Codex CLI](https://github.com/openai/codex)、[Claude Code](https://claude.com/claude-code)、[Antigravity](https://antigravity.google)(`agy` CLI)のいずれかがインストール・ログイン済み(サブスクリプションアカウント)——3 つのうち 1 つで十分
 
 ## クイックスタート
 
+[最新リリース](https://github.com/Alex5025/3D-pet/releases/latest) · [Wiki](wiki/Getting-Started-ja.md)
+
 ```bash
-npm install
-npm run start   # ターミナルから切り離して起動。ターミナルを閉じても(IDE で ⌘Q しても)ペットは道連れになりません
+npm ci
+npm run dev     # macOS と Windows 共通
+npm run start   # macOS のみ。ターミナルから切り離して起動。ターミナルを閉じても(IDE で ⌘Q しても)ペットは道連れになりません
 ```
 
 > 開発中にリアルタイムログを見たい場合は `npm run dev` を——ただしペットシステムがそのターミナルにぶら下がるため、ターミナルを閉じると SIGHUP でペットが終了確認なしに落ちます。
@@ -69,7 +72,7 @@ npm run start   # ターミナルから切り離して起動。ターミナル�
 
 模型與動作存放在共用產品資料目錄的 `models/`、`motions/`；本地設定與歷史位置見下節。
 
-> `.codex/config.toml` にはプロジェクトのサンドボックスポリシーやローカルパスが含まれることがあります。コミット前に内容を確認してください。認証情報・トークン・API キーは決してリポジトリに入れないこと。
+> `.codex/config.toml` 僅供本機使用，不進版控。參考[代理登記還原步驟](agents/README.md#還原本專案登記)。
 
 ## 起動パラメータ(環境変数)
 
@@ -80,7 +83,6 @@ npm run start   # ターミナルから切り離して起動。ターミナル�
 | `VRM_PET_DATA_DIR` | 路徑 | 覆寫本地資料根目錄；設定與 SQLite 在 `runtime_data/`，日誌等在 `3D-pet/instances/`。不隔離共用角色與資產，測試另設 `VRM_PET_SHARED_CHARACTERS` |
 | `VRM_PET_AGENT_SELFTEST` | `1` \| `claude` \| `codex` \| `agy` | ヘッドレス回帰自己テスト(ウィンドウなし、完了後に終了)。`1`=MockProvider の全チェーンテスト(枠消費なし)。`claude`/`codex`/`agy`=実 CLI への e2e(**サブスク枠を消費**、明示指定時のみ実行) |
 | `VRM_PET_AGENT_MOCK` | `1` | 全ペットをフェイクエージェント(台本どおりにイベントを返す)にし、UI は通常どおり動作——枠を消費せず UI を検証 |
-| `VRM_PET_AGENT_DEBUG` | `1` | エージェント子プロセスの argv と送受信 payload をターミナルへダンプ(連携デバッグ用) |
 | `VRM_PET_PERF_LOG` | `1` | renderer の render/rAF 比率を 5 秒ごとに出力(オーバーレイは DevTools を開けないため、これが唯一の計測窓口) |
 
 > `VRM_PET_PERM_SOCKET` / `VRM_PET_PERM_TOKEN` / `VRM_PET_TOOLS_SOCKET` / `VRM_PET_TOOLS_TOKEN` / `VRM_PET_PET_ID` / `VRM_PET_TURN_KEY` はメインプロセスがエージェント子プロセスに自動設定する内部チャネル(承認・MCP ペットツール用)です。**手動で設定しないでください**。
@@ -89,15 +91,21 @@ npm run start   # ターミナルから切り離して起動。ターミナル�
 
 ```bash
 npm run typecheck && npm run build
+npm run pack       # 展開済みアプリ
+npm run dist:win   # Windows で実行
+npm run dist:mac   # macOS で実行
 
 VRM_PET_DATA_DIR=$(mktemp -d) VRM_PET_AGENT_SELFTEST=1 npm run dev       # MockProvider による全チェーン自己テスト
 VRM_PET_DATA_DIR=$(mktemp -d) VRM_PET_AGENT_SELFTEST=claude npm run dev  # 実 claude e2e(サブスク枠を消費)
 VRM_PET_DATA_DIR=$(mktemp -d) VRM_PET_AGENT_SELFTEST=codex npm run dev   # 実 codex e2e(サブスク枠を消費)
 VRM_PET_DATA_DIR=$(mktemp -d) VRM_PET_AGENT_SELFTEST=agy npm run dev     # 実 agy(Antigravity)e2e(枠を消費)
 VRM_PET_AGENT_MOCK=1 npm run dev                                          # フェイクエージェントで UI 確認、枠消費なし
-VRM_PET_AGENT_DEBUG=1 npm run dev                                         # エージェントの argv/payload をダンプ
 VRM_PET_PERF_LOG=1 npm run dev                                            # パフォーマンス計測(オーバーレイに DevTools がないための唯一の窓口)
 ```
+
+インストーラーは `release/<バージョン>/<プラットフォーム>/` に出力します。ローカルには検証済みの最新リリースだけを残します。自動削除の対象は同じプラットフォームの旧版の展開済みディレクトリだけです。新版のインストーラーとチェックサムを確認してから旧版のパッケージを手動で削除します。
+
+デスクトップ検証は PR の作成・更新時と `main` へのプッシュ時に実行します。作業ブランチへのプッシュでは重複実行しません。週次、手動、リリース時の実行にも対応します。
 
 ブラウザ検証ページ(dev server 起動後):レンダリングは `/vrmtest.html`(`window.__viewer`)、吹き出しは `/bubbletest.html`(`window.__bubble`)。
 
@@ -115,8 +123,9 @@ VRM_PET_PERF_LOG=1 npm run dev                                            # パ�
 
 ### 本地設定與歷史儲存
 
-- 工作樹設定：`<worktree>/runtime_data/app.yaml`；對話與設定版本：同目錄 `history.sqlite`（含 SQLite 的 WAL／SHM 檔）。
-- 日誌、PID、快取及臨時附件：`<worktree>/3D-pet/instances/`，均不進 Git。只有 Unix socket 路徑超過平台長度限制時，通訊暫存退回 `/tmp/3D-pet/instances/`。
+- 開發版預設讀取 `<worktree>/runtime_data/app.yaml`（v3）。可用 `npm run dev -- --app-config=/absolute/app.yaml` 指定既有設定。選填的 `dataDir` 必須為絕對路徑，預設在設定檔同目錄保存 `history.sqlite`。詳見[儲存規範](docs/design/runtime-storage-spec.md)。
+- 移除寵物只解除本實例綁定。共用角色與工作區保留，原對話仍按 30 天清理，不建立 `.trash`。
+- 預設日誌、PID、快取及臨時附件：`<worktree>/3D-pet/instances/`，均不進 Git。只有 Unix socket 路徑超過平台長度限制時，通訊暫存退回 `/tmp/3D-pet/instances/`。
 - 對話保存最近 30 天，每秒保存串流、結束立即保存；開新對話保留舊歷史，但泡泡只回填目前對話最後一輪。不保存附件二進位或完整工具輸出。
 - `app.yaml` 仍是設定唯一依據；SQLite 只保留前兩次不同版本，不包含目前版本。原有共用角色備份與遷移備份不裁剪。
 - 日誌按 UTC 日分檔，啟動及每日清除超過 30 天的日期檔；同日檔以整日保留。只清理本專案已知日誌檔名。
