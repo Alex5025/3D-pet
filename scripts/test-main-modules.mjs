@@ -66,7 +66,7 @@ export const Menu = {};
 export const nativeImage = {};
 export class Tray {}
 `;
-const modules = ['modelFile', 'runtimeStorage', 'diagnostics', 'windows', 'resourceScope', 'power', 'lifecycle', 'motions', 'characters', 'drop', 'historyStore', 'characterStore'];
+const modules = ['modelFile', 'runtimeStorage', 'diagnostics', 'windows', 'resourceScope', 'power', 'lifecycle', 'motions', 'characters', 'drop', 'chatQueue', 'historyStore', 'characterStore'];
 const ipcNames = ['overlay', 'pets', 'references', 'chat', 'settings', 'control', 'menu'];
 const entry = [...modules.map(n => `export * from './src/main/${n}';`), ...ipcNames.map(n => `export * from './src/main/ipc/${n}';`), `export * from 'electron';`].join('\n');
 try {
@@ -116,6 +116,28 @@ try {
     for (const service of services.reverse()) { service.dispose(); service.dispose(); }
     assert.equal(api.ipcMain.handlers.size, 0);
     assert.equal(api.ipcMain.eventNames().length, 0);
+  }
+  // 中控以正斜線顯示 Windows 目錄，領單時必須使用角色實際綁定的路徑。
+  {
+    const native = String.raw`C:\Users\tester\project`;
+    const other = String.raw`C:\Users\tester\other`;
+    const controlWin = { webContents: {} };
+    const chatQueue = api.createChatQueue();
+    const taskLedger = new Map();
+    const ipc = api.createIpcControl({
+      controlWin, chatQueue, taskLedger, ledgerSummary: text => text,
+      pets: new Map([['fox', { projects: [{ workspacePath: native }] }]]),
+      chatDispatcher: { dispatchAll() {} },
+    });
+    ipc.start();
+    try {
+      const publish = path => api.ipcMain.handlers.get('control-enqueue')({ sender: controlWin.webContents }, 'test', undefined, path);
+      assert.equal(publish('C:/Users/tester/unknown').queued, false);
+      assert.equal(publish('C:/Users/tester/project').queued, true);
+      assert.equal([...taskLedger.values()][0].workspacePath, native);
+      assert.equal(chatQueue.claimUnbound('cat', other), undefined);
+      assert.equal(chatQueue.claimUnbound('fox', other, [native])?.workspacePath, native);
+    } finally { ipc.dispose(); }
   }
   // 右鍵選單使用實際內容起點與工作區；包含 macOS 下移、負座標螢幕與頁面縮放。
   let menuBounds = { x: 0, y: 38, width: 1440, height: 900 };

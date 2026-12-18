@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import type { ChatImage, ChatTaskSource } from '../shared/chat';
-import { normalizeWorkspacePath } from '../shared/petGroups';
 import { t } from '../shared/i18n';
 
 /**
@@ -18,7 +17,7 @@ export interface QueuedTask {
   id: string;
   /** 指定執行者(petId);undefined = 不綁定,領取(claim)時寫入。 */
   assignee?: string;
-  /** 公用池單可限定工作區(normalize 後的路徑):只有該工作區的寵物能領——發佈者藉此指定運行路徑。 */
+  /** 公用池單可限定工作區（已綁定的原生路徑）:只有該工作區的寵物能領——發佈者藉此指定運行路徑。 */
   restrictWorkspace?: string;
   text: string;
   images: ChatImage[];
@@ -140,8 +139,8 @@ export function createChatQueue(onChanged?: (petId?: string) => void): ChatQueue
     summaries: (petId) => list(petId).map(toSummary),
     claimUnbound(petId, workspacePath, workspaces = []) {
       // 限定工作區的單只給該工作區的寵物領(= 發佈者指定的運行路徑);其餘照最舊優先
-      const normalized = normalizeWorkspacePath(workspacePath);
-      const allowed = new Set([normalized, ...workspaces.map(normalizeWorkspacePath)]);
+      // 只忽略尾端斜線，不把 Windows 路徑轉成 UI 顯示格式。
+      const allowed = new Set([workspacePath, ...workspaces].map(path => path?.replace(/\/+$/, '') || path));
       const index = unbound.findIndex((task) => !task.restrictWorkspace || allowed.has(task.restrictWorkspace));
       if (index < 0) return undefined;
       const task = unbound.splice(index, 1)[0]!;
