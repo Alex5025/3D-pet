@@ -10,7 +10,7 @@ import { HistoryStore } from './historyStore';
 import type { PetProfile } from './runtimeTypes';
 import type { AgentEvent } from '../shared/agentEvents';
 
-const root = realpathSync(mkdtempSync(join(__dirname, 'chat-storage-')));
+const root = realpathSync.native(mkdtempSync(join(__dirname, 'chat-storage-')));
 process.env['VRM_PET_DATA_DIR'] = root;
 process.env['HOME'] = root;
 process.env['APPDATA'] = root;

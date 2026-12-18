@@ -16,7 +16,7 @@ async function run(): Promise<void> {
     assert.ok(message.includes('test-fox') && message.includes('30') && !message.includes('.trash'));
   }
   setLocale('zh-Hant');
-  const root = mkdtempSync(join(__dirname, 'shared-tests-'));
+  const root = realpathSync.native(mkdtempSync(join(__dirname, 'shared-tests-')));
   const shared = join(root, 'global', 'characters.yaml');
   const model = join(root, 'fox.vrm'); writeFileSync(model, 'test model');
   const hash = modelHash(readFileSync(model));
@@ -52,9 +52,9 @@ async function run(): Promise<void> {
   writeFileSync(join(multi, 'transcripts/fox.json'), transcript);
   const multiStore = new SettingsStore(join(multi, 'app.yaml'));
   const migrated = await migrateSettings(multiStore, model, join(root, 'multi.yaml'), choices);
-  assert.equal(migrated.pets[0].workspacePath, realpathSync(y));
+  assert.equal(migrated.pets[0].workspacePath, y);
   for (const path of [x, y]) {
-    const key = modelHash(Buffer.from(JSON.stringify(['fox', realpathSync(path)])));
+    const key = modelHash(Buffer.from(JSON.stringify(['fox', path])));
     assert.equal(existsSync(join(multi, 'transcripts', `${key}.json`)), path === y);
   }
   multiStore.close();
@@ -101,7 +101,7 @@ async function run(): Promise<void> {
   storeB.resolve(replacement, modelHash(readFileSync(replacement)), { name: '不覆寫' }, true, id);
   storeB.update(id, { ...storeB.get(id)!.parameters, name: '改名小狐狸' }); storeB.flush();
   assert.equal(storeB.get(id)?.id, id);
-  assert.equal(storeB.get('two')?.vrmPath, realpathSync(model));
+  assert.equal(storeB.get('two')?.vrmPath, model);
   assert.equal(storeB.get('two')?.parameters.name, '八重神子');
   // 外部個性與本地光影可合併，且後續儲存不可把舊個性寫回。
   const mergePath = join(root, 'merge.yaml');

@@ -9,7 +9,7 @@ import { once } from 'node:events';
 import YAML from 'yaml';
 const require = createRequire(import.meta.url);
 
-const root = realpathSync(mkdtempSync(join(testRoot, 'storage-startup-')));
+const root = realpathSync.native(mkdtempSync(join(testRoot, 'storage-startup-')));
 const legacy = join(root, 'runtime-data');
 const shared = join(root, 'shared/characters.yaml');
 mkdirSync(join(legacy, 'transcripts'), { recursive: true }); mkdirSync(join(root, 'shared'));
@@ -126,7 +126,9 @@ try {
     assert.match(right.stdout, /INTERCEPTED SIGTERM/, right.stderr);
   }
   assert.equal((await evaluate('window.pet.getPetCollection()')).pets[0].agent.sessionId, 'previous-session');
-  assert.equal((await evaluate('window.pet.getChatTranscript("storage-test")')).reply, '遷移前回覆');
+  const migrated = await evaluate('window.pet.getChatTranscript("storage-test")');
+  assert.ok(migrated, '遷移後應能以角色及工作區路徑讀回原對話');
+  assert.equal(migrated.reply, '遷移前回覆');
   assert.equal(readFileSync(join(legacy, 'app.yaml'), 'utf8'), original, '遷移保留原檔');
   assert.equal((await evaluate('window.pet.chatSend("storage-test", "儲存啟動驗證")')).queued, true);
   const end = Date.now() + 6000;

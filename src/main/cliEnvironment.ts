@@ -1,5 +1,5 @@
 import { homedir } from 'node:os';
-import { delimiter, isAbsolute, join, sep } from 'node:path';
+import { delimiter, isAbsolute, join, posix, sep } from 'node:path';
 import { accessSync, closeSync, constants, openSync, readSync, realpathSync, statSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 
@@ -13,7 +13,7 @@ export function configureCliEnvironment(
   const paths = [
     ...(env.PATH ?? '').split(':').filter(Boolean),
     '/opt/homebrew/bin', '/opt/homebrew/sbin', '/usr/local/bin', '/usr/local/sbin',
-    join(home, '.local', 'bin'), join(home, '.npm-global', 'bin'),
+    posix.join(home, '.local', 'bin'), posix.join(home, '.npm-global', 'bin'),
     '/usr/bin', '/bin', '/usr/sbin', '/sbin',
   ];
   env.PATH = [...new Set(paths)].join(':');
