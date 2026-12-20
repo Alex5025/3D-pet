@@ -8,6 +8,9 @@ const bubble = createSpeechBubble({
   petName: '測試',
   workspacePath: '/Users/alex/project/3D-pet',
   // 自驗沒有 main:送出直接當作被接受,才走得到 clearComposer(↑/↓ 歷史就在那裡收)
+  onReadTurn: async offset => offset > 2 ? null : {
+    user: `第 ${offset} 筆歷史問題`, reply: `**歷史回覆 ${offset}**`, at: Date.now() - offset * 1000,
+  },
   onSend: (text) => { console.log('[bubbletest] onSend:', text); bubble.clearComposer(); },
   onRemoveQueued: (id) => console.log('[bubbletest] onRemoveQueued:', id),
   onAgentChange: (patch) => agentChanges.push(patch),

@@ -346,6 +346,7 @@ function addRuntime(profile: PetProfile): void {
       workspacePath: profile.workspacePath,
       requestInputFocus: () => window.pet.setInputMode(true),
       releaseInputFocus: () => { void window.pet.setInputMode(false); },
+      onReadTurn: offset => window.pet.getChatTranscript(profile.id, runtime.profile.workspacePath, offset),
       onCaptureScreen: () => window.pet.captureScreen(profile.id),
       onSend: (text, images) => {
         const current = runtimes.get(profile.id);

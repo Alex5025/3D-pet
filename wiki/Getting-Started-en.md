@@ -49,6 +49,7 @@ The character appears in a transparent desktop overlay. Move the pointer over a 
 | Mouse wheel | Scale the pet |
 | Hover over a pet | Open its speech bubble |
 | Enter | Send a message |
+| Shift+↑ / Shift+↓ | Browse older or newer turns in the input box. Esc returns to the latest turn. |
 | Shift+Enter | Insert a line break |
 | Drop onto the illuminated receiver | Add a reference, replace a VRM, or play a VRMA |
 | Click 📎 in the bubble | Add reference files or a folder through the system dialog (the reliable Windows fallback) |

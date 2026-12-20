@@ -89,7 +89,9 @@ interface SpeechBubbleOptions {
   /** Electron 疊層預設不可聚焦；按輸入框時由主程序暫時開放鍵盤焦點。 */
   requestInputFocus?: () => Promise<void>;
   releaseInputFocus?: () => void;
-  /** Enter 送出(非 busy 且有文字或圖片時觸發)。 */
+  /** 由目前對話往前讀取一輪，不更動輸入框。 */
+  onReadTurn?: (offset: number) => Promise<ChatTranscript | null>;
+  /** 送出文字或圖片，忙碌時由主程序排隊。 */
   onSend?: (text: string, images: ChatImage[]) => void;
   /** 使用者點擊截圖才擷取；先附在輸入框，按 Enter 後才送出。 */
   onCaptureScreen?: () => Promise<ScreenCaptureResult>;
@@ -306,7 +308,57 @@ export function createSpeechBubble(options: SpeechBubbleOptions = {}): SpeechBub
     const fences = (removed.match(/^```/gm) ?? []).length;
     replyRaw = '…(前段過長已截斷)\n\n' + (fences % 2 === 1 ? '```\n' : '') + replyRaw.slice(start);
   };
-  reply.addEventListener('click', (event) => {
+  // 歷史與即時串流使用不同的 DOM，翻閱時保留草稿、附件與即時回覆。
+  const past = document.createElement('div');
+  past.className = 'bubble-reply bubble-past';
+  const pastLabel = document.createElement('div');
+  pastLabel.className = 'bubble-task-label';
+  pastLabel.setAttribute('role', 'status');
+  const pastUser = document.createElement('div');
+  pastUser.style.whiteSpace = 'pre-wrap';
+  const pastReply = document.createElement('div');
+  pastReply.className = 'reply-md';
+  past.append(pastLabel, pastUser, pastReply);
+  let offset = 0;
+  let request = 0;
+  let loadingTurn = false;
+  function exitHistory(): void {
+    request++;
+    loadingTurn = false;
+    offset = 0;
+    element.classList.remove('reading-history');
+    past.classList.remove('open');
+    pastLabel.textContent = pastUser.textContent = pastReply.textContent = '';
+  }
+  async function browseTurn(next: number): Promise<void> {
+    if (next <= 0) { exitHistory(); return; }
+    if (loadingTurn || !options.onReadTurn) return;
+    const token = ++request;
+    loadingTurn = true;
+    try {
+      const turn = await options.onReadTurn(next);
+      if (token !== request) return;
+      past.classList.add('open');
+      if (!turn) {
+        pastLabel.textContent = [t('bubble.noOlderTurn'), offset ? t('bubble.historyTurn', { n: offset }) : ''].join(' ');
+        past.scrollTop = 0;
+        return;
+      }
+      offset = next;
+      element.classList.add('reading-history');
+      pastLabel.textContent = t('bubble.historyTurn', { n: offset });
+      pastUser.textContent = turn.user;
+      pastReply.innerHTML = DOMPurify.sanitize(marked.parse(turn.reply) as string);
+      past.scrollTop = 0;
+    } catch {
+      if (token !== request) return;
+      past.classList.add('open');
+      pastLabel.textContent = t('bubble.historyFailed');
+    } finally {
+      if (token === request) loadingTurn = false;
+    }
+  }
+  for (const panel of [reply, past]) panel.addEventListener('click', (event) => {
     const anchor = (event.target as HTMLElement | null)?.closest?.('a');
     if (anchor?.href) {
       event.preventDefault();
@@ -388,6 +440,8 @@ export function createSpeechBubble(options: SpeechBubbleOptions = {}): SpeechBub
   // 新對話:turn 進行中不給按(要先停止);按下後就地清空回覆區,視覺上等於「重新開始」
   newSessionBtn.addEventListener('click', () => {
     if (busy) return;
+    exitHistory();
+    setTask(null);
     setScreenPreview(null);
     replyRaw = '';
     reply.replaceChildren(mdBox);
@@ -493,7 +547,7 @@ export function createSpeechBubble(options: SpeechBubbleOptions = {}): SpeechBub
   const queueBox = document.createElement('div');
   queueBox.className = 'bubble-queue';
 
-  element.append(pinHotspot, activity, label, agentInfo, task, reply, approvalBox, statusRow, captureStatus, screenPreviewBox, imagesBox, queueBox, input, refsBox);
+  element.append(pinHotspot, activity, label, agentInfo, task, reply, past, approvalBox, statusRow, captureStatus, screenPreviewBox, imagesBox, queueBox, input, refsBox);
 
   // 左右邊緣的寬度把手：拖曳＝手動設定這顆泡泡的寬度上限（內容少時照樣縮小、多時撐到這裡為止）；
   // 雙擊還原純密度上限。只存記憶體，寵物重啟後回到自動。
@@ -589,9 +643,23 @@ export function createSpeechBubble(options: SpeechBubbleOptions = {}): SpeechBub
     }
   });
   input.addEventListener('keydown', (event) => {
+    if (event.isComposing || event.keyCode === 229) return;
+    const reading = loadingTurn || past.classList.contains('open');
+    if (reading && event.key === 'Escape') {
+      event.preventDefault();
+      exitHistory();
+      return;
+    }
+    if (event.shiftKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+      if (event.ctrlKey || event.metaKey || event.altKey || !options.onReadTurn || approvalRequestId) return;
+      if (event.key === 'ArrowDown' && !reading) return;
+      event.preventDefault();
+      void browseTurn(offset + (event.key === 'ArrowUp' ? 1 : -1));
+      return;
+    }
     if (event.key === 'Enter') {
       // Shift+Enter = 換行(交給 textarea 預設行為);IME 選字的 Enter(注音/日文)不可觸發送出
-      if (event.shiftKey || event.isComposing) return;
+      if (event.shiftKey) return;
       event.preventDefault();
       // busy 中也可送出:main 端會排入佇列(是否清空輸入框由 invoke 回覆決定)
       if (capturing) return;
@@ -715,6 +783,7 @@ export function createSpeechBubble(options: SpeechBubbleOptions = {}): SpeechBub
   resizeObserver.observe(element);
 
   function hide(): void {
+    exitHistory();
     if (document.activeElement === input) input.blur();
     element.classList.remove('visible');
     element.setAttribute('aria-hidden', 'true');
@@ -728,6 +797,7 @@ export function createSpeechBubble(options: SpeechBubbleOptions = {}): SpeechBub
     label.textContent = labelText();
     setPinLabels();
     input.placeholder = t('bubble.inputPlaceholder');
+    if (offset) pastLabel.textContent = t('bubble.historyTurn', { n: offset });
     approvalFeedback.placeholder = t('bubble.approvalFeedbackPlaceholder');
     newSessionBtn.textContent = t('bubble.newSession');
     newSessionBtn.title = t('bubble.newSessionTitle');
@@ -938,6 +1008,7 @@ export function createSpeechBubble(options: SpeechBubbleOptions = {}): SpeechBub
     isPinned: () => pinned,
     isResizing: () => resizing,
     beginTurn: (text) => {
+      exitHistory();
       setScreenPreview(null);
       busy = true;
       setTask(text ?? null); // 這一輪交辦的內容;沒帶就清掉,免得留著上一輪的誤導
@@ -952,6 +1023,7 @@ export function createSpeechBubble(options: SpeechBubbleOptions = {}): SpeechBub
       statusRow.classList.add('open');
     },
     resetProject: () => {
+      exitHistory();
       composerRevision++;
       setScreenPreview(null);
       captureStatus.textContent = '';
@@ -962,6 +1034,7 @@ export function createSpeechBubble(options: SpeechBubbleOptions = {}): SpeechBub
       refsBox.replaceChildren(); refsBox.classList.remove('open');
     },
     clearComposer: () => {
+      exitHistory();
       composerRevision++;
       captureStatus.textContent = '';
       // 這裡是「送出被 main 接受」的唯一時機(被拒收不會呼叫),歷史就在這收
@@ -1041,6 +1114,7 @@ export function createSpeechBubble(options: SpeechBubbleOptions = {}): SpeechBub
       }
     },
     showApproval: (requestId, description) => {
+      exitHistory();
       approvalRequestId = requestId;
       approvalText.textContent = description;
       approvalFeedback.value = '';

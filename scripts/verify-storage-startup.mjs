@@ -146,6 +146,9 @@ try {
   do { await sleep(100); transcript = await evaluate('window.pet.getChatTranscript("storage-test")'); } while ((transcript?.running || !transcript?.reply?.includes('儲存啟動驗證')) && Date.now() < end);
   assert.equal(transcript.running, false);
   assert.ok(transcript.reply.includes('儲存啟動驗證'));
+  const previous = 'window.pet.getChatTranscript("storage-test", undefined, 1)';
+  assert.equal((await evaluate(previous)).reply, '遷移前回覆');
+  assert.equal(await evaluate('window.pet.getChatTranscript("storage-test", "unbound", 1)'), null);
   await evaluate('(async () => { const p = (await window.pet.getPetCollection()).pets[0]; return window.pet.updatePetMeta(p.id, { agent: { ...p.agent, effort: "high" } }); })()');
   await quit(evaluate);
   const logs = join(root, '3D-pet/instances/logs');
@@ -162,6 +165,7 @@ try {
   rmSync(join(root, '3D-pet/instances/Cache'), { recursive: true, force: true });
   evaluate = await launch();
   assert.equal((await evaluate('window.pet.getChatTranscript("storage-test")')).reply, transcript.reply);
+  assert.equal((await evaluate(previous)).user, '遷移前問題');
   assert.equal((await evaluate('window.pet.getPetCollection()')).pets[0].agent.effort, 'high');
   await evaluate('window.pet.newSession("storage-test")');
   const deadline = Date.now() + 5000;
@@ -171,6 +175,7 @@ try {
   }
   assert.equal((await evaluate('window.pet.getPetCollection()')).pets[0].agent.sessionId, undefined);
   assert.equal(await evaluate('window.pet.getChatTranscript("storage-test")'), null);
+  assert.equal(await evaluate(previous), null);
   await quit(evaluate);
   // 同一個隔離資料庫改用外部設定路徑，檢查 CLI、PID、快取與日誌歸屬。
   const external = join(root, 'external config.yaml');

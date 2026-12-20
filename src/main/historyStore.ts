@@ -254,8 +254,16 @@ export class HistoryStore {
     if (result.changes !== 1) throw new TurnConflictError('回合版本或終態衝突');
   }
   latest(petId: string, workspace: string, now = Date.now()): ChatTranscript | null {
-    const row = this.connection().prepare(`SELECT user,reply,at FROM turns WHERE petId=? AND workspace=? AND conversation=? AND at>=?
-      ORDER BY at DESC, rowid DESC LIMIT 1`).get(petId, workspace, this.conversation(petId, workspace), now - HISTORY_RETENTION_MS) as ChatTranscript | undefined;
+    return this.turnAt(petId, workspace, 0, now);
+  }
+  /** 由新到舊讀取目前對話，查詢不會建立對話索引。 */
+  turnAt(petId: string, workspace: string, offset: number, now = Date.now()): ChatTranscript | null {
+    if (!Number.isSafeInteger(offset) || offset < 0) return null;
+    const row = this.connection().prepare(`SELECT user,reply,at FROM turns
+      WHERE petId=@petId AND workspace=@workspace AND at>=@cutoff AND conversation=(
+        SELECT conversation FROM conversations WHERE petId=@petId AND workspace=@workspace
+      ) ORDER BY at DESC, rowid DESC LIMIT 1 OFFSET @offset`)
+      .get({ petId, workspace, cutoff: now - HISTORY_RETENTION_MS, offset }) as ChatTranscript | undefined;
     return row ?? null;
   }
   /** YAML 原子替換前先記錄意圖；只有確認檔案已發布，才把前一版加入版本表。 */
