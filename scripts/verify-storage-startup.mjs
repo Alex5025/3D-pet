@@ -1,6 +1,6 @@
 import { testRoot, testEnvironment } from './scratch.mjs';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, existsSync, realpathSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync, existsSync, realpathSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
@@ -113,7 +113,17 @@ async function quit(evaluate) {
 try {
   process.env.VRM_PET_AGENT_SELFTEST = 'codex';
   assert.equal(testEnvironment().VRM_PET_AGENT_SELFTEST, undefined);
+  for (const page of ['index', 'settings', 'control', 'prompt', 'petHouse']) {
+    const html = readFileSync(resolve('out/renderer', page + '.html'), 'utf8');
+    const policies = [...html.matchAll(/<meta http-equiv="Content-Security-Policy" content="([^"]+)"/gi)];
+    assert.equal(policies.length, 1, page);
+    assert.ok(policies[0].index < html.indexOf('<script'), page);
+    const policy = policies[0][1].replaceAll('&#39;', "'");
+    assert.match(policy, /(?:^|;\s*)script-src 'self'(?:;|$)/, page);
+    assert.match(policy, /(?:^|;\s*)connect-src 'self' blob:(?:;|$)/, page);
+  }
   let evaluate = await launch();
+  await evaluate('console.warn("[overlay] snapshot failed private-test-value")');
   if (process.platform === 'darwin') {
     const other = join(root, 'other');
     const dir = join(other, '3D-pet/instances');
@@ -138,6 +148,11 @@ try {
   assert.ok(transcript.reply.includes('儲存啟動驗證'));
   await evaluate('(async () => { const p = (await window.pet.getPetCollection()).pets[0]; return window.pet.updatePetMeta(p.id, { agent: { ...p.agent, effort: "high" } }); })()');
   await quit(evaluate);
+  const logs = join(root, '3D-pet/instances/logs');
+  const startupLog = readdirSync(logs).filter(name => /^main-.*\.log$/.test(name))
+    .map(name => readFileSync(join(logs, name), 'utf8')).join('\n');
+  assert.match(startupLog, /\[warn\] OVERLAY_MESSAGE SNAPSHOT_FAILED source=renderer line=\d+/);
+  assert.doesNotMatch(startupLog, /private-test-value|ELECTRON_CSP_WARNING|OVERLAY_CRASH|DEFAULT_LOAD_FAILED/);
   if (process.platform === 'darwin') assert.equal(probeCleanup(root).status, 0, '過期 PID 不阻擋重新啟動');
   assert.equal(existsSync(join(root, 'runtime_data/history.sqlite')), true);
   assert.equal(existsSync(join(root, '3D-pet/instances/pet-system.pid')), true);
