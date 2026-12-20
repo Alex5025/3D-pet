@@ -119,7 +119,7 @@ VRM_PET_PERF_LOG=1 npm run dev                                            # パ�
 
 ## ライセンス
 
-コードは [MIT License](LICENSE)。サンプル VRM モデル(`AvatarSample_A`)は VRoid 公式サンプルで、原ライセンスに従って使用。自分で追加したモデルやモーションは各作者のライセンスに従います。
+コードは [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)。サンプル VRM モデル(`AvatarSample_A`)は VRoid 公式サンプルで、原ライセンスに従って使用。自分で追加したモデルやモーションは各作者のライセンスに従います。
 
 ### 本地設定與歷史儲存
 

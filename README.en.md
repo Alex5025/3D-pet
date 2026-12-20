@@ -120,7 +120,7 @@ Browser verification pages (with the dev server running): `/vrmtest.html` for re
 
 ## License
 
-Code is under the [MIT License](LICENSE). The sample VRM model (`AvatarSample_A`) is the official VRoid sample, used under its original license; models and motion files you add yourself follow their respective authors' licenses.
+Code is under the [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE). The sample VRM model (`AvatarSample_A`) is the official VRoid sample, used under its original license; models and motion files you add yourself follow their respective authors' licenses.
 
 ### 本地設定與歷史儲存
 

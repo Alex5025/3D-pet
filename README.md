@@ -196,7 +196,7 @@ npm run check:secrets:all                                                 # 掃�
 
 ## 授權
 
-程式碼採 [MIT License](LICENSE)。VRM 範例模型(`AvatarSample_A`)為 VRoid 官方範例,依其原始授權使用;自行放入的模型與動作檔依各自作者授權。
+程式碼採 [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)。VRM 範例模型(`AvatarSample_A`)為 VRoid 官方範例,依其原始授權使用;自行放入的模型與動作檔依各自作者授權。
 
 ### 本地設定與歷史儲存
 
