@@ -38,7 +38,10 @@ try {
     const timeout = setTimeout(() => { console.error('預覽測試逾時'); app.exit(1); }, 15000);
     app.whenReady().then(async () => {
       const window = new BrowserWindow({ width: 1040, height: 820, show: false, webPreferences: { contextIsolation: true } });
-      window.webContents.on('console-message', (_event, level, message) => { if (level >= 2) console.error(message); });
+      window.webContents.on('console-message', ({ level, message }) => {
+        if (level === 'warning') console.warn(message);
+        if (level === 'error') console.error(message);
+      });
       const run = expression => window.webContents.executeJavaScript(expression);
       const imageCount = () => run("document.querySelectorAll('.bubble-screen-preview img').length");
       try {

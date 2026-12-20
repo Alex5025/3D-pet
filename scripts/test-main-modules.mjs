@@ -88,17 +88,36 @@ try {
     await assert.rejects(api.readModelFile(path, name.endsWith('.vrma')), /MODEL_SIZE/);
     await rm(path);
   }
+  const terminal = [];
+  const original = { log: console.log, warn: console.warn, error: console.error };
+  for (const level of Object.keys(original)) console[level] = (...args) => terminal.push(args.join(' '));
   const restoreLogging = api.installRuntimeLogging();
   try {
-    console.error('[fixture] private-prompt', 'test-token');
+    console.error('[main] private-prompt', 'test-token');
+    console.warn('PRIVATE_TOKEN');
+    console.warn('[private-prompt] test-token');
+    console.warn('DeprecationWarning: test-token');
+    console.log('[power] 功率檔位 → eco(battery=true thermal=fair screenOff=false)');
+    console.error('[storage] 清理失敗', Object.assign(new Error('test-token'), { code: 'EACCES' }));
+    api.traceRequest(() => console.error('[history]', 'HISTORY_TURN_CONFLICT'));
     console.warn('[agent]', 'SHUTDOWN_FAILED');
     api.recordRequest(performance.now() - 100, true);
     api.recordRequest(performance.now() - 20, false);
-  } finally { restoreLogging(); }
+  } finally {
+    restoreLogging();
+    Object.assign(console, original);
+  }
   const log = await readFile(join(api.runtimeLayout().logs, `main-${new Date().toISOString().slice(0, 10)}.log`), 'utf8');
-  assert.match(log, /\[error\] \[fixture\]/);
+  for (const output of [log, terminal.join('\n')]) {
+    assert.match(output, /\[error\] \[main\] source=main line=\d+/);
+    assert.match(output, /\[warn\] MAIN_EVENT DEPRECATION_WARNING/);
+    assert.match(output, /\[log\] \[power\] tier=eco/);
+    assert.match(output, /\[error\] \[storage\] PRUNE_FAILED EACCES/);
+    assert.match(output, /\[error\] \[history\] HISTORY_TURN_CONFLICT trace=[a-f0-9-]+/);
+    assert.doesNotMatch(output, /private-prompt|test-token|PRIVATE_TOKEN/);
+  }
   assert.match(log, /\[warn\] \[agent\] SHUTDOWN_FAILED/);
-  assert.doesNotMatch(log, /private-prompt|test-token/);
+
   assert.match(log, /IPC total=2 recent=2 errorRate=0.5000 p95ms=\d+ p99ms=\d+/);
   const defaults = new Proxy({}, { get: () => () => undefined });
   const names = ipcNames.map(n => 'createIpc' + n[0].toUpperCase() + n.slice(1));
@@ -212,6 +231,18 @@ try {
   api.app.isPackaged = true;
   process.env.ELECTRON_RENDERER_URL = 'http://127.0.0.1:1';
   const overlay = windows.createOverlay();
+  const stopLogging = api.installRuntimeLogging();
+  try {
+    const details = { sourceId: 'file:///private/test-token/viewer.ts?secret', lineNumber: 42 };
+    overlay.webContents.emit('console-message', { ...details, level: 'info', message: '[viewer] vrm loaded' });
+    overlay.webContents.emit('console-message', { ...details, level: 'warning', message: 'Electron Security Warning (Insecure Content-Security-Policy)' });
+    overlay.webContents.emit('console-message', { ...details, level: 'error', message: 'private-prompt\n[log] FORGED' });
+  } finally { stopLogging(); }
+  const overlayLog = await readFile(join(api.runtimeLayout().logs, `main-${new Date().toISOString().slice(0, 10)}.log`), 'utf8');
+  assert.match(overlayLog, /\[log\] OVERLAY_MESSAGE VRM_LOADED source=viewer line=42/);
+  assert.match(overlayLog, /\[warn\] OVERLAY_MESSAGE ELECTRON_CSP_WARNING source=electron/);
+  assert.match(overlayLog, /\[error\] OVERLAY_MESSAGE UNCLASSIFIED source=viewer line=42/);
+  assert.doesNotMatch(overlayLog, /private-prompt|test-token|secret|FORGED/);
   assert.ok(overlay.loadedFile.endsWith('index.html'));
   assert.equal(overlay.loadedUrl, undefined);
   assert.equal(windows.createOverlay(), overlay, '不重複建立疊層');
