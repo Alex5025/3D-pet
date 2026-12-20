@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { VRMLoaderPlugin, VRMUtils, type VRM } from '@pixiv/three-vrm';
+import { MToonMaterial, VRMLoaderPlugin, VRMUtils, type VRM } from '@pixiv/three-vrm';
+import { fixSphereOverlayMaterials } from './vrmMaterials';
 import { createHouseScene } from './petHouseScene';
 
 const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' });
@@ -46,6 +47,11 @@ async function loadResident(id: string) {
   const vrm: VRM | undefined = gltf.userData.vrm;
   if (!vrm) { VRMUtils.deepDispose(gltf.scene); return; }
   VRMUtils.rotateVRM0(vrm);
+  fixSphereOverlayMaterials(vrm);
+  // 小屋只更新骨架，首幀前另同步 MToon 的透明裁切值，避免透明布料區域變成黑塊。
+  for (const material of vrm.materials ?? []) {
+    if (material instanceof MToonMaterial) material.update(0);
+  }
   const body = vrm.scene;
   const height = new THREE.Box3().setFromObject(body).getSize(new THREE.Vector3()).y;
   body.scale.multiplyScalar(1.5 / Math.max(height, 0.1));
