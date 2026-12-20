@@ -282,11 +282,11 @@
   border-radius: 50%;
 }
 
-/* 狀態色與中控面板對齊:working=綠、done=藍、approval=黃、error=紅 */
+/* 執行中用藍色，完成用綠色，與中控面板一致。 */
 .pet-speech-bubble .bubble-activity.idle .bubble-activity-dot { background: var(--text-3); }
-.pet-speech-bubble .bubble-activity.working .bubble-activity-dot { background: var(--ok); }
+.pet-speech-bubble .bubble-activity.working .bubble-activity-dot { background: var(--info); }
 .pet-speech-bubble .bubble-activity.approval .bubble-activity-dot { background: var(--warn); }
-.pet-speech-bubble .bubble-activity.done .bubble-activity-dot { background: var(--info); }
+.pet-speech-bubble .bubble-activity.done .bubble-activity-dot { background: var(--ok); }
 .pet-speech-bubble .bubble-activity.error .bubble-activity-dot { background: var(--err); }
 
 .pet-speech-bubble .bubble-activity.working .bubble-activity-dot,
