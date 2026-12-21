@@ -159,7 +159,7 @@ npm run check:secrets:all                                                 # 掃�
 
 打包圖示來源為 `build/icon.png`；Electron Builder 會為各平台產生對應格式。公開發行仍需另外設定 Windows Authenticode 與 macOS Developer ID／notarization 憑證。
 
-`npm ci` 會透過 `prepare` 將 Git hooks 路徑設為 `.githooks`。檢查範圍見[建置與交付](docs/design/adr/delivery.md)。
+`npm ci` 會透過 `prepare` 將 Git hooks 路徑設為 `.githooks`。檢查範圍見[提交與推送檢查](docs/design/adr/delivery/001-git-checks.md)。
 
 瀏覽器驗證頁(dev server 起來後):`/vrmtest.html` 驗渲染(`window.__viewer`)、`/bubbletest.html` 驗泡泡(`window.__bubble`)。
 
@@ -187,7 +187,7 @@ npm run check:secrets:all                                                 # 掃�
 - [AGENTS.md](AGENTS.md) — 開發規範單一事實來源（目錄結構、執行期資料隔離、平台實證知識、測試與提交規範）
 - [CLAUDE.md](CLAUDE.md) — Claude Code 入口指標（同步遵循 `AGENTS.md`）
 - [tools/README.md](tools/README.md) — 離線模型與動作處理工具說明
-- [docs/DEVLOG.md](docs/DEVLOG.md) — 開發日誌：每個議題的症狀 → 根因 → 處理（含大量 macOS 疊層視窗的平台實證知識）
+- [docs/DEVLOG.md](docs/DEVLOG.md) — 已封存的開發日誌：每個議題的症狀 → 根因 → 處理（含大量 macOS 疊層視窗的平台實證知識）
 - [docs/AGENT-BRIDGE-DESIGN.md](docs/AGENT-BRIDGE-DESIGN.md) — agent 串接架構（AgentProvider 抽象、審批、佇列、MCP 寵物工具）
 - [文件導覽](docs/README.md)與[架構決策索引](docs/design/adr/README.md)
 - [docs/design/design-api-mode.md](docs/design/design-api-mode.md) — API 模式與角色層／專案層隔離設計

@@ -111,7 +111,7 @@ VRM_PET_PERF_LOG=1 npm run dev                                            # パ�
 
 ## ドキュメント
 
-- [docs/DEVLOG.md](docs/DEVLOG.md) — 開発ログ:全issueの症状 → 根本原因 → 対処(macOS オーバーレイウィンドウの実証済みプラットフォーム知見が満載)
+- [アーキテクチャ決定記録](docs/design/adr/README.md)と[保存済みの開発ログ](docs/DEVLOG.md) — 全issueの症状 → 根本原因 → 対処(macOS オーバーレイウィンドウの実証済みプラットフォーム知見が満載)
 - [docs/AGENT-BRIDGE-DESIGN.md](docs/AGENT-BRIDGE-DESIGN.md) — エージェント連携アーキテクチャ(AgentProvider 抽象化、承認、キュー、MCP ペットツール)
 - [docs/SYSTEM-INVENTORY.md](docs/SYSTEM-INVENTORY.md) — システム棚卸し:機能一覧とデータフロー(IPC/イベントの地図。インターフェースを変えたら更新すること)
 - [docs/EXTRACT-GUIDE.md](docs/EXTRACT-GUIDE.md) — Unity ゲーム → VRM/VRMA 抽出ガイド(モデル/モーション/ポーズ変換パイプライン、個人利用のみ;本文は繁体字中国語)
