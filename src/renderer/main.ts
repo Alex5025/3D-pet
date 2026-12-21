@@ -1,3 +1,4 @@
+import { wardrobeItems, applyWardrobe } from './wardrobe';
 import { agentKindLabels, isAgentKind } from '../shared/agentEvents';
 import * as THREE from 'three';
 import { createViewer, type Viewer } from './viewer';
@@ -7,7 +8,7 @@ import {
   type SpeechBubble,
   type SpeechBubbleAvoidRect,
 } from './speechBubble';
-import type { AgentKind, AgentModelInfo, PetProfile, PetState, PowerProfile, WardrobeItem } from '../preload/index';
+import type { AgentKind, AgentModelInfo, PetProfile, PetState, PowerProfile } from '../preload/index';
 import { setLocale, t, type Locale } from '../shared/i18n';
 import { applyI18nDom } from './i18nDom';
 import { isPetMenuOpen, showPetMenu } from './petMenu';
@@ -182,54 +183,10 @@ function hitSelfTest(runtime: PetRuntime): void {
   }, 600);
 }
 
-function eachMaterial(
-  runtime: PetRuntime,
-  callback: (material: THREE.Material, baseName: string) => void
-): void {
-  const vrm = runtime.viewer.currentVrm();
-  if (!vrm) return;
-  vrm.scene.traverse((object) => {
-    const mesh = object as THREE.Mesh;
-    if (!mesh.isMesh) return;
-    const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-    for (const material of materials) {
-      if (material.name) callback(material, material.name.replace(/ \(Outline\)$/i, ''));
-    }
-  });
-}
-
-function isWardrobeMaterial(name: string): boolean {
-  return !/skin|face|eye|mouth|brow|lash/i.test(name);
-}
-
 function collectWardrobe(runtime: PetRuntime): void {
-  const seen = new Map<string, string>();
-  eachMaterial(runtime, (_material, base) => {
-    if (!isWardrobeMaterial(base) || seen.has(base)) return;
-    const label = base
-      .replace(/^[FN]\d+_\d+_?\d*_/i, '')
-      .replace(/_(CLOTH|HAIR)(_\d+)?( \(Instance\))?$/i, '');
-    seen.set(base, label || base);
-  });
-  const items: WardrobeItem[] = [...seen].map(([key, label]) => ({ key, label }));
-  const totals = new Map<string, number>();
-  const positions = new Map<string, number>();
-  items.forEach((item) => totals.set(item.label, (totals.get(item.label) ?? 0) + 1));
-  items.forEach((item) => {
-    if ((totals.get(item.label) ?? 0) <= 1) return;
-    const number = (positions.get(item.label) ?? 0) + 1;
-    positions.set(item.label, number);
-    item.label = `${item.label} #${number}`;
-  });
+  const items = wardrobeItems(runtime.viewer);
   window.pet.sendWardrobeList(runtime.profile.id, items);
   console.log(`[wardrobe] ${runtime.profile.name}: ${items.length} items`);
-}
-
-function applyWardrobe(runtime: PetRuntime): void {
-  eachMaterial(runtime, (material, base) => {
-    if (isWardrobeMaterial(base)) material.visible = runtime.wardrobeStates[base] !== false;
-  });
-  runtime.viewer.wake();
 }
 
 function sendAvatarIcons(runtime: PetRuntime): void {
@@ -262,7 +219,7 @@ function afterModelLoad(runtime: PetRuntime): void {
   applyState(runtime);
   runtime.viewer.enableRootMotionSway();
   collectWardrobe(runtime);
-  applyWardrobe(runtime);
+  applyWardrobe(runtime.viewer, runtime.wardrobeStates);
   sendAvatarIcons(runtime);
   playDefaultPose(runtime);
   hitSelfTest(runtime);
@@ -545,7 +502,7 @@ window.pet.onWardrobe((petId, states) => {
   const runtime = runtimes.get(petId);
   if (!runtime) return;
   runtime.wardrobeStates = states;
-  applyWardrobe(runtime);
+  applyWardrobe(runtime.viewer, runtime.wardrobeStates);
 });
 type BufferedEvent = { event: Parameters<Parameters<typeof window.pet.onChatEvent>[0]>[1]; revision: number };
 const hydratingProjects = new Map<string, { path?: string; events: BufferedEvent[] }>();
@@ -897,8 +854,8 @@ addEventListener('drop', async (event) => {
     if (file.name.toLowerCase().endsWith('.vrma')) {
       await runtime.viewer.playVRMA(await file.arrayBuffer());
     } else if (file.name.toLowerCase().endsWith('.vrm')) {
-      await runtime.viewer.loadFromBuffer(await file.arrayBuffer());
-      afterModelLoad(runtime);
+      const path = window.pet.getFilePath(file);
+      if (path) window.pet.addRefFiles(runtime.profile.id, [path]);
     } else {
       // 其他檔案/資料夾 = 參考檔案:取絕對路徑交給 main 記錄(當次對話有效),注入 AI 對話
       const paths = files.map((f) => window.pet.getFilePath(f)).filter(Boolean);

@@ -146,6 +146,8 @@ const ipcOverlay: IpcOverlay = createIpcOverlay({
   get setInputMode() { return windows.setInputMode; },
 });
 const ipcPets: IpcPets = createIpcPets({
+  get modelsDir() { return paths.modelsDir; },
+  get motionFiles() { return motions.motionFiles; },
   get win() { return windows.win; },
   get settingsWin() { return windows.settingsWin; },
   get controlWin() { return windows.controlWin; },
@@ -258,6 +260,7 @@ const ipcMenu: IpcMenu = createIpcMenu({
   get restartPet() { return characters.restartPet; },
 });
 const power: Power = createPower({
+  get settingsWin() { return windows.settingsWin; },
   get win() { return windows.win; },
   get pets() { return characters.pets; },
   get dragMonitor() { return drop.dragMonitor; },

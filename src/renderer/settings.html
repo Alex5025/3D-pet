@@ -12,9 +12,70 @@
         color: var(--text-1);
         font: 400 13px/1.6 system-ui, -apple-system, "Noto Sans TC", sans-serif;
         user-select: none;
-        overflow-y: auto;
+        overflow: hidden;
       }
-      #panel { padding: 12px 16px 18px; }
+      #panel {
+        display: flex;
+        flex-direction: column;
+        box-sizing: border-box;
+        height: 100%;
+        padding: 12px 16px 0;
+      }
+      #panel > * { flex: none; }
+      #panel > #settings-content {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        margin-inline: -16px;
+        padding: 0 16px 18px;
+      }
+      #appearance { --preview-height: clamp(160px, round(down, 100vh - 476px, 4px), 448px); position: relative; }
+      /* 操作提示和草稿按鈕共用同一列，切換時維持畫布及下方控制項的位置。 */
+      #appearance:has(#preview:not([hidden])) { display: flow-root; min-height: calc(var(--preview-height) + 54px); }
+      #preview-status, #draft-actions:not([hidden]) {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        height: 34px;
+        padding-bottom: 8px;
+      }
+      #preview-status, #draft-message { color: var(--text-2); font-size: 12px; }
+      #preview[hidden] + #preview-status,
+      #preview:has(canvas) + #preview-status:has(+ #draft-actions:not([hidden])) { display: none; }
+      #preview:not([hidden]):not(:has(canvas)) + #preview-status {
+        position: absolute;
+        inset: 0 0 auto;
+        height: var(--preview-height);
+        justify-content: center;
+        pointer-events: none;
+      }
+      #draft-message { flex: 1; max-height: 34px; overflow-y: auto; line-height: 17px; }
+      #preview { position: relative; }
+      #stop-preview { position: absolute; z-index: 1; right: 8px; top: 8px; }
+      .pose-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+      #idle-motions button { flex: 1; text-align: left; overflow-wrap: anywhere; }
+      #idle-motions button[aria-pressed=true], #stop-preview { background: var(--accent); color: var(--on-accent); }
+      #idle-motions button:hover, .pose-actions button:hover { box-shadow: inset 0 0 0 1px var(--accent); }
+      #draft-actions button, #wardrobe button, #idle-motions button, .pose-actions button, #preview #stop-preview {
+        font: inherit; border: 0; color: var(--text-1); cursor: pointer; border-radius: 8px;
+        background: var(--bg-inset); padding: 6px 12px;
+      }
+      #preview #stop-preview, #draft-actions #apply-appearance, #wardrobe button[aria-pressed=true] {
+        color: var(--on-accent); background: var(--accent);
+      }
+      #wardrobe button { flex: 1; text-align: left; overflow-wrap: anywhere; }
+      #wardrobe button:hover { box-shadow: inset 0 0 0 1px var(--accent); }
+      #preview {
+        height: var(--preview-height);
+        width: 100%;
+        margin-bottom: 12px;
+        overflow: hidden;
+        border-radius: 12px;
+        background: var(--bg-inset);
+        box-shadow: inset 0 0 0 1px var(--border);
+      }
+      #preview canvas { display: block; cursor: grab; }
+      #preview canvas:active { cursor: grabbing; }
 
       /* 寵物管理 */
       #pet-toolbar { display: flex; gap: 7px; margin-bottom: 10px; }
@@ -91,7 +152,12 @@
       fieldset.character-parameters { border: 0; padding: 0; margin: 0; min-width: 0; }
       fieldset.character-parameters:disabled { opacity: 0.55; }
       fieldset.character-parameters:disabled .pad { pointer-events: none; }
-      .character-details { display: grid; gap: 16px; margin: 18px 0; min-width: 0; }
+      #character-header { max-height: 28vh; overflow-y: auto; box-sizing: border-box; }
+      #character-header .pet-identity { display: flex; gap: 8px; align-items: center; }
+      #pet-name { flex: 1; }
+      #character-header #pet-enabled-toggle { width: auto; max-width: 60%; margin: 0; }
+      #character-storage-error:empty { display: none; }
+      .character-details { margin-top: 10px; }
       .character-details h3 { margin: 0 0 6px; }
       .character-details .text-input { display: block; width: 100%; user-select: text; }
       .character-details .text-input:focus { border-color: var(--accent); }
@@ -205,8 +271,8 @@
 
       /* 服裝清單 */
       #wardrobe, #idle-motions { display: flex; flex-direction: column; gap: 4px; }
-      #wardrobe label,
-      #idle-motions label {
+      #wardrobe .material,
+      #idle-motions .motion-item {
         display: flex;
         align-items: center;
         gap: 8px;
@@ -282,10 +348,45 @@
       <div id="tabs">
         <button data-tab="light" class="active" data-i18n="settings.tabLight">光影</button>
         <button data-tab="char" data-i18n="settings.tabChar">角色</button>
+        <button data-tab="appearance" data-i18n="settings.tabAppearance">外觀</button>
         <button data-tab="motion" data-i18n="settings.tabMotion">動作</button>
         <button data-tab="project" data-i18n="settings.tabProject">工作</button>
       </div>
 
+      <div class="card" id="character-header" hidden>
+        <h3><label for="pet-name" data-i18n="settings.petName">寵物名稱</label></h3>
+        <div class="pet-identity">
+          <input class="text-input" id="pet-name" type="text" maxlength="40" data-i18n-placeholder="settings.petNamePlaceholder" placeholder="例如：小粉" />
+          <button class="wide" id="pet-enabled-toggle"></button>
+        </div>
+
+        <div class="character-details">
+          <div>
+            <h3><label for="character-model-path" data-i18n="settings.characterModel">角色模型（VRM）</label></h3>
+            <div class="character-model-header">
+              <strong id="character-model-name"></strong>
+              <button class="wide" id="choose-vrm" data-i18n="tray.chooseVrm">選擇 VRM 檔…</button>
+            </div>
+            <input class="text-input" id="character-model-path" type="text" readonly />
+          </div>
+        </div>
+        <p id="character-load-error" class="character-error" role="alert"></p>
+        <p id="character-storage-error" role="alert" style="color:#ff9a9a;overflow-wrap:anywhere"></p>
+        <button class="wide" id="character-retry" data-i18n="settings.retryStorage" hidden>重試儲存</button>
+      </div>
+      <div id="appearance">
+        <div id="preview" hidden>
+          <button id="stop-preview" hidden data-i18n="settings.stopPreview">停止試播</button>
+        </div>
+        <span id="preview-status" role="status"></span>
+        <div id="draft-actions" hidden>
+          <span id="draft-message" role="status"></span>
+          <button id="cancel-appearance" data-i18n="quit.cancel">取消</button>
+          <button id="apply-appearance" data-i18n="settings.applyAppearance">套用</button>
+        </div>
+      </div>
+
+      <div id="settings-content">
       <!-- ── 光影 ── -->
       <div class="tab active" id="tab-light">
         <fieldset class="character-parameters">
@@ -344,24 +445,6 @@
       <!-- ── 角色 ── -->
       <div class="tab" id="tab-char">
         <div class="card">
-        <h3 data-i18n="settings.petName">寵物名稱</h3>
-        <input class="text-input" id="pet-name" type="text" maxlength="40" data-i18n-placeholder="settings.petNamePlaceholder" placeholder="例如：小粉" style="width: 100%;" />
-
-        <button class="wide" id="pet-enabled-toggle" style="margin: 12px 0 0;"></button>
-
-        <div class="character-details">
-          <div>
-            <h3><label for="character-model-path" data-i18n="settings.characterModel">角色模型（VRM）</label></h3>
-            <div class="character-model-header">
-              <strong id="character-model-name"></strong>
-              <button class="wide" id="choose-vrm" data-i18n="tray.chooseVrm">選擇 VRM 檔…</button>
-            </div>
-            <input class="text-input" id="character-model-path" type="text" readonly />
-          </div>
-        </div>
-        <p id="character-load-error" class="character-error" role="alert"></p>
-        <p id="character-storage-error" role="alert" style="color:#ff9a9a;overflow-wrap:anywhere"></p>
-        <button class="wide" id="character-retry" data-i18n="settings.retryStorage" hidden>重試儲存</button>
         <h3 class="persona-heading"><label for="pet-persona" data-i18n="settings.persona">角色設定（個性）</label></h3>
         <textarea class="text-input" id="pet-persona" data-i18n-placeholder="settings.personaPlaceholder" rows="6" maxlength="4000" aria-describedby="persona-help"
           style="width: 100%; resize: vertical; min-height: 144px; line-height: 1.6;"
@@ -370,34 +453,6 @@
 
         </div>
 
-        <fieldset class="character-parameters">
-        <div class="card">
-        <h3><span data-i18n="settings.sway">晃動強度(1 = 模型原廠)</span><button class="sec-reset" id="reset-sway" data-i18n="settings.resetSection">還原預設</button></h3>
-        <div class="row">
-          <label><span data-i18n="settings.hair">頭髮</span> <span class="val" id="hair-val"></span></label>
-          <input type="range" id="hair" min="0" max="2" step="0.02" />
-        </div>
-        <div class="row">
-          <label><span data-i18n="settings.cloth">衣服</span> <span class="val" id="cloth-val"></span></label>
-          <input type="range" id="cloth" min="0" max="2" step="0.02" />
-        </div>
-        <div class="row">
-          <label><span data-i18n="settings.chest">胸部</span> <span class="val" id="chest-val"></span></label>
-          <input type="range" id="chest" min="0" max="2" step="0.02" />
-        </div>
-        <div class="row">
-          <label><span data-i18n="settings.tail">尾巴</span> <span class="val" id="tail-val"></span></label>
-          <input type="range" id="tail" min="0" max="2" step="0.02" />
-        </div>
-
-        </div>
-
-        <div class="card">
-        <h3><span data-i18n="settings.wardrobe">服裝顯示</span><button class="sec-reset" id="reset-wardrobe" data-i18n="settings.resetSection">還原預設</button></h3>
-        <div id="wardrobe"><span class="empty" data-i18n="common.loading">載入中…</span></div>
-        </div>
-
-        </fieldset>
         <div class="card">
         <h3><span data-i18n="settings.charPosition">角色位置</span><button class="sec-reset" id="reset-pet-pos" data-i18n="settings.resetSection">還原預設</button></h3>
         <div class="pads">
@@ -427,12 +482,47 @@
         </div>
       </div>
 
+      <!-- ── 外觀 ── -->
+      <div class="tab" id="tab-appearance">
+        <fieldset class="character-parameters">
+        <div class="card">
+        <h3><span data-i18n="settings.wardrobe">服裝顯示</span><button class="sec-reset" id="reset-wardrobe" data-i18n="settings.resetSection">還原預設</button></h3>
+        <div id="wardrobe"><span class="empty" data-i18n="common.loading">載入中…</span></div>
+        </div>
+
+        <div class="card">
+        <h3><span data-i18n="settings.sway">晃動強度(1 = 模型原廠)</span><button class="sec-reset" id="reset-sway" data-i18n="settings.resetSection">還原預設</button></h3>
+        <div class="row">
+          <label><span data-i18n="settings.hair">頭髮</span> <span class="val" id="hair-val"></span></label>
+          <input type="range" id="hair" min="0" max="2" step="0.02" />
+        </div>
+        <div class="row">
+          <label><span data-i18n="settings.cloth">衣服</span> <span class="val" id="cloth-val"></span></label>
+          <input type="range" id="cloth" min="0" max="2" step="0.02" />
+        </div>
+        <div class="row">
+          <label><span data-i18n="settings.chest">胸部</span> <span class="val" id="chest-val"></span></label>
+          <input type="range" id="chest" min="0" max="2" step="0.02" />
+        </div>
+        <div class="row">
+          <label><span data-i18n="settings.tail">尾巴</span> <span class="val" id="tail-val"></span></label>
+          <input type="range" id="tail" min="0" max="2" step="0.02" />
+        </div>
+
+        </div>
+        </fieldset>
+      </div>
+
       <!-- ── 動作設定 ── -->
       <div class="tab" id="tab-motion">
         <fieldset class="character-parameters">
         <div class="card">
         <h3 data-i18n="settings.defaultPose">預設姿勢</h3>
         <select class="text-input" id="default-pose" style="width: 100%;"></select>
+        <div class="pose-actions">
+          <button id="preview-pose" data-i18n="settings.tryMotion">試播</button>
+          <button id="save-pose" data-i18n="settings.savePose">設為預設</button>
+        </div>
         </div>
 
         <div class="card">
@@ -494,6 +584,7 @@
       </div>
 
       <button class="wide" id="reset" data-i18n="settings.resetAll">全部重置為預設</button>
+      </div>
     </div>
     <script type="module" src="./settings.ts"></script>
   </body>

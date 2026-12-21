@@ -77,6 +77,16 @@ export interface PetProfile {
   idleMotions?: string[];
 }
 
+export interface AppearanceChange {
+  base: Pick<PetProfile, 'id' | 'characterId' | 'characterRevision' | 'vrmPath' | 'lighting' | 'wardrobe' | 'sway'>;
+  modelToken?: string;
+  sway?: Sway;
+  lighting?: Lighting;
+  wardrobe?: Record<string, boolean>;
+}
+
+export type SettingsTab = 'light' | 'char' | 'appearance' | 'motion' | 'project';
+
 export interface PetCollection {
   pets: PetProfile[];
   selectedPetId: string;
@@ -146,11 +156,21 @@ const api = {
     ipcRenderer.invoke('get-menu-work-area'),
   playMotion: (petId: string, file: string) => ipcRenderer.send('menu-play-motion', petId, file),
   stopMotion: (petId: string) => ipcRenderer.send('menu-stop-motion', petId),
-  openSettings: (tab: 'light' | 'char' | 'motion' | 'project', petId: string) =>
+  openSettings: (tab: SettingsTab, petId: string) =>
     ipcRenderer.send('menu-open-settings', tab, petId),
   openControlPanel: (tab?: 'sandbox') => ipcRenderer.send('menu-open-control', tab),
   resetPetState: (petId: string) => ipcRenderer.send('menu-reset-state', petId),
   restartPet: (petId: string) => ipcRenderer.send('menu-restart-pet', petId),
+  guardAppearance: (enabled: boolean) => ipcRenderer.send('appearance-guard', enabled),
+  onSettingsClose: (callback: () => Promise<boolean>) =>
+    ipcRenderer.on('confirm-settings-close', async () => {
+      ipcRenderer.send('settings-close-result', await callback().catch(() => false));
+    }),
+  onModelRequest: (callback: (id: string) => Promise<boolean>) =>
+    ipcRenderer.on('confirm-model-change', async (_event, id: string, reply: string) => {
+      if (!reply.startsWith('model-change-')) return;
+      ipcRenderer.send(reply, await callback(id).catch(() => false));
+    }),
   onSwitchTab: (callback: (tab: string) => void) =>
     ipcRenderer.on('switch-tab', (_event, tab) => callback(tab)),
 
@@ -237,6 +257,16 @@ const api = {
     ipcRenderer.on('vrm-buffer', (_event, petId, bytes: Uint8Array) =>
       callback(petId, toArrayBuffer(bytes))
     ),
+  pickPreviewModel: (id: string, revision: number): Promise<{ token: string; path: string } | null> =>
+    ipcRenderer.invoke('pick-preview-model', id, revision),
+  getPreviewMotion: async (file: string): Promise<ArrayBuffer | null> => {
+    const bytes: Uint8Array | null = await ipcRenderer.invoke('get-preview-motion', file);
+    return bytes ? toArrayBuffer(bytes) : null;
+  },
+  getSettingsPreviewVrm: async (petId: string, revision: number, token?: string): Promise<ArrayBuffer | null> => {
+    const bytes: Uint8Array | null = await ipcRenderer.invoke('get-settings-preview-vrm', petId, revision, token);
+    return bytes ? toArrayBuffer(bytes) : null;
+  },
   getBootVrm: async (petId: string): Promise<ArrayBuffer | null> => {
     const bytes: Uint8Array | null = await ipcRenderer.invoke('get-boot-vrm', petId);
     return bytes ? toArrayBuffer(bytes) : null;
@@ -257,8 +287,6 @@ const api = {
   setDefaultPose: (petId: string, file: string | null) =>
     ipcRenderer.send('set-default-pose', petId, file),
 
-  getSway: (petId: string): Promise<Partial<Sway> | null> => ipcRenderer.invoke('get-sway', petId),
-  setSway: (petId: string, sway: Sway, characterId?: string) => ipcRenderer.send('set-sway', petId, sway, characterId),
   onSway: (callback: (petId: string, sway: Partial<Sway>) => void) =>
     ipcRenderer.on('apply-sway', (_event, petId, sway) => callback(petId, sway)),
 
@@ -266,8 +294,6 @@ const api = {
     ipcRenderer.send('wardrobe-list', petId, list),
   getWardrobe: (petId: string): Promise<{ list: WardrobeItem[]; states: Record<string, boolean> }> =>
     ipcRenderer.invoke('get-wardrobe', petId),
-  setWardrobe: (petId: string, key: string, visible: boolean) =>
-    ipcRenderer.send('set-wardrobe', petId, key, visible),
   onWardrobe: (callback: (petId: string, states: Record<string, boolean>) => void) =>
     ipcRenderer.on('apply-wardrobe', (_event, petId, states) => callback(petId, states)),
   onWardrobeList: (callback: (petId: string, list: WardrobeItem[]) => void) =>
@@ -278,10 +304,10 @@ const api = {
   onAvatarIcons: (callback: (petId: string, icons: { front: string; side: string }) => void) =>
     ipcRenderer.on('avatar-icons-apply', (_event, petId, icons) => callback(petId, icons)),
 
+  applyAppearance: (change: AppearanceChange): Promise<PetProfile | null> =>
+    ipcRenderer.invoke('apply-appearance', change),
   getLighting: (petId: string): Promise<Partial<Lighting> | null> =>
     ipcRenderer.invoke('get-lighting', petId),
-  setLighting: (petId: string, lighting: Lighting, characterId?: string) =>
-    ipcRenderer.send('set-lighting', petId, lighting, characterId),
   onLighting: (callback: (petId: string, lighting: Partial<Lighting>) => void) =>
     ipcRenderer.on('apply-lighting', (_event, petId, lighting) => callback(petId, lighting))
 };

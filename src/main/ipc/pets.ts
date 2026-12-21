@@ -14,7 +14,9 @@ export interface IpcPetsDeps {
   readonly registry: AppRegistry;
   readonly getPet: (id?: string | undefined) => PetProfile | null;
   readonly bridge: AgentBridge | null;
-  readonly updatePet: (id: string, patch: Partial<PetProfile>) => PetProfile | null;
+  readonly modelsDir: () => string;
+  readonly motionFiles: string[];
+  readonly updatePet: (id: string, patch: Partial<PetProfile>, model?: { path: string; hash: string }) => PetProfile | null;
   readonly setPetEnabled: (id: string, enabled: boolean) => Promise<PetProfile | null>;
   readonly serializeCharacter: <T>(operation: () => Promise<T>) => Promise<T>;
   readonly createNewPet: () => Promise<PetProfile>;
@@ -62,13 +64,17 @@ export function createIpcPets(deps: IpcPetsDeps) {
 
     // 外觀 IPC(位置/光影/晃動/服裝/頭像/預設姿勢/模型讀檔)已抽到 appearanceIpc.ts
     scope.add(registerAppearanceIpc({
+      serializeCharacter: deps.serializeCharacter,
       overlay: () => deps.win,
       settings: () => deps.settingsWin,
+      selectedPetId: () => deps.registry.selectedPetId,
       getPet: deps.getPet,
       updatePet: deps.updatePet,
       hasPet: (id) => deps.pets.has(id),
       avatarIcons: deps.avatarIcons,
       wardrobeLists: deps.wardrobeLists,
+      modelsDir: deps.modelsDir,
+      motionFiles: () => deps.motionFiles,
       motionsDir: deps.motionsDir,
       defaultVrmPath: deps.defaultVrmPath,
     }));

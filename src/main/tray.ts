@@ -1,3 +1,4 @@
+import type { SettingsTab } from '../preload/index';
 import { BrowserWindow, Menu, Tray, app, nativeImage } from 'electron';
 import { t } from '../shared/i18n';
 import { groupPetsByWorkspace } from '../shared/petGroups';
@@ -13,7 +14,7 @@ export interface TrayDeps {
   readonly motionMenuItems: (petId: string) => Electron.MenuItemConstructorOptions[];
   readonly defaultPoseMenuItems: (petId: string) => Electron.MenuItemConstructorOptions[];
   readonly win: BrowserWindow | null;
-  readonly openSettings: (tab?: "light" | "char" | "motion" | "project", petId?: string | undefined) => void;
+  readonly openSettings: (tab?: SettingsTab, petId?: string | undefined) => void;
   readonly openControlPanel: (tab?: "overview" | "sandbox") => void;
   readonly resetState: (petId: string) => void;
   readonly restartPet: (petId: string) => Promise<void>;
@@ -74,6 +75,7 @@ export function createTray(deps: TrayDeps) {
           { label: t('tray.settingsProject'), click: () => deps.openSettings('project', petId) },
           { label: t('tray.settingsLight'), click: () => deps.openSettings('light', petId) },
           { label: t('tray.settingsChar'), click: () => deps.openSettings('char', petId) },
+          { label: t('tray.settingsAppearance'), click: () => deps.openSettings('appearance', petId) },
           { label: t('tray.settingsMotion'), click: () => deps.openSettings('motion', petId) }
         ]
       },

@@ -40,8 +40,8 @@ export interface Viewer {
   setHitProbe: (x: number, y: number) => void;
   /** 上一幀探針位置的 alpha 是否非透明(= 游標壓在看得到的角色上) */
   isHit: () => boolean;
-  /** 診斷:下一幀掃描整個畫面的 alpha,把「實際有像素的區域」印進 console */
-  requestAlphaScan: () => void;
+  /** 下一幀量測可見像素相對畫布中心的佔比，未指定回呼時輸出診斷。 */
+  requestAlphaScan: (onBounds?: (widthRatio: number, heightRatio: number) => void) => void;
   /** 診斷:同步渲染一幀並讀某 CSS 座標的 alpha(不經探針,不受游標輪詢干擾) */
   alphaAt: (x: number, y: number) => number;
   /** 診斷:同步渲染一幀,讀多個 CSS 座標的 alpha 取最大(一次重繪讀多點,省重複渲染) */
@@ -54,7 +54,7 @@ export interface Viewer {
   setExpression: (name: string) => void;
   /** 播放 VRMA 動作(官方 three-vrm-animation);播一次,播完停在最後一幀,不循環。
    *  lowPower = 播放期半幀率(≈30fps;待機動作用,手動/agent 觸發維持全速) */
-  playVRMA: (buf: ArrayBuffer, lowPower?: boolean) => Promise<void>;
+  playVRMA: (buf: ArrayBuffer, lowPower?: boolean, finished?: () => void) => Promise<void>;
   /** 停止動作,回到靜止姿勢 */
   stopVRMA: () => void;
   /** 立即隱藏並停止渲染，完成 GPU 資源釋放後才兌現。 */
@@ -157,18 +157,20 @@ function capTextureSize(target: VRM, maxSize = MAX_TEXTURE_SIZE): void {
   });
 }
 
-export function createViewer(opts: { transparent: boolean; background?: number; antialias?: boolean }): Viewer {
+export function createViewer(opts: { transparent: boolean; background?: number; antialias?: boolean; container?: HTMLElement }): Viewer {
+  const width = () => Math.max(1, opts.container?.clientWidth ?? window.innerWidth);
+  const height = () => Math.max(1, opts.container?.clientHeight ?? window.innerHeight);
   // renderer —— official basic.html(僅加透明背景參數,桌面疊層需要)
   const renderer = new THREE.WebGLRenderer({ alpha: opts.transparent, antialias: opts.antialias !== false });
-  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setSize(width(), height());
   renderer.setPixelRatio(window.devicePixelRatio);
   if (opts.transparent) renderer.setClearAlpha(0);
-  document.body.appendChild(renderer.domElement);
+  (opts.container ?? document.body).appendChild(renderer.domElement);
 
   // camera —— official basic.html
   // 縮小角色會把相機拉到最遠 30；far plane 須保留模型深度與位移餘裕，
   // 否則相機越過 20 時角色會被整隻裁掉。
-  const camera = new THREE.PerspectiveCamera(30.0, window.innerWidth / window.innerHeight, 0.1, 100.0);
+  const camera = new THREE.PerspectiveCamera(30.0, width() / height(), 0.1, 100.0);
   camera.position.set(0.0, 1.0, 5.0);
   camera.lookAt(0.0, 1.0, 0.0);
 
@@ -380,15 +382,20 @@ export function createViewer(opts: { transparent: boolean; background?: number; 
   const _eyeWorld = new THREE.Vector3();
   let eyeBone: THREE.Object3D | null = null; // 載入時解析一次,免每次游標事件都查骨骼名字
   function setLookAt(px: number, py: number): void {
-    let cx = 0.5 * window.innerWidth;
-    let cy = 0.5 * window.innerHeight;
+    if (opts.container) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      px -= rect.left;
+      py -= rect.top;
+    }
+    let cx = 0.5 * width();
+    let cy = 0.5 * height();
     if (eyeBone) {
       eyeBone.getWorldPosition(_eyeWorld).project(camera);
-      cx = (_eyeWorld.x * 0.5 + 0.5) * window.innerWidth;
-      cy = (-_eyeWorld.y * 0.5 + 0.5) * window.innerHeight;
+      cx = (_eyeWorld.x * 0.5 + 0.5) * width();
+      cy = (-_eyeWorld.y * 0.5 + 0.5) * height();
     }
-    const tx = 10.0 * ((px - cx) / window.innerHeight);
-    const ty = -10.0 * ((py - cy) / window.innerHeight);
+    const tx = 10.0 * ((px - cx) / height());
+    const ty = -10.0 * ((py - cy) / height());
     // 游標沒動時主行程仍可能重送同座標:目標沒變就不喚醒,idle 節流才守得住
     if (Math.abs(tx - lookAtTarget.position.x) > 1e-3 || Math.abs(ty - lookAtTarget.position.y) > 1e-3) {
       lookAtTarget.position.x = tx;
@@ -405,18 +412,23 @@ export function createViewer(opts: { transparent: boolean; background?: number; 
   /* VRMA 動作播放(官方範例原樣:mixer.update → vrm.update → render) */
   let mixer: THREE.AnimationMixer | null = null;
 
-  async function playVRMA(buf: ArrayBuffer, lowPower = false): Promise<void> {
+  let motionRequest = 0;
+  async function playVRMA(buf: ArrayBuffer, lowPower = false, finished?: () => void): Promise<void> {
+    const request = ++motionRequest;
+    const model = vrm;
     if (!vrm) return;
     motionLowPower = lowPower;
     const gltf = await new Promise<{ userData: { vrmAnimations?: VRMAnimation[] } }>((res, rej) =>
       loader.parse(buf, '', res, rej)
     );
+    if (disposed || request !== motionRequest || model !== vrm) return;
     const anim = gltf.userData.vrmAnimations?.[0];
     if (!anim) throw new Error('檔案裡沒有 VRM 動作');
     const clip = createVRMAnimationClip(anim, vrm);
     disposeMixer();
     mixer = new THREE.AnimationMixer(vrm.scene);
     mixer.addEventListener('finished', () => {
+      if (finished) queueMicrotask(() => { if (request === motionRequest) finished(); });
       mixerActive = false; // 播完(clamp 停在最後一幀)就允許進入 idle 節流
       // 動作結束不需要完整 IDLE_DELAY 的全速緩衝(那是給使用者互動用的):
       // 回撥 lastActiveAt,留 0.6 秒讓 spring bone 安定就進節流——待機動作的
@@ -442,6 +454,7 @@ export function createViewer(opts: { transparent: boolean; background?: number; 
   }
 
   function stopVRMA(): void {
+    motionRequest++;
     disposeMixer();
     // 骨骼會停在最後一幀,重置回綁定姿
     (vrm?.humanoid as { resetNormalizedPose?: () => void } | undefined)?.resetNormalizedPose?.();
@@ -453,7 +466,11 @@ export function createViewer(opts: { transparent: boolean; background?: number; 
   let loadSeq = 0;
 
   function onLoaded(gltf: { userData: { vrm?: VRM }; scene: THREE.Group }, seq: number): VRM {
-    const next = gltf.userData.vrm as VRM;
+    const next = gltf.userData.vrm;
+    if (!next) {
+      VRMUtils.deepDispose(gltf.scene);
+      throw new Error('模型缺少 VRM 資料');
+    }
     if (disposed || seq !== loadSeq) {
       VRMUtils.deepDispose(next.scene);
       throw new Error('此載入已被更新的載入取代,結果丟棄');
@@ -541,6 +558,7 @@ export function createViewer(opts: { transparent: boolean; background?: number; 
   let probeHit = false;
   let probeDirty = false; // readPixels 是 GPU 同步點:只在「探針換座標」或「場景被 wake」後才重讀
   let scanRequested = false;
+  let reportBounds: ((widthRatio: number, heightRatio: number) => void) | undefined;
   const _probePix = new Uint8Array(4);
   function setHitProbe(x: number, y: number): void {
     if (x === probe.x && y === probe.y) return; // 輪詢重送同座標:上次讀的 alpha 仍有效
@@ -616,6 +634,9 @@ export function createViewer(opts: { transparent: boolean; background?: number; 
 
     if (scanRequested) {
       scanRequested = false;
+      const callback = reportBounds;
+      reportBounds = undefined;
+      const stride = callback ? 1 : 24;
       const gl = renderer.getContext();
       const W = renderer.domElement.width;
       const H = renderer.domElement.height;
@@ -624,8 +645,8 @@ export function createViewer(opts: { transparent: boolean; background?: number; 
       const full = new Uint8Array(W * H * 4);
       gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, full);
       let minX = 1e9, maxX = -1, minY = 1e9, maxY = -1, count = 0;
-      for (let gy = 0; gy < H; gy += 24) {
-        for (let gx = 0; gx < W; gx += 24) {
+      for (let gy = 0; gy < H; gy += stride) {
+        for (let gx = 0; gx < W; gx += stride) {
           if (full[(gy * W + gx) * 4 + 3] > 16) {
             count++;
             if (gx < minX) minX = gx;
@@ -634,6 +655,13 @@ export function createViewer(opts: { transparent: boolean; background?: number; 
             if (gy > maxY) maxY = gy;
           }
         }
+      }
+      if (callback) {
+        if (count) callback(
+          Math.max(W - 2 * minX, 2 * (maxX + 1) - W) / W,
+          Math.max(H - 2 * minY, 2 * (maxY + 1) - H) / H,
+        );
+        return;
       }
       // 回報成 CSS px、y 從頂部算(和 probe 的輸入座標同一座標系)
       console.log(
@@ -646,7 +674,8 @@ export function createViewer(opts: { transparent: boolean; background?: number; 
   }
   animate();
 
-  function requestAlphaScan(): void {
+  function requestAlphaScan(onBounds?: (widthRatio: number, heightRatio: number) => void): void {
+    reportBounds = onBounds;
     scanRequested = true;
   }
 
@@ -673,11 +702,13 @@ export function createViewer(opts: { transparent: boolean; background?: number; 
   // 具名 handler:dispose 時要 removeEventListener——匿名的話寵物「休息」後 listener 洩漏,
   // 還會對已 forceContextLoss 的 renderer 呼叫 setSize
   function onWindowResize(): void {
-    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.aspect = width() / height();
     camera.updateProjectionMatrix();
     renderer.setPixelRatio(window.devicePixelRatio); // 跨螢幕(不同 dpr)時解析度要跟上
-    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setSize(width(), height());
   }
+  const observer = opts.container ? new ResizeObserver(onWindowResize) : null;
+  if (opts.container) observer?.observe(opts.container);
   window.addEventListener('resize', onWindowResize);
 
   /** 設定面板的原點小人用:以角色為中心拍正面/側面小圖(側面 = 從 -X 拍,臉朝畫面右)。
@@ -735,6 +766,7 @@ export function createViewer(opts: { transparent: boolean; background?: number; 
     if (disposal) return disposal;
     disposed = true;
     loadSeq++;
+    observer?.disconnect();
     window.removeEventListener('resize', onWindowResize);
     renderer.domElement.style.display = 'none';
     disposeMixer();
