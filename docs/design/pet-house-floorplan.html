@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>日式和風雙層箱庭 — 1F &amp; 2F 各層樓定案平面配置圖</title>
+  <style>
+    :root {
+      --bg: #f6f2e9;
+      --card: #fffdf8;
+      --ink: #2b2019;
+      --muted: #6e5f52;
+      --border: #ddd2c0;
+      --accent: #b84b32;
+    }
+    * { box-sizing: border-box; font-family: "PingFang TC", "Hiragino Sans", "Microsoft JhengHei", sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--ink); padding: 20px 24px 32px; }
+    header {
+      background: #332720; color: #faf6ee; border-radius: 12px; padding: 14px 22px;
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+      margin-bottom: 18px;
+    }
+    header h1 { margin: 0; font-size: 18px; letter-spacing: 0.4px; }
+    header .meta { font-size: 12.5px; color: #d8cabc; }
+    .toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 13px; }
+    .toolbar label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+    .toolbar button {
+      background: #4e3f35; color: #fff; border: 1px solid #6c594c; border-radius: 6px;
+      padding: 6px 12px; font-size: 12.5px; cursor: pointer;
+    }
+    .toolbar button:hover { background: var(--accent); border-color: var(--accent); }
+    .plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(760px, 1fr)); gap: 20px; }
+    .card {
+      background: var(--card); border: 1.5px solid var(--border); border-radius: 14px;
+      padding: 16px 20px 18px; box-shadow: 0 6px 20px rgba(45,33,24,0.06);
+    }
+    .card h2 { margin: 0 0 4px; font-size: 18px; text-align: center; }
+    .card p { margin: 0 0 12px; font-size: 12.5px; color: var(--muted); text-align: center; }
+    svg { width: 100%; height: auto; display: block; }
+    .spec-box {
+      margin-top: 20px; background: var(--card); border: 1.5px solid var(--border); border-radius: 12px;
+      padding: 14px 20px; font-size: 13px; line-height: 1.7; color: #47392e;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>日式和風雙層桌面寵物箱庭 — 1F &amp; 2F 各層樓定案平面圖</h1>
+      <div class="meta">單一事實來源：docs/design/pet-house-floorplan.json ｜ 總基地 20.2m × 11.5m（西翼擴大 5.2m，東側階梯退縮 10.2m）｜ 1 unit = 1.0m</div>
+    </div>
+    <div class="toolbar">
+      <label><input id="chk-labels" type="checkbox" checked /> 顯示家具標註</label>
+      <label><input id="chk-spots" type="checkbox" checked /> 顯示 VRM 互動點位</label>
+      <button onclick="exportSvg('svg-1f', 'pet-house-1f-plan.svg')">匯出 1F SVG</button>
+      <button onclick="exportSvg('svg-2f', 'pet-house-2f-plan.svg')">匯出 2F SVG</button>
+    </div>
+  </header>
+
+  <main class="plans">
+    <section class="card">
+      <h2>1F 一樓平面配置圖（Ground Floor）</h2>
+      <p>沖洗間（2 木凳 2 木桶）＋更衣區＋湯前緩衝廊道＋露天溫泉｜榻榻米茶室｜箱階段＋開放式廚房＋緣側｜枯山水前庭｜玄關參道｜黑膠音樂室＋側庭竹林</p>
+      <svg id="svg-1f"></svg>
+    </section>
+    <section class="card">
+      <h2>2F 二樓平面配置圖（Second Floor）</h2>
+      <p>空中茶座露台（3.9m）｜電玩室（4.2m，覆蓋 1F 緩衝廊道）｜加大圓窗書房（5.2m×5.4m）｜星飾臥室（3.5m）｜觀星露台（3.4m）</p>
+      <svg id="svg-2f"></svg>
+    </section>
+  </main>
+
+  <section class="spec-box">
+    <strong>建築垂直高度與柱軸對齊規格（對應 VRM 角色身高 1.55m–1.65m）</strong><br />
+    • 結構軸線（X）：<code>A=0.0m</code> ｜ <code>B=3.9m</code>（2F實體西界）｜ <code>B2=5.2m</code>（1F茶室西界）｜ <code>C=9.2m</code>（茶室／箱階段）｜ <code>D=13.8m</code>（廚房／玄關）｜ <code>E=16.8m</code>（2F實體東界）｜ <code>F=20.2m</code><br />
+    • 樓層高程：石砌地基台 <code>0.28m</code> ｜ 1F 樓高 <code>3.0m</code> ｜ 2F 樓高 <code>2.8m</code> ｜ 2F 木欄桿 <code>0.95m</code> ｜ 溫泉隱私白牆 <code>1.15m</code> ｜ 瓦頂屋脊 <code>+1.45m</code><br />
+    • 榻榻米模組（江戶間 <code>1疊 = 0.90m × 1.80m</code>，無十字交點祝儀敷き；所有櫃體皆設於實木板の間不壓榻榻米）：1F 茶室 <code>10疊（3.60m × 4.50m）</code> ｜ 1F 黑膠音樂室 <code>6疊（2.70m × 3.60m）</code> ｜ 2F 星飾臥室 <code>6疊（2.70m × 3.60m）</code>
+  </section>
+
+  <script>
+    const MAT_FILL = {
+      wood: '#e2bd91', tile: '#e6ded0', tatami: '#c9d39d', stairs: '#b78452',
+      genkan: '#d9c6a3', deck: '#c58f59', stone: '#c7bfb2', gravel: '#efece5',
+      moss: '#d9e0c7', voidWater: '#e5f3f5', void: '#f2efe9'
+    };
+    const PROP_STYLE = {
+      wood:       { fill: '#b8824e', stroke: '#6c4623', text: '#fffaf3' },
+      woodDark:   { fill: '#8a582f', stroke: '#4d2f16', text: '#fffaf3' },
+      appliance:  { fill: '#f4f6f8', stroke: '#8c96a0', text: '#24292f' },
+      basket:     { fill: '#deb780', stroke: '#8c6230', text: '#2d2014' },
+      noren:      { fill: '#2e3d73', stroke: '#1b2447', text: '#ffffff' },
+      door:       { fill: '#f6efe2', stroke: '#7b532f', text: '#4a311a' },
+      ceramic:    { fill: '#ebe7de', stroke: '#8e8475', text: '#2f2720' },
+      bucket:     { fill: '#d69c5c', stroke: '#784c1f', text: '#2b1b0c' },
+      bamboo:     { fill: '#849b5a', stroke: '#4b5d2e', text: '#ffffff' },
+      whiteWall:  { fill: '#faf8f2', stroke: '#5a4a3c', text: '#4c3e32' },
+      water:      { fill: '#86cfd6', stroke: '#3c7f8a', text: '#113c43' },
+      lantern:    { fill: '#f7d26a', stroke: '#9b7421', text: '#3b2809' },
+      kotatsu:    { fill: '#bf3c30', stroke: '#751f18', text: '#fffaf5' },
+      cushion:    { fill: '#e0c292', stroke: '#8b6839', text: '#352412' },
+      stairs:     { fill: '#a36d3b', stroke: '#5c3a1b', text: '#fff8ee' },
+      accent:     { fill: '#d9536f', stroke: '#88283e', text: '#ffffff' },
+      maple:      { fill: '#c83b2b', stroke: '#7c1e14', text: '#fff8f5' },
+      foliage:    { fill: '#5d8d4a', stroke: '#325325', text: '#ffffff' },
+      stoneProp:  { fill: '#979188', stroke: '#58534d', text: '#ffffff' },
+      rock:       { fill: '#7f786f', stroke: '#46403a', text: '#ffffff' },
+      wagasa:     { fill: '#d14338', stroke: '#7a1f19', text: '#fffaf5' },
+      gameRug:    { fill: '#846aa8', stroke: '#523c73', text: '#ffffff' },
+      darkTech:   { fill: '#2a3040', stroke: '#12151f', text: '#a6ebff' },
+      arcade:     { fill: '#753ca8', stroke: '#3f1c61', text: '#f6e8ff' },
+      futonCream: { fill: '#f5f2ea', stroke: '#9e9585', text: '#382f25' },
+      futonBlue:  { fill: '#d8e3f4', stroke: '#6c82a3', text: '#1d2d44' },
+      futonGreen: { fill: '#dcead0', stroke: '#6f8a5b', text: '#24361a' }
+    };
+
+    let planData = null;
+    const SCALE = 44, PAD_L = 54, PAD_T = 36, PAD_R = 24, PAD_B = 26;
+
+    function el(tag, attrs = {}, text = null) {
+      const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+      if (text !== null) node.textContent = text;
+      return node;
+    }
+
+    function drawFloor(svgId, floorKey) {
+      const svg = document.getElementById(svgId);
+      svg.innerHTML = '';
+      const floor = planData.floors[floorKey];
+      const showLabels = document.getElementById('chk-labels').checked;
+      const showSpots = document.getElementById('chk-spots').checked;
+
+      const totalW = planData.meta.estate.width;
+      const stepX = planData.meta.estate.stepX;
+      const w = PAD_L + totalW * SCALE + PAD_R;
+      const h = PAD_T + 11.5 * SCALE + PAD_B;
+      svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+
+      const g = el('g', { transform: `translate(${PAD_L},${PAD_T})` });
+      svg.appendChild(g);
+
+      for (const ax of planData.meta.gridAxes.x) {
+        const px = ax.pos * SCALE;
+        g.appendChild(el('line', { x1: px, y1: -8, x2: px, y2: 11.5 * SCALE, stroke: '#c5b8a4', 'stroke-width': 0.9, 'stroke-dasharray': '4,3' }));
+        g.appendChild(el('text', { x: px, y: -12, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 700, fill: '#5b4b3e' }, `${ax.id} (${ax.label})`));
+      }
+      for (const az of planData.meta.gridAxes.z) {
+        const pz = az.pos * SCALE;
+        g.appendChild(el('text', { x: -8, y: pz + 4, 'text-anchor': 'end', 'font-size': 12, fill: '#6e5f52' }, `${az.pos}m`));
+      }
+
+      const pts = [[0,0],[totalW,0],[totalW,10.2],[stepX,10.2],[stepX,11.5],[0,11.5]].map(([x,z]) => `${x*SCALE},${z*SCALE}`).join(' ');
+      g.appendChild(el('polygon', { points: pts, fill: '#f5f1e8', stroke: '#3c2b1e', 'stroke-width': 2.6 }));
+
+      for (const r of floor.rooms) {
+        const isVoid = r.mat === 'void' || r.mat === 'voidWater';
+        g.appendChild(el('rect', {
+          x: r.x * SCALE, y: r.z * SCALE, width: r.w * SCALE, height: r.d * SCALE,
+          fill: MAT_FILL[r.mat] || '#eee', stroke: isVoid ? '#a29a8d' : '#4a3525',
+          'stroke-width': isVoid ? 1.2 : 1.8, 'stroke-dasharray': isVoid ? '6,4' : 'none'
+        }));
+      }
+
+      for (const tz of (floor.tatamiZones || [])) {
+        g.appendChild(el('rect', {
+          x: tz.x * SCALE, y: tz.z * SCALE, width: tz.w * SCALE, height: tz.d * SCALE,
+          fill: '#c9d39d', stroke: '#556835', 'stroke-width': 1.8
+        }));
+        for (const [tx, ty, tw, td] of tz.tiles) {
+          g.appendChild(el('rect', {
+            x: (tz.x + tx) * SCALE, y: (tz.z + ty) * SCALE,
+            width: tw * SCALE, height: td * SCALE,
+            fill: 'none', stroke: '#72854b', 'stroke-width': 1.1
+          }));
+        }
+      }
+
+      g.appendChild(el('line', { x1: 0, y1: 0, x2: totalW * SCALE, y2: 0, stroke: '#231710', 'stroke-width': 4.2 }));
+
+      for (const p of floor.props) {
+        const st = PROP_STYLE[p.kind] || PROP_STYLE.wood;
+        if (p.shape === 'ellipse') {
+          g.appendChild(el('ellipse', {
+            cx: (p.x + p.w / 2) * SCALE, cy: (p.z + p.d / 2) * SCALE,
+            rx: (p.w / 2) * SCALE, ry: (p.d / 2) * SCALE,
+            fill: st.fill, stroke: st.stroke, 'stroke-width': 1.2
+          }));
+        } else {
+          g.appendChild(el('rect', {
+            x: p.x * SCALE, y: p.z * SCALE, width: p.w * SCALE, height: p.d * SCALE,
+            rx: 3, fill: st.fill, stroke: st.stroke, 'stroke-width': 1.2
+          }));
+        }
+        if (showLabels && p.w * SCALE >= 24 && (!p.id || !/^1f_onsen_(rock|step)_/.test(p.id) || p.id === '1f_onsen_rock_s2' || p.id === '1f_onsen_step_1')) {
+          g.appendChild(el('text', {
+            x: (p.x + p.w / 2) * SCALE, y: (p.z + p.d / 2) * SCALE + 4,
+            'text-anchor': 'middle', 'font-size': 11, 'font-weight': 600, fill: st.text
+          }, p.label));
+        }
+      }
+
+      for (const tz of (floor.tatamiZones || [])) {
+        g.appendChild(el('text', {
+          x: (tz.x + tz.w / 2) * SCALE, y: (tz.z + tz.d - 0.55) * SCALE,
+          'text-anchor': 'middle', 'font-size': 12, 'font-weight': 700,
+          fill: '#2c4214', stroke: '#f5f8ea', 'stroke-width': 3, 'paint-order': 'stroke'
+        }, `${tz.label}（${tz.dims}｜單疊 ${tz.unitDims}）`));
+      }
+
+      for (const r of floor.rooms) {
+        const isVoid = r.mat === 'void' || r.mat === 'voidWater';
+        g.appendChild(el('text', {
+          x: (r.x + r.w / 2) * SCALE, y: (isVoid ? r.z + r.d / 2 : r.z + r.d - 0.35) * SCALE,
+          'text-anchor': 'middle', 'font-size': 12.5, 'font-weight': 700,
+          fill: isVoid ? '#6b6258' : '#261a12'
+        }, r.dims ? `${r.label} (${r.dims})` : r.label));
+      }
+
+      for (const [cx, cz] of planData.columns) {
+        g.appendChild(el('circle', { cx: cx * SCALE, cy: cz * SCALE, r: 4, fill: '#231710', stroke: '#fff', 'stroke-width': 1.3 }));
+      }
+
+      if (showSpots) {
+        for (const pp of (floor.patrolPaths || [])) {
+          const x1 = pp.x1 * SCALE, y1 = pp.z1 * SCALE, x2 = pp.x2 * SCALE, y2 = pp.z2 * SCALE;
+          const isVert = Math.abs(x2 - x1) < Math.abs(y2 - y1);
+          g.appendChild(el('line', { x1, y1, x2, y2, stroke: '#0284c7', 'stroke-width': 3.2, 'stroke-dasharray': '6,3' }));
+          if (isVert) {
+            g.appendChild(el('polygon', { points: `${x1},${y1} ${x1 - 5},${y1 + 9} ${x1 + 5},${y1 + 9}`, fill: '#0284c7' }));
+            g.appendChild(el('polygon', { points: `${x2},${y2} ${x2 - 5},${y2 - 9} ${x2 + 5},${y2 - 9}`, fill: '#0284c7' }));
+          } else {
+            g.appendChild(el('polygon', { points: `${x1},${y1} ${x1 + 9},${y1 - 5} ${x1 + 9},${y1 + 5}`, fill: '#0284c7' }));
+            g.appendChild(el('polygon', { points: `${x2},${y2} ${x2 - 9},${y2 - 5} ${x2 - 9},${y2 + 5}`, fill: '#0284c7' }));
+          }
+        }
+        for (const sp of floor.spots) {
+          const isPatrol = sp.pose === 'patrol';
+          g.appendChild(el('circle', { cx: sp.x * SCALE, cy: sp.z * SCALE, r: 5.5, fill: isPatrol ? '#0284c7' : '#e11d48', stroke: '#fff', 'stroke-width': 1.6 }));
+          g.appendChild(el('text', {
+            x: sp.x * SCALE, y: sp.z * SCALE - 9, 'text-anchor': 'middle',
+            'font-size': 11.5, 'font-weight': 700, fill: isPatrol ? '#0369a1' : '#be123c', stroke: '#fffdf8', 'stroke-width': 2.6, 'paint-order': 'stroke'
+          }, sp.label));
+        }
+      }
+    }
+
+    function renderAll() {
+      if (!planData) return;
+      drawFloor('svg-1f', '1F');
+      drawFloor('svg-2f', '2F');
+    }
+
+    function exportSvg(svgId, filename) {
+      const svg = document.getElementById(svgId);
+      const blob = new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+    }
+
+    document.getElementById('chk-labels').addEventListener('change', renderAll);
+    document.getElementById('chk-spots').addEventListener('change', renderAll);
+
+    const INLINE_PLAN_DATA = {"meta":{"name":"日式和風雙層桌面寵物大宅（1F／2F 完整互動點位與巡迴動線定案版）","version":"2.7.0","unit":"meter","scaleNote":"1 unit = 1.0m，對應 VRM 角色身高 1.55m–1.65m","tatamiModule":{"width":0.9,"length":1.8,"label":"江戶間標準 1疊 = 0.90m × 1.80m（祝儀敷き無十字交點鋪法）"},"estate":{"width":20.2,"depthLeft":11.5,"depthRight":10.2,"stepX":14.6},"elevations":{"stoneBaseHeight":0.28,"floor1Height":3,"floor2Height":2.8,"terraceRailingHeight":0.95,"onsenPrivacyWallHeight":1.15,"roofPeakHeight":1.45},"gridAxes":{"x":[{"id":"A","pos":0,"label":"0.0m"},{"id":"B","pos":3.9,"label":"3.9m（2F實體西界）"},{"id":"B2","pos":5.2,"label":"5.2m（1F茶室西界）"},{"id":"C","pos":9.2,"label":"9.2m"},{"id":"D","pos":13.8,"label":"13.8m"},{"id":"E","pos":16.8,"label":"16.8m（2F實體東界）"},{"id":"F","pos":20.2,"label":"20.2m"}],"z":[{"id":"1","pos":0,"label":"0.0m（北／後牆）"},{"id":"2","pos":5.4,"label":"5.4m（室內南緣）"},{"id":"3","pos":6.4,"label":"6.4m（緣側前緣）"},{"id":"4","pos":10.2,"label":"10.2m（東前庭南緣）"},{"id":"5","pos":11.5,"label":"11.5m（西／中前庭南緣）"}]}},"columns":[[0,0],[3.9,0],[5.2,0],[9.2,0],[13.8,0],[16.8,0],[20.2,0],[0,5.4],[3.9,5.4],[5.2,5.4],[9.2,5.4],[13.8,5.4],[16.8,5.4],[20.2,5.4]],"floors":{"1F":{"title":"一樓平面配置圖（1F Ground Floor — 20.2m × 11.5m）","subtitle":"擴大西翼（沖洗間＋更衣區＋1.30m 湯前緩衝廊道＋擴大露天溫泉）｜榻榻米茶室｜箱階段＋廚房＋緣側｜枯山水前庭｜玄關參道｜黑膠音樂室＋側庭","rooms":[{"id":"1f_wash","label":"沖洗間（洗浴區）","dims":"1.90 × 5.4m","x":0,"z":0,"w":1.9,"d":5.4,"mat":"tile"},{"id":"1f_changing","label":"更衣區（脫衣室）","dims":"2.00 × 5.4m","x":1.9,"z":0,"w":2,"d":5.4,"mat":"wood"},{"id":"1f_buffer","label":"湯前緩衝廊道","dims":"1.30 × 5.4m","x":3.9,"z":0,"w":1.3,"d":5.4,"mat":"deck"},{"id":"1f_tatami","label":"榻榻米茶室","dims":"4.0 × 5.4m","x":5.2,"z":0,"w":4,"d":5.4,"mat":"wood"},{"id":"1f_stair_bay","label":"箱階段木梯","dims":"1.2 × 5.4m","x":9.2,"z":0,"w":1.2,"d":5.4,"mat":"stairs"},{"id":"1f_kitchen","label":"開放式廚房","dims":"3.4 × 5.4m","x":10.4,"z":0,"w":3.4,"d":5.4,"mat":"wood"},{"id":"1f_genkan","label":"玄關","dims":"3.0 × 5.4m","x":13.8,"z":0,"w":3,"d":5.4,"mat":"genkan"},{"id":"1f_music","label":"黑膠音樂室","dims":"3.4 × 5.4m","x":16.8,"z":0,"w":3.4,"d":5.4,"mat":"wood"},{"id":"1f_engawa","label":"木製緣側","dims":"8.6 × 1.0m","x":5.2,"z":5.4,"w":8.6,"d":1,"mat":"deck"},{"id":"1f_onsen_yard","label":"擴大露天溫泉區","dims":"5.2 × 6.1m","x":0,"z":5.4,"w":5.2,"d":6.1,"mat":"stone"},{"id":"1f_courtyard","label":"枯山水前庭","dims":"9.4 × 5.1m","x":5.2,"z":6.4,"w":9.4,"d":5.1,"mat":"gravel"},{"id":"1f_genkan_path","label":"玄關參道","dims":"2.2 × 4.8m","x":14.6,"z":5.4,"w":2.2,"d":4.8,"mat":"moss"},{"id":"1f_side_garden","label":"側庭竹林區","dims":"3.4 × 4.8m","x":16.8,"z":5.4,"w":3.4,"d":4.8,"mat":"moss"}],"tatamiZones":[{"id":"1f_tea_tatami","label":"茶室榻榻米 10疊","dims":"3.60m × 4.50m","mats":10,"unitDims":"0.90m × 1.80m","x":5.6,"z":0.9,"w":3.6,"d":4.5,"tiles":[[0,0,1.8,0.9],[1.8,0,1.8,0.9],[0,0.9,0.9,1.8],[0.9,0.9,1.8,0.9],[2.7,0.9,0.9,1.8],[0.9,1.8,0.9,1.8],[1.8,1.8,0.9,1.8],[0,2.7,0.9,1.8],[2.7,2.7,0.9,1.8],[0.9,3.6,1.8,0.9]]},{"id":"1f_music_tatami","label":"音樂室榻榻米 6疊","dims":"2.70m × 3.60m","mats":6,"unitDims":"0.90m × 1.80m","x":17.15,"z":1.35,"w":2.7,"d":3.6,"tiles":[[0,0,1.8,0.9],[1.8,0,0.9,1.8],[0,0.9,0.9,1.8],[0.9,0.9,0.9,1.8],[0,2.7,1.8,0.9],[1.8,1.8,0.9,1.8]]}],"props":[{"id":"1f_faucet_l","label":"洗沐台 1","x":0.2,"z":0.22,"w":0.68,"d":0.45,"kind":"ceramic"},{"id":"1f_faucet_r","label":"洗沐台 2","x":1.04,"z":0.22,"w":0.68,"d":0.45,"kind":"ceramic"},{"id":"1f_stool_1","label":"木凳 1","x":0.24,"z":1.45,"w":0.58,"d":0.54,"kind":"wood"},{"id":"1f_stool_2","label":"木凳 2","x":1.08,"z":1.45,"w":0.58,"d":0.54,"kind":"wood"},{"id":"1f_bucket_1","label":"圓木桶 1","x":0.24,"z":3.05,"w":0.6,"d":0.6,"kind":"bucket","shape":"ellipse"},{"id":"1f_bucket_2","label":"圓木桶 2","x":1.08,"z":3.05,"w":0.6,"d":0.6,"kind":"bucket","shape":"ellipse"},{"id":"1f_bath_slide_door","label":"ゆ字暖簾＋防水玻璃浴場門","x":1.79,"z":2,"w":0.22,"d":1.85,"kind":"noren"},{"id":"1f_locker","label":"木製置物櫃","x":2.1,"z":0.2,"w":1.55,"d":0.65,"kind":"woodDark"},{"id":"1f_towel_rack","label":"毛巾架","x":2.04,"z":1.05,"w":0.36,"d":1.05,"kind":"wood"},{"id":"1f_changing_mat","label":"竹編更衣墊","x":2.48,"z":2.1,"w":1.02,"d":1.25,"kind":"cushion"},{"id":"1f_washer","label":"洗衣機","x":2.06,"z":3.85,"w":0.84,"d":0.84,"kind":"appliance"},{"id":"1f_basket","label":"竹編衣籃","x":3.02,"z":3.96,"w":0.68,"d":0.65,"kind":"basket","shape":"ellipse"},{"id":"1f_changing_shoji_door","label":"更衣室和紙障子拉門（乾區）","x":3.81,"z":1.05,"w":0.18,"d":1.55,"kind":"door"},{"id":"1f_buffer_lamp","label":"廊道行燈","x":4.3,"z":0.3,"w":0.5,"d":0.5,"kind":"lantern","shape":"ellipse"},{"id":"1f_buffer_bench","label":"緩衝歇腳長凳","x":4.22,"z":2.15,"w":0.66,"d":1.65,"kind":"wood"},{"id":"1f_tea_shoji_door","label":"茶室障子拉門","x":5.1,"z":3.55,"w":0.2,"d":1.55,"kind":"door"},{"id":"1f_fence_w","label":"竹籬笆","x":0,"z":5.4,"w":0.22,"d":6.1,"kind":"bamboo"},{"id":"1f_fence_s","label":"竹籬笆","x":0,"z":11.28,"w":5.1,"d":0.22,"kind":"bamboo"},{"id":"1f_privacy_wall","label":"半剖面隱私白牆","x":5.08,"z":5.4,"w":0.24,"d":6.1,"kind":"whiteWall"},{"id":"1f_onsen_step_1","label":"溫泉踏步石","x":0.5,"z":5.64,"w":0.98,"d":0.5,"kind":"stoneProp","shape":"ellipse"},{"id":"1f_onsen_step_2","label":"溫泉踏步石","x":0.85,"z":6.28,"w":0.94,"d":0.48,"kind":"stoneProp","shape":"ellipse"},{"id":"1f_onsen_step_3","label":"溫泉踏步石","x":1.92,"z":6.38,"w":0.86,"d":0.46,"kind":"stoneProp","shape":"ellipse"},{"id":"1f_onsen_step_4","label":"溫泉踏步石","x":2.95,"z":6.32,"w":0.84,"d":0.46,"kind":"stoneProp","shape":"ellipse"},{"id":"1f_onsen_step_5","label":"溫泉踏步石","x":3.92,"z":6.52,"w":0.82,"d":0.48,"kind":"stoneProp","shape":"ellipse"},{"id":"1f_onsen_rock_n1","label":"溫泉圍邊景石","x":1.15,"z":7.12,"w":0.82,"d":0.5,"kind":"rock","shape":"ellipse"},{"id":"1f_onsen_rock_n2","label":"溫泉圍邊景石","x":2.02,"z":7.02,"w":0.88,"d":0.48,"kind":"rock","shape":"ellipse"},{"id":"1f_onsen_rock_n3","label":"溫泉圍邊景石","x":2.95,"z":7.06,"w":0.84,"d":0.5,"kind":"rock","shape":"ellipse"},{"id":"1f_onsen_rock_n4","label":"溫泉圍邊景石","x":3.76,"z":7.28,"w":0.72,"d":0.54,"kind":"rock","shape":"ellipse"},{"id":"1f_onsen_rock_e1","label":"溫泉圍邊景石","x":4.2,"z":7.82,"w":0.64,"d":0.72,"kind":"rock","shape":"ellipse"},{"id":"1f_onsen_rock_e2","label":"溫泉圍邊景石","x":4.28,"z":8.6,"w":0.62,"d":0.78,"kind":"rock","shape":"ellipse"},{"id":"1f_onsen_rock_e3","label":"溫泉圍邊景石","x":4.18,"z":9.42,"w":0.64,"d":0.72,"kind":"rock","shape":"ellipse"},{"id":"1f_onsen_rock_e4","label":"溫泉圍邊景石","x":3.78,"z":10.04,"w":0.76,"d":0.56,"kind":"rock","shape":"ellipse"},{"id":"1f_onsen_rock_s1","label":"溫泉圍邊景石","x":3.02,"z":10.34,"w":0.86,"d":0.52,"kind":"rock","shape":"ellipse"},{"id":"1f_onsen_rock_s2","label":"溫泉圍邊景石","x":2.1,"z":10.4,"w":0.94,"d":0.5,"kind":"rock","shape":"ellipse"},{"id":"1f_onsen_rock_s3","label":"溫泉圍邊景石","x":1.24,"z":10.28,"w":0.86,"d":0.52,"kind":"rock","shape":"ellipse"},{"id":"1f_onsen_rock_w1","label":"溫泉圍邊景石","x":0.62,"z":9.72,"w":0.7,"d":0.66,"kind":"rock","shape":"ellipse"},{"id":"1f_onsen_rock_w2","label":"溫泉圍邊景石","x":0.42,"z":8.92,"w":0.62,"d":0.78,"kind":"rock","shape":"ellipse"},{"id":"1f_onsen_rock_w3","label":"溫泉圍邊景石","x":0.46,"z":8.1,"w":0.64,"d":0.76,"kind":"rock","shape":"ellipse"},{"id":"1f_onsen_rock_w4","label":"溫泉圍邊景石","x":0.72,"z":7.45,"w":0.68,"d":0.58,"kind":"rock","shape":"ellipse"},{"id":"1f_onsen_pool","label":"擴大露天溫泉池","x":0.9,"z":7.48,"w":3.45,"d":2.98,"kind":"water","shape":"ellipse"},{"id":"1f_bamboo_spout","label":"竹筒流泉","x":0.36,"z":7.08,"w":0.88,"d":0.38,"kind":"bamboo"},{"id":"1f_floating_tray","label":"漂浮木茶盤","x":2.65,"z":8.85,"w":0.92,"d":0.58,"kind":"wood"},{"id":"1f_onsen_lantern","label":"溫泉石燈籠","x":4.18,"z":5.7,"w":0.64,"d":0.64,"kind":"lantern","shape":"ellipse"},{"id":"1f_tokonoma","label":"床の間掛軸＋插花","x":5.22,"z":0.95,"w":0.36,"d":2.45,"kind":"woodDark"},{"id":"1f_tea_cabinet","label":"後牆茶具壁櫃","x":6.25,"z":0.14,"w":2.75,"d":0.64,"kind":"wood"},{"id":"1f_kotatsu","label":"紅色暖桌（蜜柑／茶壺）","x":6.45,"z":2.35,"w":1.85,"d":1.75,"kind":"kotatsu"},{"id":"1f_zabuton_l","label":"坐墊","x":5.75,"z":2.85,"w":0.62,"d":0.72,"kind":"cushion"},{"id":"1f_zabuton_r","label":"坐墊","x":8.38,"z":2.85,"w":0.62,"d":0.72,"kind":"cushion"},{"id":"1f_stairs","label":"箱階段（上 2F）","x":9.28,"z":0.45,"w":1.04,"d":4.65,"kind":"stairs"},{"id":"1f_kitchen_counter","label":"水槽流理台＋瓦斯爐","x":10.5,"z":0.18,"w":2.35,"d":0.78,"kind":"wood"},{"id":"1f_fridge","label":"白色冰箱","x":12.92,"z":0.18,"w":0.78,"d":0.82,"kind":"appliance"},{"id":"1f_island","label":"廚房中島台","x":10.85,"z":2.15,"w":2.4,"d":0.96,"kind":"wood"},{"id":"1f_bar_stool_1","label":"椅1","x":11.02,"z":3.32,"w":0.5,"d":0.5,"kind":"woodDark","shape":"ellipse"},{"id":"1f_bar_stool_2","label":"椅2","x":11.8,"z":3.32,"w":0.5,"d":0.5,"kind":"woodDark","shape":"ellipse"},{"id":"1f_bar_stool_3","label":"椅3","x":12.58,"z":3.32,"w":0.5,"d":0.5,"kind":"woodDark","shape":"ellipse"},{"id":"1f_wind_chime","label":"玻璃風鈴","x":13.3,"z":4.95,"w":0.36,"d":0.36,"kind":"accent","shape":"ellipse"},{"id":"1f_engawa_pad","label":"緣側紅坐墊","x":9.85,"z":5.62,"w":0.78,"d":0.56,"kind":"kotatsu"},{"id":"1f_watermelon","label":"西瓜盤","x":10.95,"z":5.64,"w":0.62,"d":0.5,"kind":"accent","shape":"ellipse"},{"id":"1f_cat","label":"睡覺橘貓","x":12.25,"z":5.64,"w":0.72,"d":0.5,"kind":"lantern","shape":"ellipse"},{"id":"1f_noren","label":"靛藍暖簾入口","x":14.2,"z":0.25,"w":1.6,"d":0.35,"kind":"noren"},{"id":"1f_genkan_lantern","label":"玄關提燈","x":14.9,"z":2.35,"w":0.5,"d":0.5,"kind":"lantern","shape":"ellipse"},{"id":"1f_shoe_rack","label":"木製鞋櫃","x":16.08,"z":2.1,"w":0.62,"d":2.4,"kind":"woodDark"},{"id":"1f_vinyl_shelf","label":"黑膠唱片櫃＋唱機","x":17.02,"z":0.22,"w":2.15,"d":0.74,"kind":"woodDark"},{"id":"1f_music_lamp","label":"立燈","x":19.38,"z":0.32,"w":0.54,"d":0.54,"kind":"lantern","shape":"ellipse"},{"id":"1f_music_pad","label":"音樂室坐墊","x":18.05,"z":2.55,"w":1.05,"d":0.92,"kind":"cushion"},{"id":"1f_speaker","label":"落地喇叭","x":16.84,"z":0.88,"w":0.3,"d":0.42,"kind":"woodDark"},{"id":"1f_instruments","label":"木吉他／三味線","x":19.28,"z":2.55,"w":0.72,"d":1.55,"kind":"wood"},{"id":"1f_maple","label":"紅楓樹","x":5.62,"z":6.75,"w":1.55,"d":1.55,"kind":"maple","shape":"ellipse"},{"id":"1f_yard_lantern","label":"庭院石燈籠","x":6.62,"z":8.65,"w":0.65,"d":0.65,"kind":"lantern","shape":"ellipse"},{"id":"1f_laundry","label":"竹製晾衣桿","x":7.65,"z":6.85,"w":1.45,"d":0.42,"kind":"bamboo"},{"id":"1f_kutsunugi","label":"緣側沓脫石","x":9.35,"z":6.62,"w":1.75,"d":0.55,"kind":"stoneProp"},{"id":"1f_moss_island","label":"苔石島＋汀步","x":8.05,"z":9.35,"w":1.55,"d":1.1,"kind":"foliage","shape":"ellipse"},{"id":"1f_koi_pond","label":"錦鯉池","x":10.3,"z":8.35,"w":3.9,"d":2.85,"kind":"water","shape":"ellipse"},{"id":"1f_bridge","label":"木拱橋","x":10.1,"z":7.65,"w":2.25,"d":0.92,"kind":"wood"},{"id":"1f_fish_deck","label":"觀魚木平台","x":12.4,"z":7.5,"w":1.85,"d":1.45,"kind":"wood"},{"id":"1f_east_low_wall","label":"和風短白牆","x":14.38,"z":6.2,"w":0.24,"d":2.85,"kind":"whiteWall"},{"id":"1f_path_stones","label":"參道踏步石","x":14.95,"z":6.2,"w":1.55,"d":3.4,"kind":"stoneProp"},{"id":"1f_side_deck","label":"側庭木棧台","x":17.25,"z":6.95,"w":2.3,"d":2.15,"kind":"wood"},{"id":"1f_side_bonsai","label":"側庭盆栽","x":16.85,"z":5.72,"w":0.72,"d":0.62,"kind":"foliage","shape":"ellipse"},{"id":"1f_side_bamboo","label":"側庭竹叢＋籬笆","x":19.58,"z":5.65,"w":0.56,"d":4.25,"kind":"foliage"}],"spots":[{"id":"spot_wash_stool_1","label":"洗沐木凳1","x":0.53,"z":1.72,"pose":"sit"},{"id":"spot_wash_stool_2","label":"洗沐木凳2","x":1.37,"z":1.72,"pose":"sit"},{"id":"spot_onsen_1","label":"泡溫泉A","x":1.85,"z":8.95,"pose":"soak"},{"id":"spot_onsen_2","label":"泡溫泉B","x":3.25,"z":8.55,"pose":"soak"},{"id":"spot_onsen_chat_1","label":"池畔坐聊A","x":2.45,"z":7.22,"pose":"sit"},{"id":"spot_onsen_chat_2","label":"池畔坐聊B","x":4.45,"z":8.95,"pose":"sit"},{"id":"spot_buffer","label":"湯後歇腳","x":4.55,"z":2.95,"pose":"sit"},{"id":"spot_kotatsu_l","label":"暖桌喝茶A","x":6.06,"z":3.2,"pose":"sit"},{"id":"spot_kotatsu_r","label":"暖桌吃橘子B","x":8.68,"z":3.2,"pose":"sit"},{"id":"spot_chef_left","label":"廚師(水槽)","x":10.85,"z":1.55,"pose":"patrol"},{"id":"spot_chef_mid","label":"廚師(爐台)","x":11.98,"z":1.55,"pose":"patrol"},{"id":"spot_chef_right","label":"廚師(冰箱)","x":13.15,"z":1.55,"pose":"patrol"},{"id":"spot_bar_1","label":"中島椅1","x":11.27,"z":3.57,"pose":"sit"},{"id":"spot_bar_2","label":"中島椅2","x":12.05,"z":3.57,"pose":"sit"},{"id":"spot_bar_3","label":"中島椅3","x":12.83,"z":3.57,"pose":"sit"},{"id":"spot_engawa","label":"緣側吃西瓜","x":10.25,"z":5.9,"pose":"sit"},{"id":"spot_bridge","label":"木橋看錦鯉","x":11.2,"z":8.1,"pose":"stand"},{"id":"spot_music","label":"聽黑膠／彈琴","x":18.55,"z":3,"pose":"sit"}],"patrolPaths":[{"id":"kitchen_chef_patrol","label":"廚師左右走動動線（水槽↔爐台↔冰箱）","x1":10.75,"z1":1.55,"x2":13.25,"z2":1.55,"mode":"horizontal_patrol"}]},"2F":{"title":"二樓平面配置圖（2F Second Floor — 加大圓窗書房 5.2m，實體建築覆蓋緩衝區）","subtitle":"空中茶座露台（3.9m）｜電玩室（4.2m）｜加大圓窗書房（5.2m×5.4m 全深度拉齊）｜星飾臥室（3.5m）｜觀星露台（3.4m）","rooms":[{"id":"2f_terrace_left","label":"空中茶座露台","dims":"3.9 × 5.4m","x":0,"z":0,"w":3.9,"d":5.4,"mat":"deck"},{"id":"2f_game","label":"電玩室","dims":"4.2 × 5.4m","x":3.9,"z":0,"w":4.2,"d":5.4,"mat":"wood"},{"id":"2f_study","label":"加大圓窗書房","dims":"5.2 × 5.4m","x":8.1,"z":0,"w":5.2,"d":5.4,"mat":"wood"},{"id":"2f_bedroom","label":"星飾臥室","dims":"3.5 × 5.4m","x":13.3,"z":0,"w":3.5,"d":5.4,"mat":"wood"},{"id":"2f_stargaze","label":"觀星露台","dims":"3.4 × 5.4m","x":16.8,"z":0,"w":3.4,"d":5.4,"mat":"deck"},{"id":"2f_void_onsen","label":"1F 擴大露天溫泉挑空區","dims":"無二樓遮擋","x":0,"z":5.4,"w":5.2,"d":6.1,"mat":"voidWater"},{"id":"2f_void_yard","label":"1F 枯山水前庭挑空區","dims":"無二樓遮擋","x":5.2,"z":5.4,"w":9.4,"d":6.1,"mat":"void"},{"id":"2f_void_side","label":"1F 參道與側庭挑空區","dims":"無二樓遮擋","x":14.6,"z":5.4,"w":5.6,"d":4.8,"mat":"void"}],"tatamiZones":[{"id":"2f_bedroom_tatami","label":"臥室榻榻米 6疊","dims":"2.70m × 3.60m","mats":6,"unitDims":"0.90m × 1.80m","x":13.7,"z":1.65,"w":2.7,"d":3.6,"tiles":[[0,0,1.8,0.9],[1.8,0,0.9,1.8],[0,0.9,0.9,1.8],[0.9,0.9,0.9,1.8],[0,2.7,1.8,0.9],[1.8,1.8,0.9,1.8]]}],"props":[{"id":"2f_bamboo_planter","label":"翠竹花槽","x":0.16,"z":0.45,"w":0.64,"d":2.4,"kind":"foliage"},{"id":"2f_tea_cab","label":"露台茶櫃","x":0.96,"z":0.2,"w":1.15,"d":0.65,"kind":"woodDark"},{"id":"2f_wagasa","label":"紅白和傘","x":1.2,"z":0.95,"w":1.92,"d":1.92,"kind":"wagasa","shape":"ellipse"},{"id":"2f_lounger_l","label":"竹編躺椅 1","x":0.58,"z":3,"w":0.95,"d":1.25,"kind":"wood"},{"id":"2f_tea_table","label":"露台方茶几","x":1.72,"z":3.22,"w":0.85,"d":0.85,"kind":"woodDark"},{"id":"2f_lounger_r","label":"竹編躺椅 2","x":2.74,"z":3,"w":0.95,"d":1.25,"kind":"wood"},{"id":"2f_deck_lamp","label":"露台地燈","x":3.22,"z":4.45,"w":0.48,"d":0.48,"kind":"lantern","shape":"ellipse"},{"id":"2f_rug","label":"紫色電玩地毯","x":4.74,"z":1.65,"w":2.85,"d":3,"kind":"gameRug"},{"id":"2f_tv_unit","label":"壁掛電視＋電視櫃／主機","x":4.02,"z":1.2,"w":0.58,"d":2.85,"kind":"darkTech"},{"id":"2f_posters","label":"電玩海報牆","x":4.85,"z":0.14,"w":1.85,"d":0.3,"kind":"accent"},{"id":"2f_arcade","label":"紫色街機","x":6.95,"z":0.22,"w":0.98,"d":0.95,"kind":"arcade"},{"id":"2f_beanbag_1","label":"懶人沙發 1","x":5.05,"z":2.7,"w":1.12,"d":1.12,"kind":"cushion","shape":"ellipse"},{"id":"2f_beanbag_2","label":"懶人沙發 2","x":6.38,"z":2.7,"w":1.12,"d":1.12,"kind":"cushion","shape":"ellipse"},{"id":"2f_easel","label":"木製畫架","x":8.32,"z":0.72,"w":0.85,"d":0.85,"kind":"wood"},{"id":"2f_stair_open","label":"二樓樓梯口（下 1F）","x":9.25,"z":2.75,"w":1.15,"d":2.45,"kind":"stairs"},{"id":"2f_marumado","label":"大型發光圓窗（丸窓）","x":9.8,"z":0.08,"w":1.85,"d":0.36,"kind":"lantern"},{"id":"2f_low_desk","label":"書房長矮桌＋筆電","x":9.75,"z":0.88,"w":1.95,"d":0.86,"kind":"wood"},{"id":"2f_study_pad_1","label":"書房坐墊 1","x":9.95,"z":1.92,"w":0.72,"d":0.56,"kind":"cushion"},{"id":"2f_study_pad_2","label":"書房坐墊 2","x":10.85,"z":1.92,"w":0.72,"d":0.56,"kind":"cushion"},{"id":"2f_bookshelf","label":"雙座高木書櫃","x":12.42,"z":0.22,"w":0.72,"d":2.45,"kind":"woodDark"},{"id":"2f_side_desk","label":"寬敞寫字書桌椅","x":11.45,"z":3.25,"w":1.55,"d":1.1,"kind":"wood"},{"id":"2f_study_rug","label":"閱讀小地毯","x":8.28,"z":2.75,"w":0.82,"d":1.6,"kind":"cushion"},{"id":"2f_futon_1","label":"床褥 1（米白）","x":13.75,"z":2,"w":0.8,"d":2.35,"kind":"futonCream"},{"id":"2f_futon_2","label":"床褥 2（淡藍）","x":14.65,"z":2,"w":0.8,"d":2.35,"kind":"futonBlue"},{"id":"2f_futon_3","label":"床褥 3（淺綠）","x":15.55,"z":2,"w":0.8,"d":2.35,"kind":"futonGreen"},{"id":"2f_wardrobe","label":"大型木製衣櫃","x":15.48,"z":0.22,"w":1.18,"d":1.18,"kind":"woodDark"},{"id":"2f_bed_side_table","label":"床頭小櫃","x":13.45,"z":0.35,"w":0.62,"d":0.62,"kind":"wood"},{"id":"2f_star_mobile","label":"星形天花掛飾","x":14.1,"z":0.45,"w":1.28,"d":0.65,"kind":"lantern"},{"id":"2f_string_lights","label":"暖光串燈架","x":17,"z":0.14,"w":3,"d":0.3,"kind":"lantern"},{"id":"2f_telescope","label":"天文望遠鏡","x":17.25,"z":1.15,"w":1,"d":1,"kind":"lantern","shape":"ellipse"},{"id":"2f_egg_chair","label":"藤編吊椅","x":18.75,"z":1,"w":1.15,"d":1.18,"kind":"wood","shape":"ellipse"},{"id":"2f_round_table","label":"露台圓茶几","x":17.9,"z":3.25,"w":1.05,"d":1.05,"kind":"woodDark","shape":"ellipse"}],"spots":[{"id":"spot_wagasa_tea_1","label":"露台躺椅1","x":1.05,"z":3.6,"pose":"sit"},{"id":"spot_wagasa_tea_2","label":"露台躺椅2","x":3.22,"z":3.6,"pose":"sit"},{"id":"spot_terrace_brew","label":"茶櫃泡茶","x":1.54,"z":1.15,"pose":"stand"},{"id":"spot_terrace_rail","label":"倚欄賞景","x":2.15,"z":4.78,"pose":"stand"},{"id":"spot_game_1","label":"雙人打電動A","x":5.6,"z":3.25,"pose":"sit"},{"id":"spot_game_2","label":"雙人打電動B","x":6.95,"z":3.25,"pose":"sit"},{"id":"spot_arcade","label":"打復古街機","x":7.45,"z":1.5,"pose":"stand"},{"id":"spot_easel","label":"畫架作畫","x":8.75,"z":1.9,"pose":"stand"},{"id":"spot_study_1","label":"圓窗筆電1","x":10.3,"z":2.2,"pose":"sit"},{"id":"spot_study_2","label":"圓窗筆電2","x":11.2,"z":2.2,"pose":"sit"},{"id":"spot_study_rug","label":"閱讀墊放空","x":8.68,"z":3.55,"pose":"sit"},{"id":"spot_study_desk","label":"書桌寫字","x":12.15,"z":3.05,"pose":"sit"},{"id":"spot_bookshelf","label":"書櫃挑書","x":12.15,"z":1.45,"pose":"patrol"},{"id":"spot_nap_1","label":"床褥1小睡","x":14.15,"z":3.15,"pose":"sleep"},{"id":"spot_nap_2","label":"床褥2小睡","x":15.05,"z":3.15,"pose":"sleep"},{"id":"spot_nap_3","label":"床褥3小睡","x":15.95,"z":3.15,"pose":"sleep"},{"id":"spot_wardrobe","label":"衣櫃挑衣服","x":15.05,"z":1.48,"pose":"stand"},{"id":"spot_stargaze","label":"觀星望遠鏡","x":17.55,"z":2.35,"pose":"stand"},{"id":"spot_egg_chair","label":"藤編吊椅","x":19.32,"z":1.6,"pose":"sit"},{"id":"spot_stargaze_tea","label":"圓几夜聊","x":18.42,"z":3.75,"pose":"sit"},{"id":"spot_stargaze_walk","label":"露台散步","x":18.35,"z":4.72,"pose":"patrol"}],"patrolPaths":[{"id":"study_bookshelf_patrol","label":"書房書櫃挑書巡迴動線","x1":12.15,"z1":0.55,"x2":12.15,"z2":2.45,"mode":"vertical_patrol"},{"id":"stargaze_rail_patrol","label":"觀星露台倚欄散步動線","x1":17.1,"z1":4.72,"x2":19.75,"z2":4.72,"mode":"horizontal_patrol"}]}}};
+    planData = INLINE_PLAN_DATA;
+    renderAll();
+  </script>
+</body>
+</html>
