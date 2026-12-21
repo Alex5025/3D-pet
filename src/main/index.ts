@@ -146,6 +146,8 @@ const ipcOverlay: IpcOverlay = createIpcOverlay({
   get setInputMode() { return windows.setInputMode; },
 });
 const ipcPets: IpcPets = createIpcPets({
+  get modelsDir() { return paths.modelsDir; },
+  get motionFiles() { return motions.motionFiles; },
   get win() { return windows.win; },
   get settingsWin() { return windows.settingsWin; },
   get controlWin() { return windows.controlWin; },
@@ -234,7 +236,6 @@ const ipcControl: IpcControl = createIpcControl({
   get pets() { return characters.pets; },
   get chatQueue() { return chat.chatQueue; },
   get getPet() { return characters.getPet; },
-  get ledgerSummary() { return control.ledgerSummary; },
   get taskLedger() { return control.taskLedger; },
   get chatDispatcher() { return chat.chatDispatcher; },
   get scheduleControlStatus() { return control.scheduleControlStatus; },
@@ -258,6 +259,7 @@ const ipcMenu: IpcMenu = createIpcMenu({
   get restartPet() { return characters.restartPet; },
 });
 const power: Power = createPower({
+  get settingsWin() { return windows.settingsWin; },
   get win() { return windows.win; },
   get pets() { return characters.pets; },
   get dragMonitor() { return drop.dragMonitor; },

@@ -1,7 +1,9 @@
+import { setupModelLibrary } from './modelLibrary';
+import { createSettingsPreview } from './settingsPreview';
 import { isAgentKind } from '../shared/agentEvents';
 import { appDialog } from './appDialog';
 import { DEFAULT_LIGHTING, DEFAULT_SWAY, type Lighting, type Sway } from './viewer';
-import type { AgentKind, AgentModelInfo, PetProfile, PetState, WardrobeItem } from '../preload/index';
+import type { AppearanceChange, AgentKind, AgentModelInfo, PetProfile, PetState, WardrobeItem } from '../preload/index';
 import { groupPetsByWorkspace } from '../shared/petGroups';
 import { setLocale, t, type Locale } from '../shared/i18n';
 import { applyI18nDom } from './i18nDom';
@@ -17,6 +19,141 @@ let sway: Sway = { ...DEFAULT_SWAY };
 let petState: PetState = { ...DEFAULT_STATE };
 let wardrobeStates: Record<string, boolean> = {};
 
+let candidate: { token: string; path: string; ready: boolean } | null = null;
+let savedMaterials: WardrobeItem[] = [];
+let playing: string | null = null;
+function showModel(path?: string): void {
+  el('character-model-name').textContent = path?.split(/[\/]/).filter(Boolean).pop() ?? t('settings.defaultCharacterModel');
+  const field = input('character-model-path');
+  field.value = path ?? t('settings.defaultCharacterModel');
+  field.title = field.value;
+  field.scrollLeft = 0;
+}
+
+function motionStatus(file: string | null, error = false): void {
+  playing = file;
+  el('stop-preview').hidden = !file;
+  for (const button of document.querySelectorAll<HTMLButtonElement>('#idle-motions button')) {
+    button.setAttribute('aria-pressed', String(button.dataset.file === file));
+  }
+  if (error) void appDialog({ message: t('settings.motionFailed'), buttons: [t('settings.ok')], cancelId: 0 });
+}
+
+const preview = createSettingsPreview(el('preview'), el('preview-status'), (token, items) => {
+  if (candidate?.token !== token) return;
+  if (!items) {
+    candidate = null;
+    showModel(selectedProfile()?.vrmPath);
+    renderWardrobe(savedMaterials);
+    render();
+    void appDialog({ message: t('settings.loadFailed'), buttons: [t('settings.ok')], cancelId: 0 });
+    return;
+  }
+  candidate.ready = true;
+  renderWardrobe(items);
+  render();
+}, motionStatus);
+el('stop-preview').addEventListener('click', preview.stop);
+let base: AppearanceChange['base'] | null = null;
+let materials: WardrobeItem[] = [];
+let highlight: string | null = null;
+let saving = false;
+let confirming = false;
+let failed = false;
+
+function resetDraft(profile: PetProfile): void {
+  const { id, characterId, characterRevision, vrmPath } = profile;
+  candidate = null;
+  showModel(vrmPath);
+  sway = { ...DEFAULT_SWAY, ...profile.sway };
+  base = { id, characterId, characterRevision, vrmPath, sway: profile.sway, lighting: profile.lighting, wardrobe: profile.wardrobe };
+  lighting = { ...DEFAULT_LIGHTING, ...profile.lighting };
+  wardrobeStates = { ...profile.wardrobe };
+  highlight = null;
+  failed = false;
+}
+
+function changes(): AppearanceChange | null {
+  if (!base) return null;
+  const saved = { ...DEFAULT_LIGHTING, ...base.lighting };
+  const lightChanged = (Object.keys(saved) as (keyof Lighting)[]).some(k => saved[k] !== lighting[k]);
+  const entries = Object.entries(wardrobeStates).filter(([k, value]) => value !== (base?.wardrobe?.[k] !== false));
+  const savedSway = { ...DEFAULT_SWAY, ...base.sway };
+  const swayChanged = SWAY_KEYS.some(key => savedSway[key] !== sway[key]);
+  if (!candidate && !swayChanged && !lightChanged && !entries.length) return null;
+  return { base, modelToken: candidate?.token, sway: swayChanged ? sway : undefined, lighting: lightChanged ? lighting : undefined, wardrobe: entries.length ? Object.fromEntries(entries) : undefined };
+}
+
+let guarded = false;
+function guardDraft(dirty: boolean): void {
+  if (guarded === dirty) return;
+  guarded = dirty;
+  window.pet.guardAppearance(dirty);
+}
+
+function refreshPreview(): void {
+  const dirty = !!changes();
+  guardDraft(dirty);
+  el('draft-actions').hidden = !dirty;
+  el('draft-message').textContent = t(failed ? 'settings.applyFailed' : 'settings.draft');
+  (el('apply-appearance') as HTMLButtonElement).disabled = !!candidate && !candidate.ready;
+  preview.update({ profile: selectedProfile(), modelToken: candidate?.token, sway, lighting, wardrobe: wardrobeStates, highlight });
+}
+
+function discard(): void {
+  const profile = selectedProfile();
+  if (profile) resetDraft(profile);
+  else {
+    base = null;
+    selectedPetId = profiles[0]?.id ?? '';
+    void loadSelectedPet(true);
+  }
+  renderWardrobe(savedMaterials);
+  render();
+}
+
+async function applyDraft(): Promise<boolean> {
+  const change = changes();
+  if (!change) return true;
+  if (saving || (candidate && !candidate.ready)) return false;
+  saving = true;
+  el('panel').inert = true;
+  try {
+    const result = await window.pet.applyAppearance(change);
+    if (!result || selectedPetId !== result.id) return false;
+    profiles = profiles.map(p => p.id === result.id ? result : p);
+    resetDraft(result);
+    renderWardrobe(materials);
+    return true;
+  } catch {
+    return false;
+  } finally {
+    saving = false;
+    el('panel').inert = false;
+    failed = !!changes();
+    render();
+  }
+}
+
+async function confirmDraft(): Promise<boolean> {
+  if (saving || confirming) return false;
+  if (!changes()) return true;
+  confirming = true;
+  try {
+    const choice = await appDialog({ message: t('settings.confirmDraft'),
+      buttons: [t('quit.cancel'), t('settings.discardDraft'), t('settings.applyContinue')], cancelId: 0 });
+    if (choice === 2) return await applyDraft();
+    if (choice === 1) discard();
+    return choice === 1;
+  } finally { confirming = false; }
+}
+
+el('apply-appearance').addEventListener('click', () => void applyDraft());
+el('cancel-appearance').addEventListener('click', discard);
+window.pet.onSettingsClose(confirmDraft);
+
+window.pet.onModelRequest(async id => id !== selectedPetId || await confirmDraft());
+
 function selectedProfile(): PetProfile | null {
   return profiles.find((profile) => profile.id === selectedPetId) ?? null;
 }
@@ -29,6 +166,15 @@ function activateTab(name: string): void {
   });
   document.querySelectorAll('.tab').forEach((tab) => tab.classList.remove('active'));
   el(`tab-${name}`).classList.add('active');
+  el('settings-content').scrollTop = 0;
+  if (name !== 'appearance' && highlight) {
+    highlight = null;
+    renderWardrobe(materials);
+  }
+  el('character-header').hidden = name !== 'char';
+  if (name !== 'motion' && playing) preview.stop();
+  el('preview').hidden = name === 'project';
+  refreshPreview();
   el('reset').hidden = name === 'project' || name === 'motion'; // 重置只作用於光影/角色參數
 }
 
@@ -73,7 +219,7 @@ personaEl.addEventListener('input', () => void savePersona());
 personaEl.addEventListener('blur', () => void savePersona());
 window.addEventListener('blur', () => void savePersona());
 
-/** 預設姿勢下拉(角色分頁):清單來自 motions/,即選即播(與右鍵選單同一條 main 端邏輯)。 */
+/** 下拉選擇只試播，按下「設為預設」才更新桌寵。 */
 let motionList: string[] | null = null;
 
 async function renderDefaultPose(): Promise<void> {
@@ -87,7 +233,7 @@ async function renderDefaultPose(): Promise<void> {
   select.value = current;
 }
 
-/** 待機動作勾選清單(角色分頁):勾選的動作由 main 以隨機間隔播放;逐寵儲存。 */
+/** 待機動作勾選清單(動作分頁):勾選的動作由 main 以隨機間隔播放;逐寵儲存。 */
 async function renderIdleMotions(): Promise<void> {
   const box = el('idle-motions');
   motionList ??= await window.pet.getMotionList();
@@ -98,7 +244,8 @@ async function renderIdleMotions(): Promise<void> {
     return;
   }
   for (const file of motionList) {
-    const label = document.createElement('label');
+    const label = document.createElement('div');
+    label.className = 'motion-item';
     const checkbox = document.createElement('input');
     checkbox.type = 'checkbox';
     checkbox.checked = selected.has(file);
@@ -111,12 +258,25 @@ async function renderIdleMotions(): Promise<void> {
       profile.idleMotions = [...current]; // 本地同步,連續勾選不被廣播回寫蓋掉
       void window.pet.updatePetMeta(profile.id, { idleMotions: profile.idleMotions });
     });
-    label.append(checkbox, document.createTextNode(file.replace(/\.vrma$/i, '')));
+    const name = file.replace(/\.vrma$/i, '');
+    checkbox.setAttribute('aria-label', name);
+    const play = document.createElement('button');
+    play.dataset.file = file;
+    play.setAttribute('aria-pressed', String(file === playing));
+    play.textContent = '▶ ' + name;
+    play.title = t('settings.tryMotion');
+    play.addEventListener('click', () => void preview.play(file));
+    label.append(checkbox, play);
     box.append(label);
   }
 }
 
-el('default-pose').addEventListener('change', () => {
+function previewPose(): void {
+  void preview.play((el('default-pose') as HTMLSelectElement).value, true);
+}
+el('default-pose').addEventListener('change', previewPose);
+el('preview-pose').addEventListener('click', previewPose);
+el('save-pose').addEventListener('click', () => {
   const profile = selectedProfile();
   if (!profile) return;
   window.pet.setDefaultPose(profile.id, (el('default-pose') as HTMLSelectElement).value || null);
@@ -155,20 +315,27 @@ function renderWorkSettings(): void {
 
 async function loadSelectedPet(notifyMain = true): Promise<void> {
   const profile = selectedProfile();
+  if (!profile || notifyMain) preview.update({ profile: null, sway, lighting, wardrobe: wardrobeStates, highlight: null });
   if (!profile) return;
   if (notifyMain) await window.pet.selectPet(profile.id);
   if (selectedPetId !== profile.id || selectedProfile()?.characterId !== profile.characterId
     || selectedProfile()?.characterRevision !== profile.characterRevision) return;
-  lighting = { ...DEFAULT_LIGHTING, ...(profile.lighting ?? {}) };
-  sway = { ...DEFAULT_SWAY, ...(profile.sway ?? {}) };
+  const switched = base?.id !== profile.id || base.characterId !== profile.characterId
+    || base.characterRevision !== profile.characterRevision || base.vrmPath !== profile.vrmPath;
+  if (switched && !saving) {
+    highlight = null;
+    savedMaterials = [];
+    renderWardrobe([]);
+    if (changes()) failed = true;
+  }
+  if (!changes()) resetDraft(profile);
   petState = { ...DEFAULT_STATE, ...(profile.state ?? {}) };
-  wardrobeStates = { ...(profile.wardrobe ?? {}) };
+
   renderPetSelector();
   renderWorkSettings();
-  el('character-model-name').textContent = profile.vrmPath?.split(/[\\/]/).filter(Boolean).pop() ?? t('settings.defaultCharacterModel');
-  input('character-model-path').value = profile.vrmPath ?? t('settings.defaultCharacterModel');
-  input('character-model-path').title = input('character-model-path').value;
-  input('character-model-path').scrollLeft = 0;
+  showModel(candidate?.path ?? profile.vrmPath);
+  (el('open-models') as HTMLButtonElement).disabled = !profile.enabled || !profile.characterReady;
+  (el('choose-vrm') as HTMLButtonElement).disabled = !profile.enabled && !profile.characterError;
   el('character-load-error').textContent = profile.characterError ? t('settings.loadFailed') : '';
   for (const action of ['import', 'export']) (el(`character-${action}`) as HTMLButtonElement).disabled = !profile.enabled || !profile.characterReady || !!profile.characterError;
   // 打字中(textarea 聚焦)不回寫——存檔廣播回來的 profiles 會蓋掉正在輸入的內容
@@ -186,37 +353,44 @@ async function loadSelectedPet(notifyMain = true): Promise<void> {
   const side = el('origin-yz');
   front.textContent = '🧍‍♀️';
   side.textContent = '🚶‍♀️';
-  const [savedState, savedLighting, savedSway, wardrobe] = await Promise.all([
+  const [savedState, wardrobe] = await Promise.all([
     window.pet.getState(profile.id),
-    window.pet.getLighting(profile.id),
-    window.pet.getSway(profile.id),
     window.pet.getWardrobe(profile.id)
   ]);
   if (selectedPetId !== profile.id || selectedProfile()?.characterId !== profile.characterId
     || selectedProfile()?.characterRevision !== profile.characterRevision) return;
   petState = { ...DEFAULT_STATE, ...(savedState ?? {}) };
-  lighting = { ...DEFAULT_LIGHTING, ...(savedLighting ?? {}) };
-  sway = { ...DEFAULT_SWAY, ...(savedSway ?? {}) };
-  wardrobeStates = { ...wardrobe.states };
-  renderWardrobe(wardrobe.list);
+  savedMaterials = wardrobe.list;
+  if (!candidate) renderWardrobe(savedMaterials);
   render();
 }
 
 function syncProfiles(next: PetProfile[], selectedFromMain: string): void {
   profiles = next;
-  if (!profiles.some((profile) => profile.id === selectedPetId)) selectedPetId = selectedFromMain;
+  if (!profiles.some((profile) => profile.id === selectedPetId)) {
+    if (changes()) {
+      failed = true;
+      refreshPreview();
+      return;
+    }
+    selectedPetId = selectedFromMain;
+  }
   if (!profiles.some((profile) => profile.id === selectedPetId)) selectedPetId = profiles[0]?.id ?? '';
   void loadSelectedPet(false);
 }
 
-(el('pet-select') as HTMLSelectElement).addEventListener('change', (event) => {
+(el('pet-select') as HTMLSelectElement).addEventListener('change', async (event) => {
+  const select = event.currentTarget as HTMLSelectElement;
+  const next = select.value;
+  select.value = selectedPetId;
+  if (next === selectedPetId || !await confirmDraft()) return;
   void savePersona();
-  flushPendingAppearance();
-  selectedPetId = (event.currentTarget as HTMLSelectElement).value;
+  selectedPetId = next;
   void loadSelectedPet(true);
 });
 
 el('add-pet').addEventListener('click', async () => {
+  if (!await confirmDraft()) return;
   const created = await window.pet.createPet();
   selectedPetId = created.id;
   const collection = await window.pet.getPetCollection();
@@ -228,6 +402,7 @@ el('remove-pet').addEventListener('click', async () => {
   const profile = selectedProfile();
   if (!profile || profiles.length <= 1) return;
   if (await appDialog({ message: t('settings.removeConfirm', { name: profile.name }), buttons: [t('quit.cancel'), t('settings.removePet')], cancelId: 0 }) !== 1) return;
+  if (!await confirmDraft()) return;
   if (!await window.pet.removePet(profile.id)) return;
   const collection = await window.pet.getPetCollection();
   selectedPetId = collection.selectedPetId;
@@ -347,8 +522,8 @@ el('new-session').addEventListener('click', () => {
 el('pet-enabled-toggle').addEventListener('click', async () => {
   const profile = selectedProfile();
   if (!profile) return;
+  if (!await confirmDraft()) return;
   await savePersona();
-  flushPendingAppearance();
   await window.pet.updatePetMeta(profile.id, { enabled: profile.enabled === false });
   // 按鈕文字由 onPetProfiles → syncProfiles → renderWorkSettings 自動更新
 });
@@ -356,7 +531,7 @@ el('pet-enabled-toggle').addEventListener('click', async () => {
 el('project-select').addEventListener('change', async () => {
   const profile = selectedProfile();
   if (!profile) return;
-  await savePersona(); flushPendingAppearance();
+  await savePersona();
   await window.pet.selectProject(profile.id, (el('project-select') as HTMLSelectElement).value);
 });
 
@@ -382,7 +557,6 @@ el('change-workspace').addEventListener('click', async () => {
   button.disabled = true;
   try {
     await savePersona();
-    flushPendingAppearance();
     await window.pet.chooseWorkspace(profile.id);
   } finally {
     button.disabled = false;
@@ -390,23 +564,47 @@ el('change-workspace').addEventListener('click', async () => {
 });
 
 /* 角色分頁:選擇 VRM 檔(對話框與載入由 main 處理,同 Tray 選單路徑) */
-el('choose-vrm').addEventListener('click', async () => {
+el('choose-vrm').addEventListener('click', () => void chooseVrm());
+setupModelLibrary(chooseVrm);
+
+async function chooseVrm(modelId?: string) {
+  const id = selectedPetId;
+  if (!await confirmDraft() || selectedPetId !== id) return;
   const profile = selectedProfile();
   if (!profile) return;
   const button = el('choose-vrm') as HTMLButtonElement;
-  button.disabled = true;
+  const library = el('open-models') as HTMLButtonElement;
+  library.disabled = button.disabled = true;
   try {
     await savePersona();
-    flushPendingAppearance();
-    await window.pet.chooseVrmFile(profile.id);
+    if (profile.characterError) {
+      await window.pet.chooseVrmFile(profile.id);
+      return;
+    }
+    if (!profile.enabled || !profile.characterReady) return;
+    const model = await window.pet.pickPreviewModel(profile.id, profile.characterRevision ?? 0, modelId);
+    if (!model || selectedPetId !== profile.id || selectedProfile()?.characterRevision !== profile.characterRevision) return;
+    candidate = { ...model, ready: false };
+    highlight = null;
+    showModel(model.path);
+    renderWardrobe([]);
+    refreshPreview();
+  } catch {
+    await appDialog({ message: t('settings.loadFailed'), buttons: [t('settings.ok')], cancelId: 0 });
   } finally {
     button.disabled = false;
+    library.disabled = !selectedProfile()?.enabled || !selectedProfile()?.characterReady;
   }
-});
+}
 
 window.pet.onPetProfiles(syncProfiles);
-window.pet.onSelectedPet((petId) => {
+window.pet.onSelectedPet(async (petId) => {
   if (!profiles.some((profile) => profile.id === petId)) return;
+  if (petId === selectedPetId || confirming || saving) return;
+  if (!await confirmDraft()) {
+    await window.pet.selectPet(selectedPetId);
+    return;
+  }
   selectedPetId = petId;
   void loadSelectedPet(false);
 });
@@ -424,7 +622,6 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('#ltype button
     if (lighting.type === 'directional' && lighting.directional > DIR_INTENSITY_MAX) {
       lighting.directional = DIR_INTENSITY_MAX;
     }
-    window.pet.setLighting(selectedPetId, lighting);
     render();
   });
 }
@@ -436,48 +633,12 @@ const NEUTRAL_TEMPERATURE = 6500; // 舊設定檔沒有 temperature 欄位時的
 const TEMP_MIRROR = 1800 + 12000; // 位置 ↔ Kelvin 的互轉常數(自身為反函數)
 const mirrorTemp = (value: number): number => TEMP_MIRROR - value;
 const SWAY_KEYS = ['hair', 'cloth', 'chest', 'tail'] as const;
-/* 高頻 IPC 節流(50ms trailing):滑桿/拖曳墊的 input 事件可達 60/s,每發都送會讓
- * renderer 每發跑一次套用(shade 是整棵材質樹 traverse);到期時讀當下值,最終值保證送達。 */
-let lightingSendTimer: number | null = null;
-let pendingLighting: { id: string; characterId?: string; value: Lighting } | null = null;
-function sendLightingThrottled(): void {
-  pendingLighting = { id: selectedPetId, characterId: selectedProfile()?.characterId, value: { ...lighting } };
-  if (lightingSendTimer !== null) return;
-  lightingSendTimer = window.setTimeout(() => {
-    lightingSendTimer = null;
-    const pending = pendingLighting;
-    pendingLighting = null;
-    if (pending && profiles.find((p) => p.id === pending.id)?.characterId === pending.characterId) window.pet.setLighting(pending.id, pending.value, pending.characterId);
-  }, 50);
-}
-let swaySendTimer: number | null = null;
-let pendingSway: { id: string; characterId?: string; value: Sway } | null = null;
-function sendSwayThrottled(): void {
-  pendingSway = { id: selectedPetId, characterId: selectedProfile()?.characterId, value: { ...sway } };
-  if (swaySendTimer !== null) return;
-  swaySendTimer = window.setTimeout(() => {
-    swaySendTimer = null;
-    const pending = pendingSway;
-    pendingSway = null;
-    if (pending && profiles.find((p) => p.id === pending.id)?.characterId === pending.characterId) window.pet.setSway(pending.id, pending.value, pending.characterId);
-  }, 50);
-}
-
-function flushPendingAppearance(): void {
-  if (lightingSendTimer !== null) clearTimeout(lightingSendTimer);
-  if (swaySendTimer !== null) clearTimeout(swaySendTimer);
-  lightingSendTimer = swaySendTimer = null;
-  if (pendingLighting) window.pet.setLighting(pendingLighting.id, pendingLighting.value, pendingLighting.characterId);
-  if (pendingSway) window.pet.setSway(pendingSway.id, pendingSway.value, pendingSway.characterId);
-  pendingLighting = pendingSway = null;
-}
 
 for (const key of LIGHT_KEYS) {
   input(key).addEventListener('input', () => {
     if (!selectedPetId) return;
     const raw = Number(input(key).value);
     lighting[key] = key === 'temperature' ? mirrorTemp(raw) : raw;
-    sendLightingThrottled();
     render();
   });
 }
@@ -485,7 +646,7 @@ for (const key of SWAY_KEYS) {
   input(key).addEventListener('input', () => {
     if (!selectedPetId) return;
     sway[key] = Number(input(key).value);
-    sendSwayThrottled();
+    preview.sampleSway();
     render();
   });
 }
@@ -535,7 +696,6 @@ makePad({
   getHorizontal: () => lighting.x, getVertical: () => lighting.y,
   set: (horizontal, vertical) => {
     lighting.x = horizontal; lighting.y = vertical;
-    sendLightingThrottled();
   }
 });
 makePad({
@@ -543,7 +703,6 @@ makePad({
   getHorizontal: () => lighting.z, getVertical: () => lighting.y,
   set: (horizontal, vertical) => {
     lighting.z = horizontal; lighting.y = vertical;
-    sendLightingThrottled();
   }
 });
 let petStateSendTimer: number | null = null;
@@ -572,30 +731,71 @@ makePad({
 });
 
 /* ---------- 服裝 ---------- */
+function wardrobeLabels(list: WardrobeItem[]): string[] {
+  const names = new Map([
+    ['tops', t('settings.tops')], ['bottoms', t('settings.bottoms')],
+    ['shoes', t('settings.shoes')], ['hair', t('settings.hair')], ['cloth', t('settings.cloth')],
+  ]);
+  const totals = new Map<string, number>();
+  const labels = list.map(({ label }) => {
+    const name = label.replace(/[_\s]+/g, ' ').trim();
+    const part = name.replace(/ \d+$/, '').toLowerCase();
+    const text = names.get(part) ?? (name || label);
+    totals.set(text, (totals.get(text) ?? 0) + 1);
+    return text;
+  });
+  const positions = new Map<string, number>();
+  return labels.map(label => {
+    if (totals.get(label) === 1) return label;
+    const index = (positions.get(label) ?? 0) + 1;
+    positions.set(label, index);
+    return `${label} #${index}`;
+  });
+}
+
 function renderWardrobe(list: WardrobeItem[]): void {
+  materials = list;
   const box = el('wardrobe');
   box.innerHTML = '';
   if (!list.length) {
     box.innerHTML = `<span class="empty">${t('settings.wardrobeEmpty')}</span>`;
     return;
   }
-  for (const item of list) {
-    const label = document.createElement('label');
+  const labels = wardrobeLabels(list);
+  for (const [index, item] of list.entries()) {
+    const label = document.createElement('div');
+    label.className = 'material';
     const checkbox = document.createElement('input');
     checkbox.type = 'checkbox';
+    checkbox.setAttribute('aria-label', labels[index]);
     checkbox.checked = wardrobeStates[item.key] !== false;
     checkbox.addEventListener('change', () => {
       if (!selectedPetId) return;
       wardrobeStates[item.key] = checkbox.checked;
-      window.pet.setWardrobe(selectedPetId, item.key, checkbox.checked);
+      highlight = null;
+      box.querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed', 'false');
+      refreshPreview();
     });
-    label.append(checkbox, document.createTextNode(item.label));
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = labels[index];
+    button.title = item.key;
+    button.setAttribute('aria-pressed', String(highlight === item.key));
+    button.addEventListener('click', () => {
+      highlight = highlight === item.key ? null : item.key;
+      box.querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed', 'false');
+      button.setAttribute('aria-pressed', String(highlight === item.key));
+      refreshPreview();
+    });
+    label.append(checkbox, button);
     box.appendChild(label);
   }
 }
 
 window.pet.onWardrobeList((petId, list) => {
-  if (petId === selectedPetId) renderWardrobe(list);
+  if (petId !== selectedPetId) return;
+  savedMaterials = list;
+  if (!candidate) renderWardrobe(list);
 });
 window.pet.onAvatarIcons((petId, { front, side }) => {
   if (petId !== selectedPetId) return;
@@ -614,6 +814,7 @@ window.pet.onState((petId, state) => {
 /** render 以 rAF 合併:滑桿 input 與 pad pointermove 每發都叫,一幀最多重繪一次面板。 */
 let renderQueued = false;
 function render(): void {
+  guardDraft(!!changes());
   if (renderQueued) return;
   renderQueued = true;
   requestAnimationFrame(() => {
@@ -622,6 +823,7 @@ function render(): void {
   });
 }
 function renderNow(): void {
+  refreshPreview();
   for (const button of document.querySelectorAll<HTMLButtonElement>('#ltype button')) {
     button.classList.toggle('active', button.dataset['t'] === lighting.type);
   }
@@ -659,11 +861,9 @@ function renderNow(): void {
 
 /* 逐區塊還原:調壞了不用全部重來(DESIGN-TODO §2)。 */
 function wardrobeAllOn(): void {
-  for (const key of Object.keys(wardrobeStates)) {
-    if (wardrobeStates[key] === false) window.pet.setWardrobe(selectedPetId, key, true);
-    wardrobeStates[key] = true;
-  }
-  void window.pet.getWardrobe(selectedPetId).then(({ list }) => renderWardrobe(list));
+  highlight = null;
+  for (const item of materials) wardrobeStates[item.key] = true;
+  renderWardrobe(materials);
 }
 function bindSectionReset(id: string, apply: () => void): void {
   el(id).addEventListener('click', () => {
@@ -675,15 +875,12 @@ function bindSectionReset(id: string, apply: () => void): void {
 bindSectionReset('reset-light', () => {
   const { type, ambient, directional, shade, temperature } = DEFAULT_LIGHTING;
   lighting = { ...lighting, type, ambient, directional, shade, temperature };
-  window.pet.setLighting(selectedPetId, lighting);
 });
 bindSectionReset('reset-light-pos', () => {
   lighting = { ...lighting, x: DEFAULT_LIGHTING.x, y: DEFAULT_LIGHTING.y, z: DEFAULT_LIGHTING.z };
-  window.pet.setLighting(selectedPetId, lighting);
 });
 bindSectionReset('reset-sway', () => {
   sway = { ...DEFAULT_SWAY };
-  window.pet.setSway(selectedPetId, sway);
 });
 bindSectionReset('reset-pet-pos', () => {
   petState = { ...DEFAULT_STATE };
@@ -696,8 +893,6 @@ el('reset').addEventListener('click', () => {
   lighting = { ...DEFAULT_LIGHTING };
   sway = { ...DEFAULT_SWAY };
   petState = { ...DEFAULT_STATE };
-  window.pet.setLighting(selectedPetId, lighting);
-  window.pet.setSway(selectedPetId, sway);
   window.pet.setPetState(selectedPetId, petState);
   wardrobeAllOn();
   render();
@@ -708,6 +903,8 @@ window.pet.onLocale((next) => {
   setLocale(next as Locale);
   applyI18nDom();
   refreshCharacterErrors();
+  refreshPreview();
+  renderWardrobe(materials);
   // 動態文字含翻譯的區塊全部重繪;模型清單快取的 label 是舊語言,清掉重抓
   for (const key of Object.keys(modelLists) as AgentKind[]) delete modelLists[key];
   renderPetSelector();
@@ -747,7 +944,7 @@ for (const action of ['import', 'export'] as const) {
     const profile = selectedProfile();
     if (!profile) return;
     await savePersona();
-    flushPendingAppearance();
+    if (action === 'import' && !await confirmDraft()) return;
     const result = await window.pet.characterFile(profile.id, action);
     if (!result.ok && !result.canceled) await appDialog({ message: t('settings.fileFailed'), buttons: [t('settings.ok')], cancelId: 0 });
   });

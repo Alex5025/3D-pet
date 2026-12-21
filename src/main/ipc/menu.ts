@@ -1,3 +1,4 @@
+import type { SettingsTab } from '../../preload/index';
 import { BrowserWindow, Menu, screen } from 'electron';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -12,7 +13,7 @@ export interface IpcMenuDeps {
   readonly petMenu: (requestedId?: string | undefined) => Menu;
   readonly motionFiles: string[];
   readonly motionsDir: () => string;
-  readonly openSettings: (tab?: "light" | "char" | "motion" | "project", petId?: string | undefined) => void;
+  readonly openSettings: (tab?: SettingsTab, petId?: string | undefined) => void;
   readonly openControlPanel: (tab?: "overview" | "sandbox") => void;
   readonly resetState: (petId: string) => void;
   readonly restartPet: (petId: string) => Promise<void>;
@@ -67,7 +68,7 @@ export function createIpcMenu(deps: IpcMenuDeps) {
 
     scope.ipc.on('menu-open-settings', (event, tab: string, petId: string) => {
       if (!deps.win || event.sender !== deps.win.webContents || !deps.pets.has(petId)) return;
-      const valid = tab === 'light' || tab === 'char' || tab === 'motion' || tab === 'project';
+      const valid = tab === 'light' || tab === 'char' || tab === 'appearance' || tab === 'motion' || tab === 'project';
       deps.openSettings(valid ? tab : 'light', petId);
     });
 

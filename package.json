@@ -109,7 +109,8 @@
     "@electron/asar": "^4.3.4",
     "tar": "^8.1.9",
     "app-builder-lib": {
-      "@electron/universal": "^3.0.6",
+      "@electron/universal": "3.0.0",
+      "plist": "5.2.2",
       "minimatch": "^11.0.15",
       "semver": "^7.8.6"
     },

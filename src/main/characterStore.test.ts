@@ -126,6 +126,14 @@ async function run(): Promise<void> {
   localStore.update(id, { ...localStore.get(id)!.parameters, persona: '本地不同個性' });
   assert.throws(() => localStore.flush(), /同一欄位/);
   assert.deepEqual(readFileSync(verified.filePath), beforeConflict);
+  const staleAppearance = new CharacterStore(mergePath);
+  staleAppearance.loadForWake();
+  verified.resolve(model, hash, verified.get(id)!.parameters, true, id);
+  verified.flush();
+  staleAppearance.update(id, { ...staleAppearance.get(id)!.parameters, wardrobe: { coat: true } });
+  assert.throws(() => staleAppearance.flush(), /模型已更換/);
+  verified.loadForWake();
+  assert.equal(verified.get(id)!.parameters.wardrobe!.coat, false);
   // 正常啟動不讀角色檔；即使壞掉仍可取得本地專案清單，喚醒才回報錯誤。
   const databaseBackup = readFileSync(storeB.filePath);
   writeFileSync(storeB.filePath, 'not a database');

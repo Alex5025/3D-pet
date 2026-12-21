@@ -240,7 +240,16 @@ export class CharacterStore {
     }));
     const insert = db.prepare(`INSERT INTO ${schema}.characters VALUES (?,?) ON CONFLICT(id) DO UPDATE SET document=excluded.document`);
     for (const [id, local] of this.documents) {
-      const merged = mergeChanges(this.baseline.get(id), local, disk.get(id), id);
+      const base = this.baseline.get(id);
+      const current = disk.get(id);
+      if (base && current && (base.modelHash !== current.modelHash || base.vrmPath !== current.vrmPath)
+        && (base.modelHash !== local.modelHash || base.vrmPath !== local.vrmPath
+          || JSON.stringify(base.parameters.sway) !== JSON.stringify(local.parameters.sway)
+          || JSON.stringify(base.parameters.lighting) !== JSON.stringify(local.parameters.lighting)
+          || JSON.stringify(base.parameters.wardrobe) !== JSON.stringify(local.parameters.wardrobe))) {
+        throw new Error('共用角色模型已更換，未覆寫外觀');
+      }
+      const merged = mergeChanges(base, local, current, id);
       if (merged === undefined || merged === disk.get(id)) continue;
       const document = parseStoredCharacter(merged);
       if (insert.run(id, JSON.stringify(document)).changes !== 1) throw new Error('角色寫入失敗');

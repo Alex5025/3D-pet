@@ -4,6 +4,10 @@
     "name": "agent-models"
   },
   {
+    "kind": "handle",
+    "name": "apply-appearance"
+  },
+  {
     "kind": "on",
     "name": "avatar-icons"
   },
@@ -97,7 +101,19 @@
   },
   {
     "kind": "handle",
+    "name": "get-model-thumbnail"
+  },
+  {
+    "kind": "handle",
     "name": "get-pet-collection"
+  },
+  {
+    "kind": "handle",
+    "name": "get-preview-motion"
+  },
+  {
+    "kind": "handle",
+    "name": "get-settings-preview-vrm"
   },
   {
     "kind": "handle",
@@ -105,11 +121,11 @@
   },
   {
     "kind": "handle",
-    "name": "get-sway"
+    "name": "get-wardrobe"
   },
   {
     "kind": "handle",
-    "name": "get-wardrobe"
+    "name": "list-library-models"
   },
   {
     "kind": "handle",
@@ -172,6 +188,10 @@
     "name": "pet-rects"
   },
   {
+    "kind": "handle",
+    "name": "pick-preview-model"
+  },
+  {
     "kind": "on",
     "name": "ref-files-add"
   },
@@ -190,6 +210,10 @@
   {
     "kind": "handle",
     "name": "sandbox-settings-set"
+  },
+  {
+    "kind": "handle",
+    "name": "save-model-thumbnail"
   },
   {
     "kind": "on",
@@ -217,19 +241,7 @@
   },
   {
     "kind": "on",
-    "name": "set-lighting"
-  },
-  {
-    "kind": "on",
     "name": "set-state"
-  },
-  {
-    "kind": "on",
-    "name": "set-sway"
-  },
-  {
-    "kind": "on",
-    "name": "set-wardrobe"
   },
   {
     "kind": "on",

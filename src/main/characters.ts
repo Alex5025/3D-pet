@@ -244,17 +244,22 @@ export function createCharacters(deps: CharactersDeps) {
     return pets.get(id ?? registry.selectedPetId) ?? null;
   }
 
-  function updatePet(id: string, patch: Partial<PetProfile>): PetProfile | null {
+  function updatePet(id: string, patch: Partial<PetProfile>, model?: { path: string; hash: string }): PetProfile | null {
     const profile = pets.get(id);
     if (!profile) return null;
     if (!profile.characterLoaded && Object.keys(patch).some((key) => key !== 'enabled')) return profile;
     if (patch.enabled === true && !profile.characterReady) return profile;
-    if (CHARACTER_KEYS.some((key) => key in patch)) {
+    if (model && (!profile.characterId || !profile.characterLoaded || !profile.enabled || !profile.characterReady)) return null;
+    if (model || CHARACTER_KEYS.some((key) => key in patch)) {
       if (!profile.enabled || !profile.characterReady) return profile;
       try {
         const parameters = characterParameters({ ...(characters.get(id)?.parameters ?? profile), ...patch });
+        if (model) {
+          const doc = characters.resolve(model.path, model.hash, parameters, true, id);
+          patch = { ...patch, vrmPath: doc.vrmPath, characterRevision: (profile.characterRevision ?? 0) + 1 };
+        }
         if (profile.characterId) characters.update(profile.characterId, parameters);
-      } catch (error) { reportStorageError(error); return profile; }
+      } catch (error) { reportStorageError(error); return null; }
     }
     if (patch.agent) {
       const project = projectFor(profile);
@@ -262,6 +267,11 @@ export function createCharacters(deps: CharactersDeps) {
     }
     Object.assign(profile, patch, { id: profile.id });
     if (!persistConfigSync()) return null;
+    if (model) {
+      releasePetCaches(id);
+      deps.scheduleIdleMotion(id);
+      sendPetProfiles();
+    }
     // 休息後立即停止派工，session 由 setPetEnabled 等待關閉。
     if (patch.enabled === false) {
       releasePetCaches(id);
@@ -373,7 +383,37 @@ export function createCharacters(deps: CharactersDeps) {
     // 完整設定由 profile 廣播套用；模型由 renderer 依角色版本重建，避免兩次載入競態。
   }
 
+  // 拖放與系統匣的路徑留在主程序。先讓設定面板處理草稿，再取得角色寫入鎖。
+  async function confirmModelChange(petId: string): Promise<boolean> {
+    const panel = deps.settingsWin;
+    if (!panel || panel.isDestroyed()) return true;
+    panel.show();
+    panel.focus();
+    const contents = panel.webContents;
+    const reply = 'model-change-' + randomUUID();
+    return new Promise(resolve => {
+      const finish = (approved: boolean): void => {
+        contents.ipc.removeListener(reply, answer);
+        panel.removeListener('closed', cancel);
+        contents.removeListener('render-process-gone', cancel);
+        contents.removeListener('did-start-loading', cancel);
+        resolve(approved);
+      };
+      const cancel = () => finish(false);
+      const answer = (event: Electron.IpcMainEvent, ok: boolean) => finish(event.senderFrame === contents.mainFrame && ok === true);
+      panel.once('closed', cancel);
+      contents.once('render-process-gone', cancel);
+      contents.once('did-start-loading', cancel);
+      contents.ipc.once(reply, answer);
+      contents.send('confirm-model-change', petId, reply);
+    });
+  }
+
   async function pushVrm(petId: string, path: string): Promise<void> {
+    if (await confirmModelChange(petId)) await replaceModel(petId, path);
+  }
+
+  async function replaceModel(petId: string, path: string): Promise<void> {
     await serializeCharacter(async () => {
       const profile = getPet(petId);
       if (!profile) return;
@@ -404,6 +444,7 @@ export function createCharacters(deps: CharactersDeps) {
   }
 
   async function chooseVrm(petId: string, parent?: BrowserWindow): Promise<void> {
+    if (!parent && !await confirmModelChange(petId)) return;
     app.focus({ steal: true });
     const options: Electron.OpenDialogOptions = {
       defaultPath: deps.modelsDir(),
@@ -415,7 +456,7 @@ export function createCharacters(deps: CharactersDeps) {
     const result = parent
       ? await dialog.showOpenDialog(parent, options)
       : await dialog.showOpenDialog(options);
-    if (!result.canceled && result.filePaths[0]) await pushVrm(petId, result.filePaths[0]);
+    if (!result.canceled && result.filePaths[0]) await replaceModel(petId, result.filePaths[0]);
   }
 
   async function chooseWorkspace(petId: string, parent?: BrowserWindow): Promise<string | null> {

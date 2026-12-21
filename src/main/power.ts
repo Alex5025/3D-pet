@@ -4,6 +4,7 @@ import { createResourceScope } from './resourceScope';
 import type { PetProfile } from './runtimeTypes';
 
 export interface PowerDeps {
+  readonly settingsWin: BrowserWindow | null;
   readonly win: BrowserWindow | null;
   readonly pets: Map<string, PetProfile>;
   readonly dragMonitor: DragMonitor | null;
@@ -103,6 +104,7 @@ export function createPower(deps: PowerDeps) {
     powerTier = next;
     console.log(`[power] 功率檔位 → ${next}(battery=${onBattery} thermal=${thermal} screenOff=${screenOff})`);
     deps.win?.webContents.send('power-profile-apply', currentProfilePayload());
+    deps.settingsWin?.webContents.send('power-profile-apply', currentProfilePayload());
     refreshCursorPoll();
   }
 

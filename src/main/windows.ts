@@ -1,3 +1,4 @@
+import type { SettingsTab } from '../preload/index';
 import { BrowserWindow, app, screen } from 'electron';
 import { join } from 'node:path';
 import { t } from '../shared/i18n';
@@ -18,6 +19,7 @@ export function createWindows(deps: WindowsDeps) {
   let win: BrowserWindow | null = null;
 
   let settingsWin: BrowserWindow | null = null;
+  let pendingControl: 'overview' | 'sandbox' | undefined;
 
   let controlWin: BrowserWindow | null = null;
 
@@ -29,7 +31,7 @@ export function createWindows(deps: WindowsDeps) {
     win?.setIgnoreMouseEvents(!(overlayInteractive || overlayInputMode), { forward: true });
   }
 
-  function openSettings(tab: 'light' | 'char' | 'motion' | 'project' = 'light', petId?: string): void {
+  function openSettings(tab: SettingsTab = 'light', petId?: string): void {
     if (petId) deps.selectPet(petId);
     // 設定與中控共用管理用途；切換時關閉另一扇，避免兩邊同時佔用桌面。
     if (controlWin && !controlWin.isDestroyed()) controlWin.close();
@@ -42,7 +44,7 @@ export function createWindows(deps: WindowsDeps) {
     }
     settingsWin = new BrowserWindow({
       width: 480,
-      height: 820,
+      height: Math.min(960, screen.getPrimaryDisplay().workArea.height),
       resizable: false,
       minimizable: false,
       maximizable: false,
@@ -55,7 +57,29 @@ export function createWindows(deps: WindowsDeps) {
         nodeIntegration: false
       }
     });
-    settingsWin.on('closed', () => (settingsWin = null));
+    const panel = settingsWin;
+    let guarded = false;
+    panel.webContents.ipc.on('appearance-guard', (event, enabled: boolean) => {
+      if (event.senderFrame === panel.webContents.mainFrame) guarded = enabled === true;
+    });
+    panel.webContents.ipc.on('settings-close-result', (event, approved: boolean) => {
+      if (event.senderFrame !== panel.webContents.mainFrame) return;
+      if (!approved) { pendingControl = undefined; return; }
+      guarded = false;
+      panel.close();
+    });
+    panel.on('close', event => {
+      if (!guarded || panel.webContents.isCrashed()) return;
+      event.preventDefault();
+      panel.webContents.send('confirm-settings-close');
+      panel.focus();
+    });
+    panel.on('closed', () => {
+      settingsWin = null;
+      const tab = pendingControl;
+      pendingControl = undefined;
+      if (tab && !scope.disposed) openControlPanel(tab);
+    });
     const dev = !app.isPackaged && process.env['ELECTRON_RENDERER_URL'];
     if (dev) settingsWin.loadURL(`${dev}/settings.html?tab=${tab}`);
     else settingsWin.loadFile(join(__dirname, '../renderer/settings.html'), { query: { tab } });
@@ -65,7 +89,11 @@ export function createWindows(deps: WindowsDeps) {
   /** 中控面板:多寵狀態總覽、指派任務(綁定/公用池)、佇列撤單、審批代答、沙盒設定分頁、系統操作。
    *  (獨立沙盒視窗已廢棄:沙盒設定併入中控的「沙盒設定」分頁,高風險讀寫通道仍限中控 sender。) */
   function openControlPanel(tab: 'overview' | 'sandbox' = 'overview'): void {
-    if (settingsWin && !settingsWin.isDestroyed()) settingsWin.close();
+    if (settingsWin && !settingsWin.isDestroyed()) {
+      pendingControl = tab;
+      settingsWin.close();
+      return;
+    }
     if (controlWin && !controlWin.isDestroyed()) {
       controlWin.webContents.send('switch-tab', tab);
       controlWin.show();

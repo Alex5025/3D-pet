@@ -49,6 +49,8 @@ try {
         await window.loadFile(${JSON.stringify(join(scratch, 'index.html'))});
         await run("document.querySelector('.bubble-capture').click()");
         await run("bubble.input.value='下一個問題'; bubble.beginTurn('看看我的螢幕'); bubble.setScreenPreview(fixture); bubble.appendText('我看到了紅色長方形與藍色圓形。'); bubble.endTurn(true)");
+        // appendText 會在下一幀批次繪製，等這一幀完成再驗證歷史切換後的回覆。
+        await run("new Promise(resolve => requestAnimationFrame(() => resolve(true)))");
         const key = (key, shiftKey = true, isComposing = false) => run(
           "bubble.input.dispatchEvent(new KeyboardEvent('keydown'," + JSON.stringify({ key, shiftKey, isComposing, cancelable: true }) + "))");
         const reading = () => run("bubble.element.classList.contains('reading-history')");

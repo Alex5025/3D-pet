@@ -34,7 +34,7 @@ export const app = Object.assign(new EventEmitter(), {
   focus() {}, getLocale: () => 'zh-TW', getPath: () => ${JSON.stringify(scratch)}, getAppPath: () => ${JSON.stringify(scratch)}, isPackaged: false,
 });
 export const screen = Object.assign(new EventEmitter(), {
-  getPrimaryDisplay: () => ({ bounds: { x: 0, y: 0, width: 800, height: 600 } }),
+  getPrimaryDisplay: () => ({ bounds: { x: 0, y: 0, width: 800, height: 600 }, workArea: { x: 0, y: 0, width: 800, height: 560 } }),
   getCursorScreenPoint: () => ({ x: 10, y: 20 }),
 });
 export const powerMonitor = Object.assign(new EventEmitter(), {
@@ -45,13 +45,17 @@ export class BrowserWindow extends EventEmitter {
   constructor(options) {
     super(); this.options = options; this.destroyed = false; this.bounds = options;
     this.webContents = Object.assign(new EventEmitter(), {
-      mainFrame: {}, setWindowOpenHandler() {},
+      ipc: new EventEmitter(), isCrashed: () => false, mainFrame: {}, setWindowOpenHandler() {},
       send: (...args) => this.sent.push(args), reload: () => { this.reloaded = true; },
     });
     this.sent = []; BrowserWindow.instances.push(this);
   }
   isDestroyed() { return this.destroyed; }
-  close() { this.destroy(); }
+  close() {
+    let cancelled = false;
+    this.emit('close', { preventDefault() { cancelled = true; } });
+    if (!cancelled) this.destroy();
+  }
   destroy() { if (!this.destroyed) { this.destroyed = true; this.emit('closed'); } }
   focus() {} show() {} showInactive() { this.shownInactive = true; } setTitle() {} setAlwaysOnTop() {} setVisibleOnAllWorkspaces(value) { this.allSpaces = value; }
   setFocusable(value) { this.focusable = value; }
@@ -145,15 +149,17 @@ try {
     const chatQueue = api.createChatQueue();
     const taskLedger = new Map();
     const ipc = api.createIpcControl({
-      controlWin, chatQueue, taskLedger, ledgerSummary: text => text,
+      controlWin, chatQueue, taskLedger,
       pets: new Map([['fox', { projects: [{ workspacePath: native }] }]]),
       chatDispatcher: { dispatchAll() {} },
     });
     ipc.start();
     try {
-      const publish = path => api.ipcMain.handlers.get('control-enqueue')({ sender: controlWin.webContents }, 'test', undefined, path);
+      const taskText = '模型載入與光影'.repeat(30);
+      const publish = path => api.ipcMain.handlers.get('control-enqueue')({ sender: controlWin.webContents }, taskText, undefined, path);
       assert.equal(publish('C:/Users/tester/unknown').queued, false);
       assert.equal(publish('C:/Users/tester/project').queued, true);
+      assert.equal([...taskLedger.values()][0].text, taskText);
       assert.equal([...taskLedger.values()][0].workspacePath, native);
       assert.equal(chatQueue.claimUnbound('cat', other), undefined);
       assert.equal(chatQueue.claimUnbound('fox', other, [native])?.workspacePath, native);
@@ -195,8 +201,17 @@ try {
   await writeFile(join(sharedMotions, 'default.vrma'), poseData);
   activePet.defaultPose = 'default.vrma';
   const petWindow = { webContents: {} };
+  const previewWindow = { webContents: { mainFrame: {} } };
+  const previewModel = join(scratch, 'preview.vrm');
+  const previewBytes = Buffer.from('預覽模型');
+  await writeFile(previewModel, previewBytes);
+  Object.assign(activePet, { enabled: true, characterReady: true, characterRevision: 1, vrmPath: previewModel });
   const changes = [];
   const petIpc = api.createIpcPets(new Proxy({
+    serializeCharacter: operation => operation(),
+    motionFiles: ['default.vrma'], modelsDir: () => scratch,
+    wardrobeLists: new Map([['fox', [{ key: 'coat', label: '外套' }]]]),
+    settingsWin: previewWindow, registry: { selectedPetId: 'fox' },
     win: petWindow, getPet: () => activePet, motionsDir: () => sharedMotions,
     updatePet: (_id, patch) => { Object.assign(activePet, patch); changes.push('saved'); return activePet; },
     sendPetProfiles: () => changes.push('broadcast'),
@@ -209,6 +224,48 @@ try {
   const readPose = api.ipcMain.handlers.get('get-default-pose');
   petWindow.webContents.mainFrame = {};
   const poseEvent = { sender: petWindow.webContents, senderFrame: petWindow.webContents.mainFrame };
+  const previewEvent = { sender: previewWindow.webContents, senderFrame: previewWindow.webContents.mainFrame };
+  const listLibraryModels = api.ipcMain.handlers.get('list-library-models');
+  const thumbnail = api.ipcMain.handlers.get('get-model-thumbnail');
+  const saveThumbnail = api.ipcMain.handlers.get('save-model-thumbnail');
+  const pickModel = api.ipcMain.handlers.get('pick-preview-model');
+  const nestedModel = join(sharedMotions, 'preview.vrm');
+  await writeFile(nestedModel, previewBytes);
+  assert.deepEqual(await listLibraryModels(poseEvent), []);
+  assert.deepEqual(await listLibraryModels({ ...previewEvent, senderFrame: {} }), []);
+  const rows = (await listLibraryModels(previewEvent)).filter(item => item.name === 'preview.vrm');
+  assert.deepEqual(rows.map(item => item.folder).sort(), ['', 'shared-motions']);
+  const nestedId = rows.find(item => item.folder).id;
+  assert.equal(await thumbnail(poseEvent, nestedId, true), null);
+  assert.equal(await thumbnail(previewEvent, nestedModel, true), null);
+  assert.equal(await thumbnail(previewEvent, nestedId, false), null, '損壞的模型不提供縮圖');
+  assert.equal(await saveThumbnail(previewEvent, nestedId, 'invalid'), false);
+  await assert.rejects(pickModel(previewEvent, 'fox', 1, nestedModel), /IPC_REQUEST_FAILED/);
+  await writeFile(nestedModel, '替換原檔');
+  assert.equal(await thumbnail(previewEvent, nestedId, true), null);
+  await assert.rejects(pickModel(previewEvent, 'fox', 1, nestedId), /IPC_REQUEST_FAILED/);
+  await rm(nestedModel);
+  const previewMotion = api.ipcMain.handlers.get('get-preview-motion');
+  assert.deepEqual(await previewMotion(previewEvent, 'default.vrma'), poseData);
+  assert.equal(await previewMotion(poseEvent, 'default.vrma'), null);
+  assert.equal(await previewMotion({ ...previewEvent, senderFrame: {} }, 'default.vrma'), null);
+  assert.equal(await previewMotion(previewEvent, '../default.vrma'), null);
+  await writeFile(join(sharedMotions, 'unlisted.vrma'), poseData);
+  assert.equal(await previewMotion(previewEvent, 'unlisted.vrma'), null);
+  const readPreview = api.ipcMain.handlers.get('get-settings-preview-vrm');
+  assert.equal(await readPreview(previewEvent, 'fox', 1, 'unissued'), null);
+  assert.equal(await readPreview(poseEvent, 'fox', 1), null);
+  assert.equal(await readPreview({ ...previewEvent, senderFrame: {} }, 'fox', 1), null);
+  assert.equal(await readPreview(previewEvent, 'other', 1), null);
+  assert.equal(await readPreview(previewEvent, 'fox', 0), null);
+  assert.equal(await api.ipcMain.handlers.get('get-boot-vrm')(previewEvent, 'fox'), null);
+  const stale = readPreview(previewEvent, 'fox', 1);
+  activePet.characterRevision++;
+  assert.equal(await stale, null, '換模後不可回傳舊請求的資料');
+  assert.deepEqual(await readPreview(previewEvent, 'fox', 2), previewBytes);
+  activePet.enabled = false;
+  assert.equal(await readPreview(previewEvent, 'fox', 2), null);
+  activePet.enabled = true;
   assert.equal(await readPose({ ...poseEvent, senderFrame: {} }, 'fox'), null);
   assert.deepEqual(await readPose(poseEvent, 'fox'), poseData, '啟動姿勢必須讀共用動作目錄，不依賴 worktree 資料目錄');
   activePet.defaultPose = undefined;
@@ -225,6 +282,26 @@ try {
   changes.length = 0;
   await api.ipcMain.handlers.get('update-pet-meta')({ sender: petWindow.webContents }, 'fox', { agent: { ...activePet.agent } });
   assert.deepEqual(changes, ['saved', 'broadcast'], '重選相同設定不中斷');
+  changes.length = 0;
+  activePet.characterId = 'fox';
+  petWindow.webContents.send = channel => changes.push(channel);
+  const apply = api.ipcMain.handlers.get('apply-appearance');
+  const draft = {
+    base: { id: 'fox', characterId: 'fox', vrmPath: previewModel, characterRevision: 2 },
+    lighting: { type: 'directional', ambient: 1, directional: 2, x: 0, y: 1, z: 2, shade: 0.3, temperature: 6500 },
+    wardrobe: { coat: false }, sway: { hair: 1.5, cloth: 1, chest: 1, tail: 1 },
+  };
+  assert.equal(await apply(poseEvent, draft), null);
+  assert.equal(await apply(previewEvent, { ...draft, modelToken: crypto.randomUUID() }), null);
+  assert.equal(await apply(previewEvent, { ...draft, sway: { ...draft.sway, hair: 3 } }), null);
+  assert.equal(await apply({ ...previewEvent, senderFrame: {} }, draft), null);
+  assert.equal(await apply(previewEvent, { ...draft, base: { ...draft.base, characterRevision: 1 } }), null);
+  assert.equal(await apply(previewEvent, { ...draft, wardrobe: { unknown: false } }), null);
+  assert.equal(await apply(previewEvent, { ...draft, lighting: { ...draft.lighting, shade: NaN } }), null);
+  assert.deepEqual(changes, []);
+  assert.equal((await apply(previewEvent, draft)).wardrobe.coat, false);
+  assert.deepEqual(changes, ['saved', 'apply-sway', 'apply-lighting', 'apply-wardrobe']);
+  assert.equal(await apply(previewEvent, draft), null, '不接受已過期的外觀草稿');
   petIpc.dispose();
   const registry = { selectedPetId: 'fox' };
   const windows = api.createWindows({ registry, selectPet() {} });
@@ -272,11 +349,20 @@ try {
   assert.deepEqual(calls.pop(), ['fox', undefined], '疊層不作為 sheet 父窗');
   windows.openSettings('char', 'fox');
   const first = windows.settingsWin;
+  assert.equal(first.options.height, 560, '設定視窗不得超過可用螢幕高度');
   await choose({ sender: first.webContents }, 'fox');
   assert.deepEqual(calls.pop(), ['fox', first]);
   await choose({ sender: overlay.webContents }, 'fox');
   assert.deepEqual(calls.pop(), ['fox', undefined]);
+  const sender = { senderFrame: first.webContents.mainFrame };
+  first.webContents.ipc.emit('appearance-guard', sender, true);
   windows.openControlPanel();
+  assert.equal(first.isDestroyed(), false);
+  assert.equal(windows.controlWin, null);
+  first.webContents.ipc.emit('settings-close-result', sender, false);
+  assert.equal(first.isDestroyed(), false);
+  windows.openControlPanel();
+  first.webContents.ipc.emit('settings-close-result', sender, true);
   assert.equal(first.isDestroyed(), true);
   assert.equal(windows.settingsWin, null);
   await choose({ sender: first.webContents }, 'fox');
@@ -354,7 +440,11 @@ try {
 
   const powerWindow = new api.BrowserWindow({ x: 0, y: 0, width: 800, height: 600 });
   for (let run = 0; run < 2; run++) {
-    const power = api.createPower({ win: powerWindow, pets: new Map([['fox', { enabled: true }]]), dragMonitor: null });
+    const pauses = [];
+    const settingsWin = { webContents: { send: (channel, profile) => {
+      if (channel === 'power-profile-apply') pauses.push(profile.paused);
+    } } };
+    const power = api.createPower({ win: powerWindow, settingsWin, pets: new Map([['fox', { enabled: true }]]), dragMonitor: null });
     await power.start(); await power.start();
     assert.equal(api.screen.listenerCount('display-added'), 1);
     assert.equal(api.powerMonitor.listenerCount('suspend'), 1);
@@ -362,6 +452,7 @@ try {
     assert.equal(power.isIdleMotionPaused(), true);
     api.powerMonitor.emit('resume');
     assert.equal(power.isIdleMotionPaused(), false);
+    assert.deepEqual(pauses.slice(-2), [true, false], '設定預覽須同步休眠與喚醒');
     power.dispose(); power.dispose();
     assert.equal(api.screen.eventNames().length, 0);
     assert.equal(api.powerMonitor.eventNames().length, 0);
