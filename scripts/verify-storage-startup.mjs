@@ -44,7 +44,7 @@ async function timed(operation, describe) {
   } finally { clearTimeout(timer); }
 }
 
-let child, socket;
+let child, socket, debugPort;
 async function launch(args = []) {
   let port;
   let errors = '';
@@ -61,7 +61,11 @@ async function launch(args = []) {
     if (!target) await sleep(100);
   }
   if (!target) throw new Error(`啟動逾時：${errors}`);
-  const connection = socket = new WebSocket(target.webSocketDebuggerUrl);
+  debugPort = port;
+  socket = new WebSocket(target.webSocketDebuggerUrl);
+  return connectPage(socket, deadline);
+}
+async function connectPage(connection, deadline) {
   let seq = 0;
   const pending = new Map();
   const disconnect = event => {
@@ -91,6 +95,34 @@ async function launch(args = []) {
   };
   while (!(await evaluate('typeof window.pet !== "undefined"'))) { if (Date.now() > deadline) throw Error('preload 逾時'); await sleep(100); }
   return evaluate;
+}
+async function verifyPetHouse(overlay) {
+  const deadline = Date.now() + 25000;
+  let target;
+  while (!target && Date.now() < deadline) {
+    const targets = await (await fetch(`http://127.0.0.1:${debugPort}/json`)).json();
+    target = targets.find(t => /petHouse\.html/.test(t.url));
+    if (!target) await sleep(100);
+  }
+  assert.ok(target, '應建立桌寵小屋視窗');
+  const connection = new WebSocket(target.webSocketDebuggerUrl);
+  try {
+    const house = await connectPage(connection, deadline);
+    while (!(await house('!!document.querySelector("canvas")'))) {
+      if (Date.now() > deadline) throw Error('小屋畫布初始化逾時');
+      await sleep(100);
+    }
+    await house('window.pet.onHouseRoster(ids => { window.roster = ids; }); true');
+    for (const enabled of [false, true]) {
+      const expected = enabled ? [] : ['storage-test'];
+      const pet = await overlay(`window.pet.updatePetMeta("storage-test", { enabled: ${enabled} })`);
+      assert.equal(pet.enabled, enabled);
+      const until = Date.now() + 10000;
+      while (await house('window.roster?.length') !== expected.length && Date.now() < until) await sleep(100);
+      assert.deepEqual(await house('window.roster'), expected);
+      assert.equal(await house('window.pet.getHouseModel("storage-test").then(m => !!m?.bytes.byteLength)'), !enabled);
+    }
+  } finally { connection.close(); }
 }
 async function quit(evaluate) {
   const controller = new AbortController();
@@ -186,10 +218,11 @@ try {
   assert.equal((await evaluate('window.pet.getPetCollection()')).pets[0].agent.effort, 'high');
   assert.equal(Number(readFileSync(join(dataDir, 'instances/pet-system.pid'), 'utf8')), child.pid);
   for (const dir of ['Cache', 'logs', 'temp']) assert.ok(existsSync(join(dataDir, 'instances', dir)));
+  if (['darwin', 'win32'].includes(process.platform)) await verifyPetHouse(evaluate);
   await quit(evaluate);
   assert.equal(readFileSync(join(root, '3D-pet/instances/pet-system.pid'), 'utf8'), previousPid);
   assert.equal(YAML.parse(readFileSync(external, 'utf8')).dataDir, dataDir);
-  console.log('通過：真實主程序啟動、舊資料遷移、IPC 對話與設定寫入、正常結束、刪除快取後重啟回填');
+  console.log('通過：真實主程序啟動、小屋休眠與喚醒、舊資料遷移、IPC 對話與設定寫入、正常結束、刪除快取後重啟回填');
 } finally {
   socket?.close(); child?.kill('SIGKILL');
   rmSync(root, { recursive: true, force: true });

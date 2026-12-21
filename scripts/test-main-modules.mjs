@@ -45,6 +45,7 @@ export class BrowserWindow extends EventEmitter {
   constructor(options) {
     super(); this.options = options; this.destroyed = false; this.bounds = options;
     this.webContents = Object.assign(new EventEmitter(), {
+      mainFrame: {}, setWindowOpenHandler() {},
       send: (...args) => this.sent.push(args), reload: () => { this.reloaded = true; },
     });
     this.sent = []; BrowserWindow.instances.push(this);
@@ -52,7 +53,7 @@ export class BrowserWindow extends EventEmitter {
   isDestroyed() { return this.destroyed; }
   close() { this.destroy(); }
   destroy() { if (!this.destroyed) { this.destroyed = true; this.emit('closed'); } }
-  focus() {} show() {} showInactive() {} setTitle() {} setAlwaysOnTop() {} setVisibleOnAllWorkspaces() {}
+  focus() {} show() {} showInactive() { this.shownInactive = true; } setTitle() {} setAlwaysOnTop() {} setVisibleOnAllWorkspaces(value) { this.allSpaces = value; }
   setFocusable(value) { this.focusable = value; }
   setIgnoreMouseEvents(value) { this.ignoreMouse = value; }
   getBounds() { return this.bounds; } setBounds(bounds) { this.bounds = bounds; }
@@ -66,7 +67,7 @@ export const Menu = {};
 export const nativeImage = {};
 export class Tray {}
 `;
-const modules = ['modelFile', 'runtimeStorage', 'diagnostics', 'windows', 'resourceScope', 'power', 'lifecycle', 'motions', 'characters', 'drop', 'chatQueue', 'historyStore', 'characterStore'];
+const modules = ['petHouse', 'modelFile', 'runtimeStorage', 'diagnostics', 'windows', 'resourceScope', 'power', 'lifecycle', 'motions', 'characters', 'drop', 'chatQueue', 'historyStore', 'characterStore'];
 const ipcNames = ['overlay', 'pets', 'references', 'chat', 'settings', 'control', 'menu'];
 const entry = [...modules.map(n => `export * from './src/main/${n}';`), ...ipcNames.map(n => `export * from './src/main/ipc/${n}';`), `export * from 'electron';`].join('\n');
 try {
@@ -463,6 +464,56 @@ try {
   assert.equal(characterService.storageError, '');
   inspector.close(); history.close();
   characterService.dispose();
+
+  for (const platform of ['win32', 'darwin']) {
+    let workArea = { x: 0, y: 0, width: 1920, height: 1040 };
+    api.screen.getPrimaryDisplay = () => ({ workArea });
+    const pets = new Map(['a', 'b'].map(id => [id, { id, enabled: true }]));
+    const house = api.createPetHouse({
+      pets, appearance: () => null, defaultVrmPath: () => resolve('models/AvatarSample_A.vrm'),
+    }, platform);
+    const count = api.BrowserWindow.instances.length;
+    house.start(); house.start();
+    assert.equal(api.BrowserWindow.instances.length, count + 1);
+    const win = api.BrowserWindow.instances.at(-1);
+    assert.equal(win.options.type, platform === 'darwin' ? 'desktop' : undefined);
+    assert.equal(win.allSpaces, platform === 'darwin' ? true : undefined);
+    assert.equal(win.options.focusable, false);
+    assert.equal(win.options.transparent, true);
+    assert.equal(win.options.skipTaskbar, true);
+    assert.equal(win.ignoreMouse, true);
+    win.emit('ready-to-show');
+    assert.equal(win.shownInactive, true);
+    assert.deepEqual(win.bounds, { x: 1448, y: 672, width: 460, height: 360 });
+    workArea = { x: -1280, y: 40, width: 1280, height: 680 };
+    api.screen.emit('display-metrics-changed');
+    assert.deepEqual(win.bounds, { x: -472, y: 352, width: 460, height: 360 });
+    workArea = { x: 40, y: 0, width: 400, height: 320 };
+    api.screen.emit('display-removed');
+    assert.deepEqual(win.bounds, workArea);
+
+    const event = { sender: win.webContents, senderFrame: win.webContents.mainFrame };
+    const model = api.ipcMain.handlers.get('get-pet-house-model');
+    api.ipcMain.emit('pet-house-roster-ready', event);
+    pets.get('a').enabled = false;
+    house.sync(); house.sync();
+    assert.equal(await model({ ...event, senderFrame: {} }, 'a'), null);
+    assert.ok((await model(event, 'a')).bytes.byteLength > 0);
+    pets.get('b').enabled = false;
+    house.sync();
+    pets.get('a').enabled = true;
+    house.sync();
+    assert.equal(await model(event, 'a'), null);
+    pets.get('b').enabled = true;
+    house.sync();
+    assert.deepEqual(win.sent, [[], ['a'], ['a', 'b'], ['b'], []].map(ids => ['pet-house-roster', ids]));
+    if (platform === 'win32') win.close();
+    house.dispose(); house.dispose();
+    assert.ok(win.isDestroyed());
+    assert.equal(api.screen.eventNames().length, 0);
+    assert.equal(api.ipcMain.listenerCount('pet-house-roster-ready'), 0);
+    assert.equal(api.ipcMain.handlers.has('get-pet-house-model'), false);
+  }
 
   const order = [];
   const lifecycle = api.createLifecycle({
