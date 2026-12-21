@@ -1,6 +1,7 @@
 import { readModelFile } from './modelFile';
-import { app, BrowserWindow, ipcMain, screen } from 'electron';
+import { app, BrowserWindow, screen } from 'electron';
 import { join } from 'node:path';
+import { createResourceScope } from './resourceScope';
 import type { PetProfile } from './runtimeTypes';
 
 interface HouseDeps {
@@ -9,7 +10,8 @@ interface HouseDeps {
   defaultVrmPath(): string;
 }
 
-export function createPetHouse(deps: HouseDeps) {
+export function createPetHouse(deps: HouseDeps, platform = process.platform) {
+  const scope = createResourceScope();
   let house: BrowserWindow | null = null;
   let previous = '';
   function locate(): void {
@@ -26,8 +28,8 @@ export function createPetHouse(deps: HouseDeps) {
     house.webContents.send('pet-house-roster', ids);
   }
   function start(): void {
-    if (process.platform !== 'darwin') return;
-    ipcMain.handle('get-pet-house-model', async (event, id: string) => {
+    if ((platform !== 'darwin' && platform !== 'win32') || !scope.start()) return;
+    scope.ipc.handle('get-pet-house-model', async (event, id: string) => {
       const pet = deps.pets.get(id);
       if (!event.senderFrame || event.senderFrame !== event.sender.mainFrame || event.sender !== house?.webContents || !pet || pet.enabled) return null;
       const saved = deps.appearance(id);
@@ -37,18 +39,26 @@ export function createPetHouse(deps: HouseDeps) {
       return { bytes: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), wardrobe: saved?.wardrobe ?? pet.wardrobe ?? {} };
     });
     house = new BrowserWindow({
-      title: 'VRM Pet House', type: 'desktop', show: false, transparent: true, frame: false,
+      // Windows 使用一般非置頂視窗，避免遮住前景應用程式。
+      ...(platform === 'darwin' ? { type: 'desktop' } : { minimizable: false }),
+      title: 'VRM Pet House', show: false, transparent: true, frame: false,
       hasShadow: false, resizable: false, movable: false, focusable: false, fullscreenable: false, skipTaskbar: true,
       webPreferences: { preload: join(__dirname, '../preload/index.js'), contextIsolation: true, nodeIntegration: false },
     });
-    house.setVisibleOnAllWorkspaces(true, { skipTransformProcessType: true });
+    if (platform === 'darwin') house.setVisibleOnAllWorkspaces(true, { skipTransformProcessType: true });
     house.setIgnoreMouseEvents(true);
     house.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     house.webContents.on('will-navigate', event => event.preventDefault());
-    ipcMain.on('pet-house-roster-ready', rosterReady);
+    scope.ipc.on('pet-house-roster-ready', rosterReady);
     house.once('ready-to-show', () => house?.showInactive());
     locate();
-    screen.on('display-metrics-changed', locate);
+    house.once('closed', () => {
+      house = null;
+      scope.dispose();
+    });
+    for (const event of ['display-added', 'display-removed', 'display-metrics-changed']) {
+      scope.listen(screen, event, locate);
+    }
     const dev = !app.isPackaged && process.env['ELECTRON_RENDERER_URL'];
     const loading = dev ? house.loadURL(`${dev}/petHouse.html`) : house.loadFile(join(__dirname, '../renderer/petHouse.html'));
     void loading.catch(error => console.error('[pet-house]', error));
@@ -59,10 +69,7 @@ export function createPetHouse(deps: HouseDeps) {
     sync();
   }
   function dispose(): void {
-    if (process.platform !== 'darwin') return;
-    screen.removeListener('display-metrics-changed', locate);
-    ipcMain.removeHandler('get-pet-house-model');
-    ipcMain.removeListener('pet-house-roster-ready', rosterReady);
+    scope.dispose();
     house?.destroy();
     house = null;
   }

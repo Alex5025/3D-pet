@@ -2,6 +2,7 @@ import { BrowserWindow, app, screen } from 'electron';
 import { join } from 'node:path';
 import { t } from '../shared/i18n';
 import { configureOverlayWindow, overlayPlatformOptions } from './platform';
+import { logOverlayMessage } from './logEvents';
 import { createResourceScope } from './resourceScope';
 import type { AppRegistry, PetProfile } from './runtimeTypes';
 
@@ -116,10 +117,7 @@ export function createWindows(deps: WindowsDeps) {
     configureOverlayWindow(overlay);
     let crashes = 0;
     let retry: NodeJS.Timeout | undefined;
-    overlay.webContents.on('console-message', (_event, level) => {
-      const log = level >= 3 ? console.error : level === 2 ? console.warn : console.log;
-      log('OVERLAY_MESSAGE');
-    });
+    overlay.webContents.on('console-message', logOverlayMessage);
     overlay.webContents.on('render-process-gone', () => {
       console.error('OVERLAY_CRASH');
       overlayInteractive = false;

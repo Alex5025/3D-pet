@@ -23,6 +23,7 @@ try {
     window.fixture = { mimeType: 'image/png', data: canvas.toDataURL('image/png').split(',')[1], name: 'screen-preview.png' };
     window.sent = [];
     window.bubble = createSpeechBubble({ petName: '螢幕預覽測試', workspacePath: '/tmp/3D-pet',
+      onReadTurn: async n => n <= 2 ? { user: '問題' + n, reply: '**回覆' + n + '**', at: n } : null,
       onCaptureScreen: async () => ({ ok: true, image: window.fixture }),
       onSend: (text, images) => { window.sent.push({ text, images }); window.bubble.clearComposer(); },
     });
@@ -38,13 +39,32 @@ try {
     const timeout = setTimeout(() => { console.error('預覽測試逾時'); app.exit(1); }, 15000);
     app.whenReady().then(async () => {
       const window = new BrowserWindow({ width: 1040, height: 820, show: false, webPreferences: { contextIsolation: true } });
-      window.webContents.on('console-message', (_event, level, message) => { if (level >= 2) console.error(message); });
+      window.webContents.on('console-message', ({ level, message }) => {
+        if (level === 'warning') console.warn(message);
+        if (level === 'error') console.error(message);
+      });
       const run = expression => window.webContents.executeJavaScript(expression);
       const imageCount = () => run("document.querySelectorAll('.bubble-screen-preview img').length");
       try {
         await window.loadFile(${JSON.stringify(join(scratch, 'index.html'))});
         await run("document.querySelector('.bubble-capture').click()");
         await run("bubble.input.value='下一個問題'; bubble.beginTurn('看看我的螢幕'); bubble.setScreenPreview(fixture); bubble.appendText('我看到了紅色長方形與藍色圓形。'); bubble.endTurn(true)");
+        const key = (key, shiftKey = true, isComposing = false) => run(
+          "bubble.input.dispatchEvent(new KeyboardEvent('keydown'," + JSON.stringify({ key, shiftKey, isComposing, cancelable: true }) + "))");
+        const reading = () => run("bubble.element.classList.contains('reading-history')");
+        const previous = () => run("document.querySelector('.bubble-past strong')?.textContent");
+        assert.equal(await key('ArrowUp', true, true), true, '輸入法選字不攔截');
+        assert.equal(await key('ArrowUp', false), true, '草稿內的方向鍵保留游標移動');
+        assert.equal(await key('ArrowUp'), false);
+        assert.equal(await previous(), '回覆1');
+        assert.equal(await run("document.querySelector('.bubble-past').textContent.includes('問題1')"), true);
+        assert.equal(await run("getComputedStyle(document.querySelector('.bubble-screen-preview')).display"), 'none');
+        await key('ArrowUp'); await key('ArrowUp');
+        assert.equal(await previous(), '回覆2', '最舊一輪不再往前');
+        await key('ArrowDown'); assert.equal(await previous(), '回覆1');
+        await key('ArrowDown'); assert.equal(await reading(), false);
+        await key('ArrowUp'); await key('Escape', false); assert.equal(await reading(), false);
+        assert.equal(await run("document.querySelector('.bubble-reply:not(.bubble-past)').textContent.includes('紅色長方形')"), true);
         assert.equal(await imageCount(), 1);
         assert.equal(await run("document.querySelector('.bubble-screen-preview img').src"), await run("document.querySelector('.bubble-images:not(.bubble-screen-preview) img').src"));
         assert.equal(await run('bubble.input.value'), '下一個問題', 'AI 預覽保留草稿');
@@ -62,7 +82,9 @@ try {
         await run("bubble.beginTurn('下一輪')"); assert.equal(await imageCount(), 0);
         await run("bubble.endTurn(true); bubble.restoreTranscript({user:'剛才的畫面',reply:'',at:Date.now(),screenPreview:fixture})");
         assert.equal(await imageCount(), 1, '即使回覆為空也能回填截圖');
-        await run('bubble.resetProject()'); assert.equal(await imageCount(), 0);
+        await run("bubble.input.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowUp',shiftKey:true})); bubble.resetProject()");
+        assert.equal(await reading(), false, '切換專案忽略舊查詢');
+        assert.equal(await imageCount(), 0);
         await run("bubble.setScreenPreview(fixture); document.querySelector('.bubble-agent-info > button:last-child').click()");
         assert.equal(await imageCount(), 0, '新對話清空截圖');
         await run('bubble.setScreenPreview(fixture); bubble.destroy()'); assert.equal(await imageCount(), 0);

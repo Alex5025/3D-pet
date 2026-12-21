@@ -104,8 +104,8 @@ function createOpenAiWire(config: ApiCommonConfig): ApiWire<OpenAiMessage> {
       const res = await fetch(validateEndpoint(`${config.baseUrl}/models`), { redirect: 'error', headers: headers(), signal: AbortSignal.timeout(config.idleTimeoutMilliseconds) });
       if (!res.ok) throw await createHttpError(res);
       const json = await res.json() as { data?: { id: string }[] };
+      // TODO: 統一空 efforts 的顯示規則。目前泡泡隱藏力度選單，設定面板仍提供備選值。
       return (json.data ?? []).map((m) => ({ id: m.id, label: m.id, efforts: [], isDefault: m.id === config.model }));
-      // TODO: efforts=[] 時設定面板的力度選單行為待確認(可能要隱藏);/models 不回能力資訊 → 需內建白名單。
     },
   };
 }

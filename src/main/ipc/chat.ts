@@ -50,14 +50,16 @@ export function createIpcChat(deps: IpcChatDeps) {
       return captureScreen();
     });
 
-    /** 開新對話(泡泡的「新對話」鈕):清掉 sessionId 並關掉 bridge 的舊 session。
-     *  在 main 端做而不是讓 renderer 重組 agent 設定——後者若拿到過期 profile 會洗掉 model/力度/權限。 */
-    /** 上次對話紀錄:泡泡建立時 pull(循 chat-queue-get 的慣例,推播漏接也能自癒)。 */
-    scope.ipc.handle('chat-transcript-get', async (event, id: string, workspacePath?: string): Promise<ChatTranscript | null> => {
+    /** 最新一輪包含即時狀態，歷史只讀取目前工作區的文字問答。 */
+    scope.ipc.handle('chat-transcript-get', async (event, id: string, workspacePath?: string, offset = 0): Promise<ChatTranscript | null> => {
       if (!deps.win || event.sender !== deps.win.webContents || !deps.pets.has(id)) return null;
       try {
         const project = deps.projectFor(deps.getPet(id)!, workspacePath);
         if (!project) return null;
+        if (offset !== 0) {
+          if (project.workspacePath !== deps.getPet(id)?.workspacePath) return null;
+          return deps.history.turnAt(id, project.workspacePath, offset);
+        }
         const key = deps.chatKey(id, project.workspacePath);
         const revision = deps.chatRevisions.get(key) ?? 0;
         const state = deps.bridge?.petStates().find((s) => s.petId === id && s.workspacePath === project.workspacePath);
@@ -72,6 +74,7 @@ export function createIpcChat(deps: IpcChatDeps) {
         return stored ? { ...stored, ...extra } : null;
       } catch (error) {
         console.error('HISTORY_READ_FAILED');
+        if (offset !== 0) throw new Error('HISTORY_READ_FAILED');
         deps.win?.webContents.send('chat-event-apply', id, { kind: 'tool', name: `對話紀錄讀取失敗（HISTORY_READ_FAILED）` }, workspacePath);
         return null;
       }

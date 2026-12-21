@@ -192,9 +192,9 @@ const api = {
     ipcRenderer.invoke('chat-queue-get', petId),
   onChatQueue: (callback: (petId: string, list: QueuedMessageSummary[]) => void) =>
     ipcRenderer.on('chat-queue-apply', (_event, petId, list) => callback(petId, list)),
-  /** 上次對話紀錄(重啟後回填泡泡);沒有紀錄時回 null。 */
-  getChatTranscript: (petId: string, workspacePath?: string): Promise<ChatTranscript | null> =>
-    ipcRenderer.invoke('chat-transcript-get', petId, workspacePath),
+  /** offset 為零時回填最新狀態，正數只讀取之前的文字問答。 */
+  getChatTranscript: (petId: string, workspacePath?: string, offset = 0): Promise<ChatTranscript | null> =>
+    ipcRenderer.invoke('chat-transcript-get', petId, workspacePath, offset),
   chatCancel: (petId: string, workspacePath?: string) => ipcRenderer.send('chat-cancel', petId, workspacePath),
   chatApproval: (petId: string, requestId: string, allow: boolean, feedback?: string) =>
     ipcRenderer.send('chat-approval', petId, requestId, allow, feedback),

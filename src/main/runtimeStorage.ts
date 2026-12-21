@@ -1,6 +1,7 @@
 import { app } from 'electron';
 import { appendFileSync, mkdirSync, mkdtempSync } from 'node:fs';
 import { join } from 'node:path';
+import { logSummary } from './logEvents';
 import { currentTrace, requestSummary } from './diagnostics';
 import { storageLayout, pruneLogs } from '../../scripts/storage-layout.mjs';
 
@@ -15,7 +16,7 @@ export function agentTempDirectory(prefix: string, socket = false): string {
   return mkdtempSync(join(root, prefix));
 }
 
-/** 主程序日誌按 UTC 日期分檔；主控台和檔案均只留代碼，寫檔失敗不遞迴呼叫 console。 */
+/** 主程序日誌按 UTC 日期分檔；主控台和檔案共用去識別化摘要，寫檔失敗不遞迴呼叫 console。 */
 export function installRuntimeLogging(): () => void {
   const { logs } = runtimeLayout();
   mkdirSync(logs, { recursive: true });
@@ -26,14 +27,11 @@ export function installRuntimeLogging(): () => void {
   const originals = { log: console.log, warn: console.warn, error: console.error };
   for (const level of ['log', 'warn', 'error'] as const) {
     console[level] = (...args: unknown[]) => {
-      const tag = typeof args[0] === 'string' ? args[0] : '';
-      const code = /^[A-Z][A-Z_]{2,63}$/.test(tag) ? tag : /^\[[a-zA-Z-]{1,30}\]/.exec(tag)?.[0] ?? 'MAIN_EVENT';
-      originals[level](code);
+      const summary = logSummary(level, args[0], args[1]);
       const trace = currentTrace();
-      const reason = code === '[agent]' && typeof args[1] === 'string' &&
-        /^(?:(?:CANCEL|CLOSE|DISPOSE|RESUME|SHUTDOWN)_FAILED|AGENT_MODELS_(?:ENDPOINT|TIMEOUT|HTTP_\d{3}|FAILED))$/.test(args[1])
-        ? ' ' + args[1] : '';
-      write(level, code + reason + (trace ? ' trace=' + trace : ''));
+      const message = summary + (trace ? ' trace=' + trace : '');
+      originals[level](`[${level}] ${message}`);
+      write(level, message);
     };
   }
   pruneLogs(logs);

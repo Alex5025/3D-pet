@@ -144,8 +144,7 @@ function buildPetTools(manifest: HubReply): ToolDef[] {
   return defs;
 }
 
-// TODO(decision): API 模式最大的安全決定。目前只給 read_file / write_file,限制在 workdir(+ 使用者指定 refFiles 唯讀)。
-// run_command 刻意不實作——要做必須先有沙盒(sandbox-exec / 容器),否則 auto 等於讓遠端模型在使用者機器任意執行。
+// 工作區工具預設關閉。啟用後依權限提供讀寫，不提供命令執行。
 function buildWorkspaceTools(canWrite: boolean): ToolDef[] {
   return [
     { name: 'read_file', description: '讀取工作目錄內的文字檔(最多 200 KB)。',
@@ -197,6 +196,7 @@ async function runTool(call: ToolCallReq, workdir: string, petId: string | undef
       }
     }
     if (call.name === 'write_file') {
+      // TODO(decision): 決定覆寫前的備份策略，以及是否排除 .git、.env 和 node_modules。
       const file = confine([root], String(call.args['path'] ?? ''), false);
       const fd = openSync(file, constants.O_WRONLY | constants.O_CREAT | constants.O_NOFOLLOW | constants.O_NONBLOCK);
       try {
@@ -207,7 +207,6 @@ async function runTool(call: ToolCallReq, workdir: string, petId: string | undef
       } finally {
         closeSync(fd);
       }
-      // TODO(decision): 寫入前備份(git stash / .bak)?拒絕 .git/、.env、node_modules?目前只擋工作目錄外。
       return { call, text: 'ok' };
     }
     return fail(t('agent.toolDisabled', { name: call.name }));
@@ -237,8 +236,7 @@ export interface SessionStore<M> {
   load(sessionId: string): Promise<M[] | null>;
   save(sessionId: string, history: M[]): Promise<void>;
 }
-// TODO(decision): 預設只放記憶體 → app 重啟後 resume 失敗,bridge 清 sessionId 開新對話(設計 §8,對使用者=失憶)。
-//   建議實作:chatStorage 同一個 SQLite 新表 api_sessions(id, kind, json);存檔前把 base64 圖片換成「[image]」占位。
+// 預設不持久化 API 訊息，關閉 session 後無法從此處續聊。重啟續聊列於 API 設計 D6–D9。
 export function createMemoryStore<M>(): SessionStore<M> { return { load: async () => null, save: async () => undefined }; }
 
 /* ───────────── 協定轉接介面:每家 API 一份 ───────────── */

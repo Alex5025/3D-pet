@@ -1,6 +1,6 @@
 import { testRoot, testEnvironment } from './scratch.mjs';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, existsSync, realpathSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync, existsSync, realpathSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
@@ -44,7 +44,7 @@ async function timed(operation, describe) {
   } finally { clearTimeout(timer); }
 }
 
-let child, socket;
+let child, socket, debugPort;
 async function launch(args = []) {
   let port;
   let errors = '';
@@ -61,7 +61,11 @@ async function launch(args = []) {
     if (!target) await sleep(100);
   }
   if (!target) throw new Error(`啟動逾時：${errors}`);
-  const connection = socket = new WebSocket(target.webSocketDebuggerUrl);
+  debugPort = port;
+  socket = new WebSocket(target.webSocketDebuggerUrl);
+  return connectPage(socket, deadline);
+}
+async function connectPage(connection, deadline) {
   let seq = 0;
   const pending = new Map();
   const disconnect = event => {
@@ -92,6 +96,34 @@ async function launch(args = []) {
   while (!(await evaluate('typeof window.pet !== "undefined"'))) { if (Date.now() > deadline) throw Error('preload 逾時'); await sleep(100); }
   return evaluate;
 }
+async function verifyPetHouse(overlay) {
+  const deadline = Date.now() + 25000;
+  let target;
+  while (!target && Date.now() < deadline) {
+    const targets = await (await fetch(`http://127.0.0.1:${debugPort}/json`)).json();
+    target = targets.find(t => /petHouse\.html/.test(t.url));
+    if (!target) await sleep(100);
+  }
+  assert.ok(target, '應建立桌寵小屋視窗');
+  const connection = new WebSocket(target.webSocketDebuggerUrl);
+  try {
+    const house = await connectPage(connection, deadline);
+    while (!(await house('!!document.querySelector("canvas")'))) {
+      if (Date.now() > deadline) throw Error('小屋畫布初始化逾時');
+      await sleep(100);
+    }
+    await house('window.pet.onHouseRoster(ids => { window.roster = ids; }); true');
+    for (const enabled of [false, true]) {
+      const expected = enabled ? [] : ['storage-test'];
+      const pet = await overlay(`window.pet.updatePetMeta("storage-test", { enabled: ${enabled} })`);
+      assert.equal(pet.enabled, enabled);
+      const until = Date.now() + 10000;
+      while (await house('window.roster?.length') !== expected.length && Date.now() < until) await sleep(100);
+      assert.deepEqual(await house('window.roster'), expected);
+      assert.equal(await house('window.pet.getHouseModel("storage-test").then(m => !!m?.bytes.byteLength)'), !enabled);
+    }
+  } finally { connection.close(); }
+}
 async function quit(evaluate) {
   const controller = new AbortController();
   const exited = once(child, 'exit', { signal: controller.signal });
@@ -113,7 +145,17 @@ async function quit(evaluate) {
 try {
   process.env.VRM_PET_AGENT_SELFTEST = 'codex';
   assert.equal(testEnvironment().VRM_PET_AGENT_SELFTEST, undefined);
+  for (const page of ['index', 'settings', 'control', 'prompt', 'petHouse']) {
+    const html = readFileSync(resolve('out/renderer', page + '.html'), 'utf8');
+    const policies = [...html.matchAll(/<meta http-equiv="Content-Security-Policy" content="([^"]+)"/gi)];
+    assert.equal(policies.length, 1, page);
+    assert.ok(policies[0].index < html.indexOf('<script'), page);
+    const policy = policies[0][1].replaceAll('&#39;', "'");
+    assert.match(policy, /(?:^|;\s*)script-src 'self'(?:;|$)/, page);
+    assert.match(policy, /(?:^|;\s*)connect-src 'self' blob:(?:;|$)/, page);
+  }
   let evaluate = await launch();
+  await evaluate('console.warn("[overlay] snapshot failed private-test-value")');
   if (process.platform === 'darwin') {
     const other = join(root, 'other');
     const dir = join(other, '3D-pet/instances');
@@ -136,8 +178,16 @@ try {
   do { await sleep(100); transcript = await evaluate('window.pet.getChatTranscript("storage-test")'); } while ((transcript?.running || !transcript?.reply?.includes('儲存啟動驗證')) && Date.now() < end);
   assert.equal(transcript.running, false);
   assert.ok(transcript.reply.includes('儲存啟動驗證'));
+  const previous = 'window.pet.getChatTranscript("storage-test", undefined, 1)';
+  assert.equal((await evaluate(previous)).reply, '遷移前回覆');
+  assert.equal(await evaluate('window.pet.getChatTranscript("storage-test", "unbound", 1)'), null);
   await evaluate('(async () => { const p = (await window.pet.getPetCollection()).pets[0]; return window.pet.updatePetMeta(p.id, { agent: { ...p.agent, effort: "high" } }); })()');
   await quit(evaluate);
+  const logs = join(root, '3D-pet/instances/logs');
+  const startupLog = readdirSync(logs).filter(name => /^main-.*\.log$/.test(name))
+    .map(name => readFileSync(join(logs, name), 'utf8')).join('\n');
+  assert.match(startupLog, /\[warn\] OVERLAY_MESSAGE SNAPSHOT_FAILED source=renderer line=\d+/);
+  assert.doesNotMatch(startupLog, /private-test-value|ELECTRON_CSP_WARNING|OVERLAY_CRASH|DEFAULT_LOAD_FAILED/);
   if (process.platform === 'darwin') assert.equal(probeCleanup(root).status, 0, '過期 PID 不阻擋重新啟動');
   assert.equal(existsSync(join(root, 'runtime_data/history.sqlite')), true);
   assert.equal(existsSync(join(root, '3D-pet/instances/pet-system.pid')), true);
@@ -147,6 +197,7 @@ try {
   rmSync(join(root, '3D-pet/instances/Cache'), { recursive: true, force: true });
   evaluate = await launch();
   assert.equal((await evaluate('window.pet.getChatTranscript("storage-test")')).reply, transcript.reply);
+  assert.equal((await evaluate(previous)).user, '遷移前問題');
   assert.equal((await evaluate('window.pet.getPetCollection()')).pets[0].agent.effort, 'high');
   await evaluate('window.pet.newSession("storage-test")');
   const deadline = Date.now() + 5000;
@@ -156,6 +207,7 @@ try {
   }
   assert.equal((await evaluate('window.pet.getPetCollection()')).pets[0].agent.sessionId, undefined);
   assert.equal(await evaluate('window.pet.getChatTranscript("storage-test")'), null);
+  assert.equal(await evaluate(previous), null);
   await quit(evaluate);
   // 同一個隔離資料庫改用外部設定路徑，檢查 CLI、PID、快取與日誌歸屬。
   const external = join(root, 'external config.yaml');
@@ -166,10 +218,11 @@ try {
   assert.equal((await evaluate('window.pet.getPetCollection()')).pets[0].agent.effort, 'high');
   assert.equal(Number(readFileSync(join(dataDir, 'instances/pet-system.pid'), 'utf8')), child.pid);
   for (const dir of ['Cache', 'logs', 'temp']) assert.ok(existsSync(join(dataDir, 'instances', dir)));
+  if (['darwin', 'win32'].includes(process.platform)) await verifyPetHouse(evaluate);
   await quit(evaluate);
   assert.equal(readFileSync(join(root, '3D-pet/instances/pet-system.pid'), 'utf8'), previousPid);
   assert.equal(YAML.parse(readFileSync(external, 'utf8')).dataDir, dataDir);
-  console.log('通過：真實主程序啟動、舊資料遷移、IPC 對話與設定寫入、正常結束、刪除快取後重啟回填');
+  console.log('通過：真實主程序啟動、小屋休眠與喚醒、舊資料遷移、IPC 對話與設定寫入、正常結束、刪除快取後重啟回填');
 } finally {
   socket?.close(); child?.kill('SIGKILL');
   rmSync(root, { recursive: true, force: true });

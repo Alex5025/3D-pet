@@ -7,6 +7,7 @@ import {
   VRMLookAtQuaternionProxy,
   type VRMAnimation
 } from '@pixiv/three-vrm-animation';
+import { fixSphereOverlayMaterials } from './vrmMaterials';
 import { perf } from './perf';
 
 /**
@@ -262,25 +263,6 @@ export function createViewer(opts: { transparent: boolean; background?: number; 
   /* 晃動強度:縮放 spring bone 物理,依骨骼名稱分類(頭髮/胸部/其餘=衣服)各自控制。
    * 1 = 原廠;<1 加大阻尼、加硬 → 不太晃;>1 變軟 → 更飄。原始值存在 joint 上可還原。 */
   const sway: Sway = { ...DEFAULT_SWAY };
-
-  /* MMD 轉制模型的球面貼圖(sphere/spa)高光層:原意是「加法疊加」的反光,
-   * 但轉檔工具常把它輸出成不透明材質,結果整層近白的高光殼蓋住底下的本體色
-   * (實證:工作坊版八重神子的粉髮被 kami+/maegami+ 蓋成白髮,同檔在原生 app 正常)。
-   * 材質名以 + 結尾且貼圖與本體不同者視為高光層,改回加法混合。 */
-  function fixSphereOverlayMaterials(target: VRM): void {
-    target.scene.traverse((object) => {
-      const mesh = object as THREE.Mesh;
-      if (!mesh.isMesh) return;
-      const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-      for (const material of materials) {
-        if (!/\+\s*(\(.*\))?$/.test(material.name ?? '')) continue;
-        material.blending = THREE.AdditiveBlending;
-        material.transparent = true;
-        material.depthWrite = false;
-        material.needsUpdate = true;
-      }
-    });
-  }
 
   function swayCategory(boneName: string): keyof Sway {
     // MMD 轉制模型(UniVRM 匯出)骨名可能是日文或簡繁中文,一併涵蓋
