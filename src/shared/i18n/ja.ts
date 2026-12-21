@@ -311,6 +311,8 @@ export const ja = {
   'control.publishOkQueued': '発行しました。プールの {n} 番目です',
   'control.publishFail': '発行に失敗しました',
   'control.tasks': 'タスクキューと状態',
+  'control.expandTask': '展開',
+  'control.collapseTask': '折りたたむ',
   'control.tasksEmpty': 'コントロールパネルから割り当てたタスクはまだありません。上でペットに指示するか共用タスクを発行すると、ここで全過程を追跡できます。',
   'control.colStatus': '状態',
   'control.colTask': 'タスク',

@@ -311,6 +311,8 @@ export const ko = {
   'control.publishOkQueued': '발행됨. 풀 {n}번째입니다',
   'control.publishFail': '발행 실패',
   'control.tasks': '작업 큐와 상태',
+  'control.expandTask': '펼치기',
+  'control.collapseTask': '접기',
   'control.tasksEmpty': '컨트롤 패널에서 할당한 작업이 아직 없습니다. 위에서 펫별로 지시하거나 공용 작업을 발행하면 여기서 전 과정을 추적합니다.',
   'control.colStatus': '상태',
   'control.colTask': '작업',

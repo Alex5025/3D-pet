@@ -236,7 +236,6 @@ const ipcControl: IpcControl = createIpcControl({
   get pets() { return characters.pets; },
   get chatQueue() { return chat.chatQueue; },
   get getPet() { return characters.getPet; },
-  get ledgerSummary() { return control.ledgerSummary; },
   get taskLedger() { return control.taskLedger; },
   get chatDispatcher() { return chat.chatDispatcher; },
   get scheduleControlStatus() { return control.scheduleControlStatus; },

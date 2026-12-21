@@ -95,7 +95,6 @@ function petCard(pet: ControlPetStatus): HTMLElement {
   // 工作區
   const workspace = document.createElement('div');
   workspace.className = 'pet-workspace';
-  const folder = workspaceFolderName(pet.workspacePath);
   workspace.textContent = '📁 ';
   if (pet.workspacePath) workspace.title = pet.workspacePath;
 
@@ -341,9 +340,12 @@ el('publish-send').addEventListener('click', async () => {
 });
 
 /* ---------- 任務帳本 ---------- */
+const expandedTasks = new Set<string>();
+
 function taskRow(task: ControlTaskRecord): HTMLElement {
   const row = document.createElement('div');
   // 失敗任務要一眼可辨:左緣紅條(DESIGN-TODO §3)
+  row.dataset.taskId = task.id;
   row.className = `task-row${task.status === 'failed' ? ' failed' : ''}`;
   const badge = document.createElement('span');
   badge.className = `status-badge ${task.status}`;
@@ -353,17 +355,48 @@ function taskRow(task: ControlTaskRecord): HTMLElement {
   text.textContent = task.text;
   text.title = task.text;
   const assignee = document.createElement('span');
-  assignee.className = 'task-cell';
+  assignee.className = 'task-cell task-assignee';
   assignee.textContent = task.assigneeName ?? (task.status === 'queued' ? t('control.unclaimed') : '—');
   const where = document.createElement('span');
-  where.className = 'task-cell';
+  where.className = 'task-cell task-folder';
   const folder = workspaceFolderName(task.workspacePath);
   where.textContent = folder ? `📁 ${folder}` : '—';
   if (task.workspacePath) where.title = task.workspacePath;
   const time = document.createElement('span');
   time.className = 'task-cell task-time';
   time.textContent = new Date(task.enqueuedAt).toLocaleTimeString(bcp47(), { hour12: false });
-  const removeCell = document.createElement('span');
+  const actions = document.createElement('span');
+  actions.className = 'task-actions';
+  const toggle = document.createElement('button');
+  toggle.className = 'task-expand';
+  const details = document.createElement('dl');
+  details.className = 'task-details';
+  details.id = 'task-details-' + task.id;
+  toggle.setAttribute('aria-controls', details.id);
+  function showDetails(open: boolean): void {
+    toggle.textContent = t(open ? 'control.collapseTask' : 'control.expandTask');
+    toggle.setAttribute('aria-expanded', String(open));
+    details.hidden = !open;
+    if (!open || details.childElementCount) return;
+    for (const [label, value] of [
+      [t('control.colTask'), task.text],
+      [t('control.colAssignee'), assignee.textContent],
+      [t('control.colWhere'), task.workspacePath || '—']
+    ]) {
+      const term = document.createElement('dt');
+      term.textContent = label;
+      const description = document.createElement('dd');
+      description.textContent = value;
+      details.append(term, description);
+    }
+  }
+  showDetails(expandedTasks.has(task.id));
+  toggle.addEventListener('click', () => {
+    if (details.hidden) expandedTasks.add(task.id);
+    else expandedTasks.delete(task.id);
+    showDetails(expandedTasks.has(task.id));
+  });
+  actions.append(toggle);
   if (task.status === 'queued') {
     const remove = document.createElement('button');
     remove.className = 'task-remove';
@@ -374,15 +407,21 @@ function taskRow(task: ControlTaskRecord): HTMLElement {
       if (task.assignee) window.pet.removeQueuedMessage(task.assignee, task.id);
       else void window.pet.removeUnboundTask(task.id);
     });
-    removeCell.append(remove);
+    remove.setAttribute('aria-label', remove.title);
+    actions.append(remove);
   }
-  row.append(badge, text, assignee, where, time, removeCell);
+  row.append(badge, text, assignee, where, time, actions, details);
   return row;
 }
 
 function renderTasks(): void {
   const table = el('task-table');
-  table.innerHTML = '';
+  const active = document.activeElement;
+  const focusedRow = active instanceof HTMLButtonElement && table.contains(active)
+    ? active.closest<HTMLElement>('.task-row')?.dataset.taskId : undefined;
+  const ids = new Set(snapshot.tasks.map(task => task.id));
+  for (const id of expandedTasks) if (!ids.has(id)) expandedTasks.delete(id);
+  table.replaceChildren();
   if (!snapshot.tasks.length) {
     const note = document.createElement('div');
     note.className = 'empty-note';
@@ -399,7 +438,14 @@ function renderTasks(): void {
     header.append(cell);
   }
   table.append(header);
-  for (const task of snapshot.tasks) table.append(taskRow(task));
+  for (const task of snapshot.tasks) {
+    const row = taskRow(task);
+    table.append(row);
+    if (task.id === focusedRow) {
+      const selector = active?.classList.contains('task-remove') ? '.task-remove' : '.task-expand';
+      row.querySelector<HTMLButtonElement>(selector)?.focus({ preventScroll: true });
+    }
+  }
 }
 
 /* ---------- 快照套用 ---------- */
@@ -480,7 +526,7 @@ function sandboxRow(pet: ControlPetStatus): HTMLElement {
   const workspace = document.createElement('div');
   workspace.className = 'pet-workspace';
   const folder = workspaceFolderName(pet.workspacePath);
-  workspace.textContent = '📁 ';
+  workspace.textContent = folder ? `📁 ${folder}` : '—';
   if (pet.workspacePath) workspace.title = pet.workspacePath;
 
   const policy = document.createElement('select');

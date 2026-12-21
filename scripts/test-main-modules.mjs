@@ -149,15 +149,17 @@ try {
     const chatQueue = api.createChatQueue();
     const taskLedger = new Map();
     const ipc = api.createIpcControl({
-      controlWin, chatQueue, taskLedger, ledgerSummary: text => text,
+      controlWin, chatQueue, taskLedger,
       pets: new Map([['fox', { projects: [{ workspacePath: native }] }]]),
       chatDispatcher: { dispatchAll() {} },
     });
     ipc.start();
     try {
-      const publish = path => api.ipcMain.handlers.get('control-enqueue')({ sender: controlWin.webContents }, 'test', undefined, path);
+      const taskText = '模型載入與光影'.repeat(30);
+      const publish = path => api.ipcMain.handlers.get('control-enqueue')({ sender: controlWin.webContents }, taskText, undefined, path);
       assert.equal(publish('C:/Users/tester/unknown').queued, false);
       assert.equal(publish('C:/Users/tester/project').queued, true);
+      assert.equal([...taskLedger.values()][0].text, taskText);
       assert.equal([...taskLedger.values()][0].workspacePath, native);
       assert.equal(chatQueue.claimUnbound('cat', other), undefined);
       assert.equal(chatQueue.claimUnbound('fox', other, [native])?.workspacePath, native);

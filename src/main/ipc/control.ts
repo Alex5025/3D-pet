@@ -11,7 +11,6 @@ export interface IpcControlDeps {
   readonly pets: Map<string, PetProfile>;
   readonly chatQueue: ChatQueue;
   readonly getPet: (id?: string | undefined) => PetProfile | null;
-  readonly ledgerSummary: (text: string) => string;
   readonly taskLedger: Map<string, ControlTaskRecord>;
   readonly chatDispatcher: ChatDispatcher;
   readonly scheduleControlStatus: (() => void);
@@ -74,7 +73,7 @@ export function createIpcControl(deps: IpcControlDeps) {
       // 中控投的任務進帳本(status queued;綁定單即知接收者,公用池單記限定工作區)
       const record: ControlTaskRecord = {
         id: result.id,
-        text: deps.ledgerSummary(trimmed),
+        text: trimmed,
         source: 'control',
         status: 'queued',
         enqueuedAt: Date.now()

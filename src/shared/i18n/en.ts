@@ -311,6 +311,8 @@ export const en = {
   'control.publishOkQueued': 'Published — position {n} in the pool',
   'control.publishFail': 'Failed to publish',
   'control.tasks': 'Task Queue & Status',
+  'control.expandTask': 'Expand',
+  'control.collapseTask': 'Collapse',
   'control.tasksEmpty': 'No tasks assigned from the Control Panel yet. Send per-pet commands above or publish a shared task to track it here.',
   'control.colStatus': 'Status',
   'control.colTask': 'Task',

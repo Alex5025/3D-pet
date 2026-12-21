@@ -9,7 +9,7 @@
       :root { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
       * { box-sizing: border-box; }
       body { margin: 0; color: var(--text-1); background: var(--bg-app); overflow-x: auto; }
-      main { min-width: 680px; max-width: 1100px; margin: 0 auto; padding: 20px 24px 28px; }
+      main { container-type: inline-size; max-width: 1100px; margin: 0 auto; padding: 20px 24px 28px; }
       h1 { margin: 0; font-size: 21px; }
       h2 { margin: 22px 0 8px; font-size: 14px; color: var(--text-2); }
       h2 .count { color: var(--text-3); font-weight: normal; }
@@ -89,7 +89,7 @@
       /* ── 公用任務發佈 ── */
       .publish-card { padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-card); }
       .publish-row { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
-      .publish-row select { flex: 1; }
+      .publish-row select { min-width: 0; flex: 1; }
       .publish-row button { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
       .publish-row button:hover { background: var(--accent-hover); }
       .publish-feedback { min-height: 16px; margin-top: 6px; font-size: 12px; color: var(--text-2); }
@@ -100,7 +100,7 @@
 
       /* ── 任務帳本 ── */
       .task-table { border: 1px solid var(--border); border-radius: 12px; background: var(--bg-card); overflow: hidden; }
-      .task-row { display: grid; grid-template-columns: 76px minmax(160px, 1fr) minmax(90px, 130px) minmax(90px, 130px) 64px 30px; gap: 8px; align-items: center; padding: 7px 12px; border-top: 1px solid var(--border); font-size: 12px; }
+      .task-row { display: grid; grid-template-columns: 82px minmax(0, 1fr) minmax(0, 16%) minmax(0, 16%) 64px 104px; gap: 8px; align-items: center; padding: 7px 12px; border-top: 1px solid var(--border); font-size: 12px; }
       .task-row:first-child { border-top: 0; }
       .task-row.header { color: var(--text-3); font-size: 11px; background: var(--bg-inset); }
       .task-row.failed { box-shadow: inset 3px 0 0 var(--err); }
@@ -113,7 +113,31 @@
       .status-badge.done { color: var(--ok); background: var(--ok-soft); }
       .status-badge.failed { color: var(--err); background: var(--err-soft); }
       .status-badge.removed { color: var(--text-3); background: var(--bg-hover); }
-      .task-remove { min-height: 22px; padding: 0 7px; font-size: 11px; }
+      .task-actions { display: flex; gap: 6px; justify-content: flex-end; }
+      .task-actions button { min-height: 26px; padding: 0 6px; font-size: 11px; }
+      .task-expand { background: transparent; color: var(--text-2); }
+      .task-remove:hover { color: var(--err); background: var(--err-soft); }
+      .task-details { grid-column: 1 / -1; margin: 0; padding: 10px 12px; background: var(--bg-inset); border-radius: 8px; line-height: 1.6; }
+      .task-details:not([hidden]) { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; }
+      .task-details dt { color: var(--text-2); }
+      .task-details dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+      @container (width < 660px) {
+        .task-row.header { display: none; }
+        .task-row.header + .task-row { border-top: 0; }
+        .task-row {
+          grid-template-columns: 82px minmax(0, 1fr) minmax(0, 1fr) 104px;
+          grid-template-areas: "status task task actions" ". name folder time";
+          row-gap: 4px;
+          padding-block: 10px;
+        }
+        .status-badge { grid-area: status; }
+        .task-text { grid-area: task; font-size: 13px; }
+        .task-assignee { grid-area: name; }
+        .task-folder { grid-area: folder; }
+        .task-time { grid-area: time; text-align: right; }
+        .task-actions { grid-area: actions; }
+        .task-details { margin-top: 5px; }
+      }
 
       /* ── 分頁 ── */
       #tabs { display: flex; gap: 6px; margin-top: 16px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
@@ -131,6 +155,15 @@
       .pet-name-cell .pet-name { max-width: 100%; cursor: default; }
       .sandbox-rows { display: flex; flex-direction: column; gap: 6px; }
       .sandbox-row { display: grid; grid-template-columns: minmax(110px, 150px) minmax(84px, 110px) minmax(150px, 1fr) minmax(140px, 1fr) auto auto; gap: 8px; align-items: center; padding: 8px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-card); }
+      .pet-workspace select { max-width: 100%; }
+      .pet-input-line input, .sandbox-row > * { min-width: 0; }
+      .pet-card, .pet-feedback, .publish-feedback, .sandbox-note { overflow-wrap: anywhere; }
+      @container (width < 880px) {
+        .sandbox-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
+        .sandbox-row .pet-workspace { grid-column: span 2; }
+        .sandbox-row .toggle { grid-column: 1 / 3; }
+        .sandbox-row select + select { grid-column: span 2; }
+      }
       .sandbox-row.no-workspace { opacity: 0.55; }
       .sandbox-row .pet-workspace { flex: none; }
       .sandbox-row select { min-height: 30px; font-size: 12px; }

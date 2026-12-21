@@ -25,8 +25,6 @@ export function createControl(deps: ControlDeps) {
 
   const LEDGER_FINISHED_CAP = 50;
 
-  const ledgerSummary = (text: string): string => (text.length > 80 ? `${text.slice(0, 80)}…` : text);
-
   function finishLedgerTask(petId: string, ok: boolean): void {
     const taskId = runningTaskByPet.get(petId);
     if (!taskId) return;
@@ -102,7 +100,6 @@ export function createControl(deps: ControlDeps) {
     get taskLedger() { return taskLedger; },
     get runningTaskByPet() { return runningTaskByPet; },
     get markLedgerRemoved() { return markLedgerRemoved; },
-    get ledgerSummary() { return ledgerSummary; },
     get buildControlStatus() { return buildControlStatus; },
     start,
     dispose: () => scope.dispose(),

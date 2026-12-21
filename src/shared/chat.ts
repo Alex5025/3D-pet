@@ -36,7 +36,7 @@ export interface ControlPetStatus {
 /** 任務帳本的一筆紀錄:任務從投入到終結的完整生命週期(佇列本身領走就消失,追蹤靠這份)。 */
 export interface ControlTaskRecord {
   id: string;
-  /** 80 字摘要(同佇列摘要)。 */
+  /** 實際送入佇列的任務全文，收合時由中控畫面省略。 */
   text: string;
   source: ChatTaskSource;
   /** queued=排隊中 / running=執行中 / done=完成 / failed=失敗或中斷 / removed=手動移除 */

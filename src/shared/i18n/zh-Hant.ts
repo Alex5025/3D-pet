@@ -318,6 +318,8 @@ export const zhHant = {
   'control.publishOkQueued': '已發佈,池中第 {n} 位',
   'control.publishFail': '發佈失敗',
   'control.tasks': '任務佇列與狀態',
+  'control.expandTask': '展開',
+  'control.collapseTask': '收合',
   'control.tasksEmpty': '還沒有中控指派的任務。上方逐寵下指令或發佈公用任務後,會在這裡追蹤全程狀態。',
   'control.colStatus': '狀態',
   'control.colTask': '任務',
