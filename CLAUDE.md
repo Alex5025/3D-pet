@@ -17,4 +17,4 @@ This file provides guidance to Claude Code (claude.ai/code) when working with th
 - 系統模組盤點：[docs/SYSTEM-INVENTORY.md](docs/SYSTEM-INVENTORY.md)
 - API 模式與資料分層設計：[docs/design/design-api-mode.md](docs/design/design-api-mode.md)
 - 離線資產工具說明：[tools/README.md](tools/README.md)
-- 開發歷程紀錄：[docs/DEVLOG.md](docs/DEVLOG.md)
+- [架構決策索引](docs/design/adr/README.md)與[已封存的開發日誌](docs/DEVLOG.md)

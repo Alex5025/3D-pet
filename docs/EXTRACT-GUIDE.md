@@ -4,7 +4,7 @@
 
 > **授權提醒**:遊戲資產受著作權保護。抽出來的模型與動作**僅限個人使用**,不要散布轉出的檔案。
 
-背景知識與踩坑記錄見 [DEVLOG §48](DEVLOG.md);工具都在專案的 `tools/extract-yourmom/`。
+背景知識與踩坑記錄見 [封存日誌中 Unity 遊戲資產抽取一節](DEVLOG.md);工具都在專案的 `tools/extract-yourmom/`。
 
 ## 0. 環境準備
 

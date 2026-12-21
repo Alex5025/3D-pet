@@ -112,7 +112,7 @@ Browser verification pages (with the dev server running): `/vrmtest.html` for re
 
 ## Documentation
 
-- [docs/DEVLOG.md](docs/DEVLOG.md) — development log: symptom → root cause → resolution for every issue (a trove of hard-won macOS overlay-window platform knowledge)
+- [Architecture decisions](docs/design/adr/README.md) and [archived development log](docs/DEVLOG.md) — symptom → root cause → resolution for every issue (a trove of hard-won macOS overlay-window platform knowledge)
 - [docs/AGENT-BRIDGE-DESIGN.md](docs/AGENT-BRIDGE-DESIGN.md) — agent bridge architecture (AgentProvider abstraction, approvals, queue, MCP pet tools)
 - [docs/SYSTEM-INVENTORY.md](docs/SYSTEM-INVENTORY.md) — system inventory: capability list and data flow (IPC/event map; update it when you change interfaces)
 - [docs/EXTRACT-GUIDE.md](docs/EXTRACT-GUIDE.md) — Unity game → VRM/VRMA extraction guide (model/motion/pose conversion pipeline, personal use only; guide text in Traditional Chinese)

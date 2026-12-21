@@ -6,7 +6,7 @@
 
 1. API 與 CLI 均以每個實例的 `history.sqlite` 內 `live_settings` 為專案綁定的唯一來源。工作區位於 `pets[].projects[]`，供應商、權限與工作階段保存於該專案的 `agent`。舊表 `pet_projects` 僅供舊資料遷移處理。
 2. `characters.sqlite` 共用角色身分、個性、光影、物理參數、`vrmPath` 與 `modelHash`。移除寵物僅解除本實例綁定，保留共用角色與原本 30 天對話保存規則，不建立 `.trash`。詳見[儲存規範](runtime-storage-spec.md)。
-3. Codex 沙盒由工作區的 `.codex/config.toml` 管理。API 金鑰只在主程序讀取，CLI 子程序使用受限環境。詳見[金鑰及子程序決策](adr/access.md#api-金鑰與子程序權限)。
+3. Codex 沙盒由工作區的 `.codex/config.toml` 管理。API 金鑰只在主程序讀取，CLI 子程序使用受限環境。詳見[金鑰及子程序決策](adr/access/007-credentials.md)。
 
 ## 暫緩項目
 

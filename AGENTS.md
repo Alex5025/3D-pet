@@ -6,7 +6,7 @@
 
 本專案是以 Electron、TypeScript、Three.js 與 `@pixiv/three-vrm` 製作的跨平台（macOS／Windows）VRM 桌面寵物，包含 3D 疊層渲染、對話與多 Agent Bridge、角色與設定管理（SQLite）、多視窗介面（設定、中控面板、桌寵小屋）與多語系支援。
 
-[文件導覽](docs/README.md)與[決策索引](docs/design/adr/README.md)。完整架構盤點見 [docs/SYSTEM-INVENTORY.md](docs/SYSTEM-INVENTORY.md)；API 模式與資料分層設計見 [docs/design/design-api-mode.md](docs/design/design-api-mode.md)；實作歷程與踩坑紀錄見 [docs/DEVLOG.md](docs/DEVLOG.md)。
+[文件導覽](docs/README.md)與[決策索引](docs/design/adr/README.md)。完整架構盤點見 [docs/SYSTEM-INVENTORY.md](docs/SYSTEM-INVENTORY.md)；API 模式與資料分層設計見 [docs/design/design-api-mode.md](docs/design/design-api-mode.md)；架構決策只更新 ADR。[開發日誌](docs/DEVLOG.md)已原址封存，僅供歷史追溯。
 
 ## 專案目錄結構與檔案放置規範
 
@@ -32,7 +32,7 @@
 │   ├── todos/                  # 持續追蹤中的待辦清單
 │   ├── learning/               # 待學習技術主題與研究筆記
 │   ├── archive/                # 已結案的舊文件歸檔
-│   ├── DEVLOG.md               # 實作與除錯歷程
+│   ├── DEVLOG.md               # 已封存的實作與除錯歷程
 │   ├── SYSTEM-INVENTORY.md     # 系統模組盤點
 │   └── EXTRACT-GUIDE.md        # Unity 資產抽取教學
 ├── wiki/                       # [進版控] GitHub Wiki 對外使用說明（多語系）
