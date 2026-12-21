@@ -1,3 +1,4 @@
+import { createModelLibrary } from './modelLibrary';
 import { isDeepStrictEqual } from 'node:util';
 import type { AppearanceChange } from '../preload/index';
 import { parseCharacterParameters } from '../shared/character';
@@ -67,20 +68,43 @@ export function registerAppearanceIpc<
     settings()?.webContents.send('avatar-icons-apply', id, icons);
   });
 
+  const libraries = new WeakMap<Electron.WebContents, ReturnType<typeof createModelLibrary>>();
+  function library(event: Electron.IpcMainInvokeEvent) {
+    if (!event.senderFrame || event.senderFrame !== event.sender.mainFrame || event.sender !== settings()?.webContents) return;
+    let value = libraries.get(event.sender);
+    if (!value) {
+      value = createModelLibrary(deps.modelsDir, () => app.getPath('sessionData'));
+      libraries.set(event.sender, value);
+    }
+    return value;
+  }
+  ipcMain.handle('list-library-models', event => library(event)?.list() ?? []);
+  ipcMain.handle('get-model-thumbnail', (event, id: string, render: boolean) =>
+    library(event)?.thumbnail(id, render === true).catch(() => null) ?? null);
+  ipcMain.handle('save-model-thumbnail', (event, id: string, url: string) =>
+    library(event)?.save(id, url).catch(() => false) ?? false);
+
   // 暫存選檔授權，不接受渲染程序傳入的檔案路徑，也不長駐模型位元組。
   let candidate: { token: string; path: string; hash: string; id: string; revision: number; sender: number } | undefined;
-  ipcMain.handle('pick-preview-model', async (event, id: string, revision: number) => {
+  ipcMain.handle('pick-preview-model', async (event, id: string, revision: number, modelId?: string) => {
     const panel = settings();
     if (!panel || event.sender !== panel.webContents || !event.senderFrame || event.senderFrame !== event.sender.mainFrame) return null;
     const current = () => settings() === panel && deps.selectedPetId() === id && getPet(id)?.enabled
       && (getPet(id)?.characterRevision ?? 0) === revision;
     if (!current()) return null;
-    app.focus({ steal: true });
-    const result = await dialog.showOpenDialog(panel, {
-      defaultPath: deps.modelsDir(), properties: ['openFile'], filters: [{ name: 'VRM', extensions: ['vrm'] }],
-    });
-    if (result.canceled || !result.filePaths[0]) return null;
-    const path = await realpath(result.filePaths[0]);
+    let path: string;
+    if (modelId !== undefined) {
+      const entry = await library(event)?.resolve(modelId);
+      if (!entry) return null;
+      path = entry.path;
+    } else {
+      app.focus({ steal: true });
+      const result = await dialog.showOpenDialog(panel, {
+        defaultPath: deps.modelsDir(), properties: ['openFile'], filters: [{ name: 'VRM', extensions: ['vrm'] }],
+      });
+      if (result.canceled || !result.filePaths[0]) return null;
+      path = await realpath(result.filePaths[0]);
+    }
     const bytes = await readModelFile(path);
     if (bytes.toString('ascii', 0, 4) !== 'glTF' || bytes.readUInt32LE(4) !== 2) throw Error('MODEL_FORMAT');
     const hash = modelHash(bytes);

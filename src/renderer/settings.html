@@ -336,9 +336,40 @@
       #change-workspace[disabled],
       #change-workspace-root[disabled] { opacity: 0.55; cursor: wait; }
       #workspace-root { min-height: 0; margin-bottom: 8px; }
+      #model-library {
+        width: min(560px, 92vw); height: min(680px, 88vh); box-sizing: border-box;
+        padding: 16px; border: 1px solid var(--border); border-radius: 16px;
+        color: var(--text-1); background: var(--bg-app);
+      }
+      #model-library[open] { display: flex; flex-direction: column; gap: 12px; }
+      #model-library::backdrop { background: rgb(0 0 0 / 48%); }
+      #model-library header { display: flex; align-items: center; justify-content: space-between; font-size: 16px; }
+      #model-library button { color: inherit; cursor: pointer; border-radius: 10px; background: var(--bg-card); border: 1px solid var(--border); }
+      #model-library button:enabled:hover, #model-library button:focus-visible { border-color: var(--accent); }
+      #close-models { width: 30px; height: 30px; font-size: 19px; }
+      #library-status { color: var(--text-2); text-align: center; }
+      #library-status:empty { display: none; }
+      #model-grid { flex: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-content: start; overflow-y: auto; }
+      #model-grid button { min-width: 0; padding: 7px; font: inherit; text-align: left; }
+      #model-grid button > span { display: grid; place-items: center; position: relative; width: 100%; aspect-ratio: 3 / 4; border-radius: 6px; background: var(--bg-inset); color: var(--text-2); text-align: center; }
+      #model-grid img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; border-radius: inherit; }
+      #model-grid strong, #model-grid small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      #model-grid strong { margin-top: 6px; }
+      #model-grid small { color: var(--text-2); }
+      #library-file { margin: 0; }
     </style>
   </head>
   <body>
+    <dialog id="model-library" aria-labelledby="library-title">
+      <header>
+        <strong id="library-title" data-i18n="library.title">模型庫</strong>
+        <button id="close-models" data-i18n-aria-label="library.close">×</button>
+      </header>
+      <input class="text-input" id="model-search" type="search" autofocus data-i18n-placeholder="library.search" data-i18n-aria-label="library.search" />
+      <div id="library-status" role="status"></div>
+      <div id="model-grid"></div>
+      <button class="wide" id="library-file" data-i18n="tray.chooseVrm">選擇 VRM 檔…</button>
+    </dialog>
     <div id="panel">
       <div id="pet-toolbar">
         <select id="pet-select" aria-label="目前寵物" data-i18n-aria-label="settings.currentPet"></select>
@@ -365,6 +396,7 @@
             <h3><label for="character-model-path" data-i18n="settings.characterModel">角色模型（VRM）</label></h3>
             <div class="character-model-header">
               <strong id="character-model-name"></strong>
+              <button class="wide" id="open-models" data-i18n="library.title">模型庫</button>
               <button class="wide" id="choose-vrm" data-i18n="tray.chooseVrm">選擇 VRM 檔…</button>
             </div>
             <input class="text-input" id="character-model-path" type="text" readonly />

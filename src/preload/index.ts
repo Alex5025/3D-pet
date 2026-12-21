@@ -257,8 +257,16 @@ const api = {
     ipcRenderer.on('vrm-buffer', (_event, petId, bytes: Uint8Array) =>
       callback(petId, toArrayBuffer(bytes))
     ),
-  pickPreviewModel: (id: string, revision: number): Promise<{ token: string; path: string } | null> =>
-    ipcRenderer.invoke('pick-preview-model', id, revision),
+  listLibraryModels: (): Promise<{ id: string; name: string; folder: string }[]> =>
+    ipcRenderer.invoke('list-library-models'),
+  getModelThumbnail: async (id: string, render = false): Promise<string | ArrayBuffer | null> => {
+    const value: Uint8Array | string | null = await ipcRenderer.invoke('get-model-thumbnail', id, render);
+    return typeof value === 'string' || !value ? value : toArrayBuffer(value);
+  },
+  saveModelThumbnail: (id: string, url: string): Promise<boolean> =>
+    ipcRenderer.invoke('save-model-thumbnail', id, url),
+  pickPreviewModel: (id: string, revision: number, modelId?: string): Promise<{ token: string; path: string } | null> =>
+    ipcRenderer.invoke('pick-preview-model', id, revision, modelId),
   getPreviewMotion: async (file: string): Promise<ArrayBuffer | null> => {
     const bytes: Uint8Array | null = await ipcRenderer.invoke('get-preview-motion', file);
     return bytes ? toArrayBuffer(bytes) : null;

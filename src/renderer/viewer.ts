@@ -819,3 +819,32 @@ export function createViewer(opts: { transparent: boolean; background?: number; 
 
   return { scene, camera, renderer, currentVrm: () => vrm, root, loadFromUrl, loadFromBuffer, setLookAt, setLighting, setSway, enableRootMotionSway, snapshot, setHitProbe, isHit, requestAlphaScan, alphaAt, alphaMax, wake, setPowerProfile, setExpression, playVRMA, stopVRMA, dispose };
 }
+
+/** 僅用於模型庫的獨立 Viewer。直接讀取抗鋸齒且已轉成螢幕色彩的畫布。 */
+export function captureLibraryThumbnail(viewer: Viewer): string {
+  const { renderer, camera, scene } = viewer;
+  const vrm = viewer.currentVrm();
+  if (!vrm) throw Error('MODEL_MISSING');
+  scene.updateMatrixWorld(true);
+  vrm.update(0);
+  scene.updateMatrixWorld(true);
+  // 依目前骨架與頂點取景，避免用固定人形高度裁掉手腳或讓小型動物沉在下方。
+  const box = new THREE.Box3().setFromObject(vrm.scene, true);
+  const size = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
+  const width = 240;
+  const height = 320;
+  camera.aspect = width / height;
+  const span = Math.max(size.y, size.x / camera.aspect);
+  if (!(span > 0) || !Number.isFinite(span + size.z)) throw Error('MODEL_BOUNDS');
+  const distance = span * 0.54 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  camera.near = distance / 10;
+  camera.far = distance * 2 + size.z;
+  camera.position.copy(center);
+  camera.position.z = box.max.z + distance;
+  camera.lookAt(center);
+  camera.updateProjectionMatrix();
+  renderer.setDrawingBufferSize(width, height, 1);
+  renderer.render(scene, camera);
+  return renderer.domElement.toDataURL('image/png');
+}

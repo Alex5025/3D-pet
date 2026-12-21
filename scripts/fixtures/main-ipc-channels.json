@@ -101,6 +101,10 @@
   },
   {
     "kind": "handle",
+    "name": "get-model-thumbnail"
+  },
+  {
+    "kind": "handle",
     "name": "get-pet-collection"
   },
   {
@@ -118,6 +122,10 @@
   {
     "kind": "handle",
     "name": "get-wardrobe"
+  },
+  {
+    "kind": "handle",
+    "name": "list-library-models"
   },
   {
     "kind": "handle",
@@ -202,6 +210,10 @@
   {
     "kind": "handle",
     "name": "sandbox-settings-set"
+  },
+  {
+    "kind": "handle",
+    "name": "save-model-thumbnail"
   },
   {
     "kind": "on",

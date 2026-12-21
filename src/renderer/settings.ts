@@ -1,3 +1,4 @@
+import { setupModelLibrary } from './modelLibrary';
 import { createSettingsPreview } from './settingsPreview';
 import { isAgentKind } from '../shared/agentEvents';
 import { appDialog } from './appDialog';
@@ -333,6 +334,7 @@ async function loadSelectedPet(notifyMain = true): Promise<void> {
   renderPetSelector();
   renderWorkSettings();
   showModel(candidate?.path ?? profile.vrmPath);
+  (el('open-models') as HTMLButtonElement).disabled = !profile.enabled || !profile.characterReady;
   (el('choose-vrm') as HTMLButtonElement).disabled = !profile.enabled && !profile.characterError;
   el('character-load-error').textContent = profile.characterError ? t('settings.loadFailed') : '';
   for (const action of ['import', 'export']) (el(`character-${action}`) as HTMLButtonElement).disabled = !profile.enabled || !profile.characterReady || !!profile.characterError;
@@ -562,12 +564,17 @@ el('change-workspace').addEventListener('click', async () => {
 });
 
 /* 角色分頁:選擇 VRM 檔(對話框與載入由 main 處理,同 Tray 選單路徑) */
-el('choose-vrm').addEventListener('click', async () => {
+el('choose-vrm').addEventListener('click', () => void chooseVrm());
+setupModelLibrary(chooseVrm);
+
+async function chooseVrm(modelId?: string) {
+  const id = selectedPetId;
+  if (!await confirmDraft() || selectedPetId !== id) return;
   const profile = selectedProfile();
   if (!profile) return;
-  if (!await confirmDraft()) return;
   const button = el('choose-vrm') as HTMLButtonElement;
-  button.disabled = true;
+  const library = el('open-models') as HTMLButtonElement;
+  library.disabled = button.disabled = true;
   try {
     await savePersona();
     if (profile.characterError) {
@@ -575,7 +582,7 @@ el('choose-vrm').addEventListener('click', async () => {
       return;
     }
     if (!profile.enabled || !profile.characterReady) return;
-    const model = await window.pet.pickPreviewModel(profile.id, profile.characterRevision ?? 0);
+    const model = await window.pet.pickPreviewModel(profile.id, profile.characterRevision ?? 0, modelId);
     if (!model || selectedPetId !== profile.id || selectedProfile()?.characterRevision !== profile.characterRevision) return;
     candidate = { ...model, ready: false };
     highlight = null;
@@ -586,8 +593,9 @@ el('choose-vrm').addEventListener('click', async () => {
     await appDialog({ message: t('settings.loadFailed'), buttons: [t('settings.ok')], cancelId: 0 });
   } finally {
     button.disabled = false;
+    library.disabled = !selectedProfile()?.enabled || !selectedProfile()?.characterReady;
   }
-});
+}
 
 window.pet.onPetProfiles(syncProfiles);
 window.pet.onSelectedPet(async (petId) => {
