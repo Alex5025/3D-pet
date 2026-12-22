@@ -70,6 +70,9 @@ props = {p['id']:p for f in floors.values() for p in f['props']}
 hole = props['2f_stair_open']
 stairs = props['1f_stairs']
 walk = props['1f_onsen_walk']
+water_level = .236  # 相對於溫泉草地
+spout_tip = (.587,.716,.734)
+stream_offset = (.152,.259)
 
 def rgb(h):
     return tuple(((int(h[i:i+2],16)/255 + .055)/1.055)**2.4 for i in (0,2,4))
@@ -137,6 +140,9 @@ straw = [material('藺草'+str(i),c,grain=g) for i,(c,g) in enumerate(
 moss = material('青苔','89934C',grain=(5,5,7))
 gravel = material('白砂','E7D8C1',grain=(55,55,55))
 water = material('翡翠','54BDB0',.15,.18,grain=(4,4,9))
+spring = material('青磁湯色','489F9C',.19,.12,grain=(3,5,7))
+wet_stone = [material('湯石'+str(i),c,.45,grain=(6,6,6))
+             for i,c in enumerate(('766F65','978E7D','ABA392','656564','918777','75716D'))]
 pond = material('碧潭','29696C',.19,.25,grain=(3,4,7))
 gold = material('真鍮','E0A551',.27,.55)
 steel = material('錫','BEC7CB',.26,.66)
@@ -352,7 +358,8 @@ def foundation():
         p.finish()
     p = Part(base,'架高地板與緣側基座',(W/2,2.7,G))
     box(beam,W/2,2.68,(L+G)/2-.04,W,5.36,L-G-.07)
-    box(stone[2],1.95,5.35,(L+G)/2,3.9,.12,L-G)
+    # 溫泉入口的基座止於地板下緣，避免頂面與更衣區地板重疊。
+    box(stone[2],1.95,5.35,(L+G-.08)/2,3.9,.12,L-G-.08)
     box(moss,14.2,5.9,G,.8,1,.032)
     box(beam,9.5,6.32,L-.12,8.64,.14,.15)
     for i in range(9):
@@ -1226,7 +1233,7 @@ def tree(x,y,z,s=1,bonsai=False):
                 part.add(pick(family+(['honey'] if not bonsai and h>1.93 else [])),vs,
                          [(0,t+1,1+(t+1)%8) for t in range(8)])
 
-def bamboo_wall(x,y,z,d,side=False,short=False):
+def bamboo_wall(x,y,z,d,side=False,short=False,join_start=False):
     h = .394 if short else 1.21
     n = round(d/.095)
     for j in range(n):
@@ -1235,19 +1242,131 @@ def bamboo_wall(x,y,z,d,side=False,short=False):
     for j in (.18,.78):
         box(beam,x+.038*side,y-.038*(not side),z+h*j,.084 if side else d,d if side else .084,.061)
     n = round(d/1.06)
-    for i in range(n+1):
+    for i in range(int(join_start),n+1):
         a = d*(i/n-.5)
         u,v = x+(0 if side else a),y+(a if side else 0)
         cyl(oak,u,v,z+h*.544,.069,h*1.09,n=10)
         for j in (.18,.78):
             cyl(dark,u,v,z+h*j,.076,.044,n=9)
 
+def spring_shading():
+    # 依池面正規化座標調深岸邊色彩，保留原本的細波法線。
+    tree = palette[spring].node_tree
+    nodes,link = tree.nodes,tree.links.new
+    distance = nodes.new('ShaderNodeVectorMath')
+    distance.location = (-940,610)
+    distance.operation = 'DISTANCE'
+    distance.inputs[1].default_value = (.5,.5,1)
+    link(nodes.get('Texture Coordinate').outputs['Generated'],distance.inputs[0])
+    tint = nodes.new('ShaderNodeValToRGB')
+    tint.location = (-695,610)
+    for e,t,c in zip(tint.color_ramp.elements,(.12,.49),('84E2D4','286D73')):
+        e.position,e.color = t,(*rgb(c),1)
+    link(distance.outputs['Value'],tint.inputs[0])
+    mix = nodes.new('ShaderNodeMixRGB')
+    mix.location = (-235,410)
+    mix.inputs[0].default_value = .57
+    surface = nodes.get('Principled BSDF').inputs['Base Color']
+    link(surface.links[0].from_socket,mix.inputs[1])
+    link(tint.outputs[0],mix.inputs[2])
+    link(mix.outputs[0],surface)
+
+def steam(col,z):
+    # 用立體雜訊與球形衰減生成薄霧，僅在 Blender 渲染時顯示。
+    mat = bpy.data.materials.new('湯煙')
+    if not mat.node_tree:
+        mat.use_nodes = True
+    nodes,link = mat.node_tree.nodes,mat.node_tree.links.new
+    nodes.clear()
+    def node(kind,x,y):
+        n = nodes.new('ShaderNode'+kind)
+        n.location = x,y
+        return n
+    coords = node('TexCoord',-1100,0).outputs['Generated']
+    noise = node('TexNoise',-880,260)
+    noise.inputs['Scale'].default_value = 4.3
+    noise.inputs['Detail'].default_value = 3
+    link(coords,noise.inputs['Vector'])
+    distance = node('VectorMath',-880,-140)
+    distance.operation = 'DISTANCE'
+    distance.inputs[1].default_value = (.5,.5,.14)
+    link(coords,distance.inputs[0])
+    def falloff(src,a,b,y):
+        ramp = node('MapRange',-650,y)
+        ramp.inputs['From Min'].default_value = a
+        ramp.inputs['From Max'].default_value = b
+        link(src,ramp.inputs[0])
+        return ramp.outputs[0]
+    density = node('Math',-400,0)
+    density.operation = 'MULTIPLY'
+    link(falloff(noise.outputs[0],.38,.65,260),density.inputs[0])
+    link(falloff(distance.outputs['Value'],.49,.08,-100),density.inputs[1])
+    scatter = node('VolumeScatter',-190,0)
+    scatter.inputs['Color'].default_value = (.95,1,1,1)
+    link(density.outputs[0],scatter.inputs['Density'])
+    link(scatter.outputs[0],node('OutputMaterial',40,0).inputs['Volume'])
+    volumes = []
+    for name,x,y,w,d,h in (('湯口',1.58,8.36,1.74,2,1.84),('池南',2.32,11.1,2,2.23,1.45)):
+        p = Part(col,name+' ・ 湯煙',(x,y,z))
+        # 霧體底面沉入水面，避免兩者共面時在斜視角出現矩形暗斑。
+        box(spring,x,y,z+h/2-.04,w,d,h,0)
+        obj = p.finish()
+        obj.data.materials[0] = mat
+        obj.display_type = 'WIRE'
+        volumes.append(obj)
+    return volumes
+
+def pool_rock(k,x,y,z,w,d):
+    # 保留兩處可坐的平石，對角用高石收邊，走道側的石塊往水面伸展。
+    key = k.removeprefix('onsen_rock_')
+    dx,dy,width,depth,rise = {
+        'n1':(-.06, .02,1.24,1.24,1.33),
+        'n3':( .00,-.02,1.15,1.08, .78),
+        'e2':(-.04, .00,1.07,1.04, .76),
+        'e4':(-.11, .03,1.24,1.16,1.21),
+        'e6':( .06,-.03,1.04,1.08, .79),
+        's1':( .00,-.05,1.25,1.31,1.43),
+        's3':( .01, .01,1.12,1.06, .81),
+        'w2':( .11, .01,1.32,1.18,1.48),
+        'w5':( .06,-.03,1.25,1.17,1.23),
+    }.get(key,(0,0,1,1,1))
+    mat = pick(wet_stone)
+    h = rnd(.22,.35)*rise
+    ball(mat,x+dx,y+dy,z+.15,w*.56*width,d*.59*depth,h,.56 if rise<1 else .83,n=10,rock=True)
+
+def pool_ripples(z):
+    # 只在落水點、漂盤和冒泡處留下斷續的反光。
+    spout,tray = props['1f_bamboo_spout'],props['1f_floating_tray']
+    x = spout['x']+spout['w']/2+spout_tip[0]+stream_offset[0]
+    y = spout['z']+spout['d']/2+spout_tip[1]+stream_offset[1]
+    for a,b,radii in ((x,y,(.088,.172,.31,.49)),
+                      (tray['x']+tray['w']/2,tray['z']+tray['d']/2,(.414,.52)),
+                      (1.58,11.26,(.115,.21))):
+        for i,r in enumerate(radii):
+            for start,span in ((.18,2.17),(3.1,1.69)):
+                phase = start+i*.85+b
+                chain('ripple',[(a+r*cos(t),b+r*sin(t),z+.002)
+                                for t in (phase+span*j/14 for j in range(15))],.008-i*.0015,5)
+    for j in range(18):
+        a,b = (x,y) if j<14 else (1.58,11.26)
+        ball('ripple',a+rnd(-.104,.104),b+rnd(-.09,.09),z,rnd(.011,.035),n=7)
+    # 少量紅葉呼應白牆另一側的楓樹。
+    for a,b,r in ((3.07,8.69,.069),(2.89,8.82,.046),(2.71,10.97,.082),
+                  (2.86,11.17,.053),(1.23,10.03,.061)):
+        t = a*b
+        vs = [(a,b,z+.014)]
+        for u,v in ((0,-.18),(.68,-.41),(.34,0),(.94,.38),(.25,.29),
+                    (0,1.15),(-.25,.29),(-.94,.38),(-.34,0),(-.68,-.41)):
+            vs.append((a+r*(u*cos(t)-v*sin(t)),b+r*(u*sin(t)+v*cos(t)),z+.004))
+        part.add('flame' if r>.06 else 'honey',vs,[(0,i+1,(i+1)%10+1) for i in range(10)])
+        rod(beam,(a,b,z+.009),(a+.73*r*sin(t),b-.73*r*cos(t),z+.009),.003,n=5)
+
 def garden_props(k,x,y,z,w,d,col):
     if k=='fence_w':
         start = y-d/2
         bamboo_wall(x,(start+center_depth)/2,z,center_depth-start,True)
         with local_random(k):
-            bamboo_wall(x,(center_depth+D)/2,z,D-center_depth,True)
+            bamboo_wall(x,(center_depth+D)/2,z,D-center_depth,True,short=True,join_start=True)
     elif k=='fence_e':
         with local_random(k):
             bamboo_wall(x,y,z,d,True,True)
@@ -1256,7 +1375,8 @@ def garden_props(k,x,y,z,w,d,col):
     elif k in ('privacy_wall','east_low_wall'):
         h = elev['onsenPrivacyWallHeight'] if k=='privacy_wall' else .748
         box(wall,x,y,z+h/2,w,d,h)
-        box(stone[0],x,y,z+.059,w+.064,d,.112)
+        # 牆腳略凸出端面，避免溫泉側的石材與漆喰共面。
+        box(stone[0],x,y,z+.059,w+.064,d+(.036 if k=='privacy_wall' else 0),.112)
         box(tile[3],x,y,z+h,w+.076,d+.05,.064)
         n = round(d/.17)
         for i in range(n):
@@ -1266,32 +1386,34 @@ def garden_props(k,x,y,z,w,d,col):
         ball(pick(stone),x,y,z+.056,w*.5,d*.5,.104,.54,n=12,rock=True)
     elif k in ('onsen_rock_w5','onsen_rock_w6','onsen_rock_w7','onsen_rock_e5','onsen_rock_e6'):
         with local_random(k):
-            ball(pick(stone),x,y,z+.147,w*.56,d*.591,rnd(.223,.371),.78,n=10,rock=True)
+            pool_rock(k,x,y,z,w,d)
     elif k.startswith('onsen_rock'):
-        ball(pick(stone),x,y,z+.147,w*.56,d*.591,rnd(.223,.371),.78,n=10,rock=True)
+        pool_rock(k,x,y,z,w,d)
     elif k=='onsen_pool':
         # 水面與平面圖共用池岸座標，東側留出沿牆走道。
         points = props['1f_onsen_pool']['polygon']
         n = len(points)
-        verts = [(a,b,t) for t in (z,z+.236) for a,b in points]
+        verts = [(a,b,t) for t in (z,z+water_level) for a,b in points]
         faces = [tuple(reversed(range(n))),tuple(range(n,2*n))]
         for i in range(n):
             j = (i+1)%n
             faces.append((i,j,j+n,i+n))
-        part.add(water,verts,faces)
-        for a,b in ((1.87,8.88),(2.83,10.27),(1.54,8.24),(1.72,11.24)):
-            for j in range(3):
-                ring('ripple',a,b,z+.239,.14+j*.092,.126+j*.083,.008,n=24)
-        for j in range(18):
-            ball('ripple',x+rnd(-1.13,1.08),9.14+rnd(-.88,.83),z+.236,rnd(.011,.038),n=7)
+        part.add(spring,verts,faces)
+        pool_ripples(z+water_level)
     elif k=='bamboo_spout':
         cyl(oak,x,y,z+.441,.09,.881)
-        cyl(beam,x,y,z+.62,.094,.066)
-        tip = (x+.587,y+.716,z+.734)
-        rod(oak,(x-.089,y-.121,z+.89),tip,.082)
-        rod('coffee',tip,(x+.593,y+.725,z+.731),.061)
-        chain('ripple',[tip,(x+.682,y+.839,z+.67),(x+.73,y+.95,z+.548),
-                        (x+.739,y+.975,z+.204)],.033)
+        for h in (.55,.6,.8,.84):
+            cyl(dark,x,y,z+h,.098,.022)
+        tip = Vector((x,y,z))+Vector(spout_tip)
+        start = (x-.089,y-.121,z+.89)
+        rod(oak,start,tip,.082)
+        for t in (.1,.14,.53,.91):
+            rod(beam if t<.2 else wood[2],Vector(start).lerp(tip,t),
+                Vector(start).lerp(tip,t+.022),.087)
+        rod('coffee',tip,tip+Vector((.006,.009,-.001)),.061)
+        dx,dy = stream_offset
+        chain('ripple',[(tip.x+dx*t,tip.y+dy*t,tip.z-.05*t-(spout_tip[2]-water_level-.04)*t*t)
+                        for t in (i/14 for i in range(15))],.039)
     elif k=='floating_tray':
         cyl(beam,x,y,z+.264,.368,.094,n=32)
         ring(oak,x,y,z+.321,.36,.36,.026)
@@ -1410,13 +1532,13 @@ def landscape():
         y = rnd(5.718,9.974)
         if 1<x<4.45 and y>7 or 17.1<x<19.6 and 6.85<y<9.18:
             continue
-        if x < onsen_edge and y < 7:
-            # 避開從更衣區接上池畔走道的橫向踏石。
-            x = min(x,walk['x']-.37)
-            if x > 1.45:
-                y = min(y,5.94)
-        elif walk['x']-.32 < x < onsen_edge:
-            x = walk['x']-.34
+        if x < onsen_edge:
+            # 把原本穿過踏石的草叢移到籬下與池岸，留出入口和走道。
+            if y < 7:
+                x = .36 if x<1.7 else min(x,3.48)
+                y = max(y,6.12) if x<1 else 5.69
+            else:
+                x = .285 if x<1 else 3.89
         spray(x,y,G+.016,rnd(.61,1.284))
         ball(moss,x,y,G+.021,.274,.21,.073,n=8,rock=True)
     for i in range(4):
@@ -1426,23 +1548,80 @@ def landscape():
             rod(tile[1],(x-.33+j*.165,y,G+.512),(x-.168+j*.165,y,G+.512),.112,n=10)
     p.finish()
 
+def moss_bank(x,y,z,w,d,h):
+    ball(moss,x,y,z,w,d,h,.88,n=12,rock=True)
+    for i in range(9):
+        t = i*tau/9
+        a,b = x+w*.73*cos(t),y+d*.73*sin(t)
+        size = rnd(.07,.154)
+        ball(pick(['leaf','olive',moss]),a,b,z+h*.46,size,size*.91,size*.76,n=9,rock=True)
+        if i%3==0:
+            # 下草長在外緣，避免草尖穿出靠水一側的景石。
+            if y>12.5:
+                b = max(b,13.09)
+            elif 3.5<x<4 and y>7:
+                a = max(a,3.97)
+            spray(a,b,z+h*.59,rnd(.65,1.26))
+
 def pool_edge():
-    p = Part(room_cols['1f_onsen_yard'],'溫泉側 ・ 池畔草地',(2.6,12.6,G))
+    col = room_cols['1f_onsen_yard']
     z = G+.012
-    for _ in range(110):
-        x,y = rnd(.33,4.91),rnd(10.76,D-.3)
-        if y<13.04 or x>3.9:
-            continue
-        spray(x,y,z,rnd(.25,.47))
-    for x,y in ((.5,12.81),(.81,13.15),(3.71,12.69),(3.64,13.22),(4.06,13.25)):
-        ball(moss,x,y,z+.043,.31,.259,.139,n=10,rock=True)
-        spray(x,y,z+.09,1.13)
+    p = Part(col,'湯前 ・ 沓脫石與飛石',(4.48,8.9,z))
+    x = walk['x']+walk['w']/2
+    box(stone[1],x,5.63,z+.077,.94,.43,.158,.032)
+    for i in range(11):
+        a,b = x+.105*sin(i*1.23),6.15+i*.567
+        ball(pick(stone[1:5]),a,b,z+.006,rnd(.236,.297),rnd(.19,.225),.048,.73,n=12,rock=True)
+    p.finish()
+
+    p = Part(col,'湯口 ・ 若竹與苔庭',(.53,7,z))
+    bamboo(.45,6.81,z,1.93)
+    bamboo(.41,7.62,z,1.52)
+    for a,b,w,d,h in ((.49,6.77,.31,.62,.24),(.49,7.97,.29,.47,.21),
+                      (2.32,5.73,.49,.22,.14),(.43,9.75,.23,.42,.19)):
+        moss_bank(a,b,z,w,d,h)
+    p.finish()
+
+    p = Part(col,'溫泉側 ・ 池畔草地',(2.6,12.6,z))
+    for a,b,w,d,h in ((.57,11.98,.36,.64,.28),(.78,12.91,.57,.49,.31),
+                      (1.41,13.12,.53,.31,.18),(2.43,13.15,.59,.26,.12),
+                      (3.59,12.68,.54,.51,.29),(3.96,13.14,.44,.31,.21),
+                      (4.74,13.29,.26,.18,.15),(3.87,11.16,.22,.44,.14),
+                      (3.81,9.87,.24,.43,.21),(3.75,7.61,.28,.53,.23)):
+        moss_bank(a,b,z,w,d,h)
+    for a,b,w,h in ((.77,12.56,.32,.49),(1.76,12.99,.24,.16),
+                    (3.28,12.91,.28,.25),(3.74,12.1,.29,.32),
+                    (3.87,10.81,.18,.15),(3.72,7.25,.24,.19)):
+        ball(pick(wet_stone),a,b,z+.042,w,w*.76,h,n=10,rock=True)
+    for i in range(60):
+        a,b = rnd(.39,4.1),rnd(13.08,13.49)
+        ball(pick(stone),a,b,z+.01,rnd(.026,.084),rnd(.029,.064),.033,n=8,rock=True)
+    p.finish()
+
+    p = Part(col,'池畔 ・ 石燈籠旁的矮松',(3.62,13.04,z))
+    tree(3.62,13.04,z,.48,True)
+    p.finish()
+
+    p = Part(col,'池畔 ・ 白花杜鵑',(.83,13,z))
+    for x,y,h in ((.66,12.99,.36),(1.09,13.08,.23),(3.85,7.66,.23),(2.47,5.74,.16)):
+        for i in range(14):
+            t = i*2.4
+            r = h*sqrt(i/14)
+            a,b,c = x+r*cos(t),y+r*sin(t),z+h*1.71-r
+            ball(pick(['leaf','pine','olive']),a,b,c,.14,.12,.11,n=8,rock=True)
+            if i%3:
+                for j in range(5):
+                    u = t+j*tau/5
+                    ball('cream',a+.034*cos(u),b+.034*sin(u),c+.111,.032,.03,.024,n=7)
+                ball('sun',a,b,c+.123,.019,n=7)
     p.finish()
 
 furnish(garden_props)
 landscape()
 with local_random('pool-edge'):
     pool_edge()
+spring_shading()
+mist = steam(room_cols['1f_onsen_yard'],G+.012+water_level)
 
 main_camera = setup()
 floor_camera = camera('壹階 ・ 庭園與室內',(10.1,-6.74,1.58),(.081,-1,1.31),23.4)
@@ -1459,7 +1638,7 @@ def export():
     guides.hide_viewport = False
     bpy.context.view_layer.update()
     for ob in scene.objects:
-        ob.select_set(ob.type in ('MESH','EMPTY') and ob.name!='無縫背景')
+        ob.select_set(ob.type in ('MESH','EMPTY') and ob.name!='無縫背景' and ob not in mist)
     removed = []
     for m in palette.values():
         tree = m.node_tree
