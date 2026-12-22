@@ -1,6 +1,7 @@
 """以 Blender 背景模式由定案平面圖產生雙層箱庭，單位為公尺。"""
 
 import argparse
+from contextlib import contextmanager
 import json
 import math
 import random
@@ -59,6 +60,7 @@ guides.hide_viewport = guides.hide_render = True
 meta = PLAN['meta']
 estate, elev = meta['estate'], meta['elevations']
 W, D, S, E = (estate[k] for k in ('width','depthLeft','stepX','depthRight'))
+onsen_edge, center_depth = estate['onsenStepX'], estate['depthCenter']
 G = elev['stoneBaseHeight']
 L = G + .32
 U = L + elev['floor1Height']
@@ -66,6 +68,8 @@ R = U + elev['floor2Height']
 floors = PLAN['floors']
 props = {p['id']:p for f in floors.values() for p in f['props']}
 hole = props['2f_stair_open']
+stairs = props['1f_stairs']
+walk = props['1f_onsen_walk']
 
 def rgb(h):
     return tuple(((int(h[i:i+2],16)/255 + .055)/1.055)**2.4 for i in (0,2,4))
@@ -311,11 +315,21 @@ def screen(x,y,z,w,h,side=False,slats=True):
             for i in range(1,8):
                 bar(beam,0,sign*.014,h*i/8,w,.022)
 
+@contextmanager
+def local_random(seed):
+    # 溫泉新增的景石和竹籬使用獨立亂數，維持原有庭園、屋瓦和植栽的排列。
+    state = rng.getstate()
+    try:
+        rng.seed(seed)
+        yield
+    finally:
+        rng.setstate(state)
+
 def foundation():
-    p = Part(base,'切石台座',(W/2,D/2,0))
-    for x,w,d in ((0,S,D),(S,W-S,E)):
+    p = Part(base,'切石台座',(W/2,center_depth/2,0))
+    for x,w,d in ((0,S,center_depth),(S,W-S,E)):
         box(stone[3],x+w/2,d/2,G/2,w,d,G,.02)
-    for x,y,u,v in ((0,0,W,0),(0,0,0,D),(0,D,S,D),(S,D,S,E),(S,E,W,E),(W,E,W,0)):
+    def stone_edge(x,y,u,v):
         k = round(math.hypot(u-x,v-y)/.46)
         for row in range(2):
             for i in range(k+row):
@@ -323,7 +337,19 @@ def foundation():
                 box(pick(stone),x+(u-x)*(a+b)/2,y+(v-y)*(a+b)/2,G*(row+.5)/2,
                     abs(u-x)*(b-a)-.005 if u!=x else .192,
                     abs(v-y)*(b-a)-.005 if v!=y else .192,G/2-.004,.018)
+    for edge in ((0,0,W,0),(0,0,0,center_depth),(0,center_depth,S,center_depth),
+                 (S,center_depth,S,E),(S,E,W,E),(W,E,W,0)):
+        stone_edge(*edge)
     p.finish()
+    # 在溫泉側另接一段台座，保留原有庭園和分隔牆。
+    with local_random('onsen-base'):
+        mid = (center_depth+D)/2
+        p = Part(base,'溫泉延伸台座',(onsen_edge/2,mid,0))
+        box(stone[3],onsen_edge/2,mid,G/2,onsen_edge,D-center_depth,G,.02)
+        stone_edge(0,center_depth,0,D)
+        stone_edge(0,D,onsen_edge,D)
+        stone_edge(onsen_edge,D,onsen_edge,center_depth)
+        p.finish()
     p = Part(base,'架高地板與緣側基座',(W/2,2.7,G))
     box(beam,W/2,2.68,(L+G)/2-.04,W,5.36,L-G-.07)
     box(stone[2],1.95,5.35,(L+G)/2,3.9,.12,L-G)
@@ -519,7 +545,7 @@ def setup():
     for z in (L,U):
         for x in ([1,3,6.8,11.8,15.5,18.55] if z==L else [6,10.6,14.9]):
             point(x,2.75,z+1.98,57 if z==L else 39,.68,(1,.72,.46),upper if z==U else lower)
-    scene.camera = camera('定案視角',(10.1,-5.1,3.44),(-.36,-1,.324),24.62)
+    scene.camera = camera('定案視角',(10.1,-6.17,3.44),(-.36,-1,.324),25.4)
     for screen_data in bpy.data.screens:
         for area in screen_data.areas:
             for space in area.spaces:
@@ -784,30 +810,34 @@ def indoor(k,x,y,z,w,d,col):
         ball(m,x,y,z+.083,w/2,d/2,.085,.48,n=20)
         ball('tan',x,y,z+.165,.026,.026,.01)
     elif k=='stairs':
-        # 箱階段往南上樓，到達樓梯口東側的平台。
-        n = 15
-        def depth(i):
-            return y-d/2+min(i,5)*.46+max(0,i-5)*.185
-        for i in range(n):
-            step = depth(i+1)-depth(i)
-            t = (depth(i+1)+depth(i))*.5
-            h = (i+1)*(U-L)/n
-            box(beam,x,t,z+h/2,w,step-.006,h)
-            box(wood[i%4],x,t,z+h-.028,w+.035,step+.016,.056)
-            box(dark,x,t-step/2,z+h-.044,w+.038,.022,.044)
-            if i%2 and i>2:
-                for side in (-1,1):
-                    box(wood[0],x+side*w/2,t,z+.31,.026,.25,.48)
-                    ball(gold,x+side*(w/2+.02),t,z+.32,.024)
-        cabinet(x,y+d/2-.25,z,w,.5,2.819,2,7)
-        box(wood[2],x,y+d/2-.25,U-.069,w,.5,.138)
-        chain(beam,[(x-.488,depth(i),z+.89+.2*i) for i in (0,4)],.044)
-        for i in range(0,5,2):
-            cyl(post,x-.488,depth(i+.5),z+.2*(i+1)+.4,.032,.84)
+        # 緣側在南面。每升一階，平面深度減少，最後一步踏上北側書房地板。
+        n = stairs['risers']
+        entry, end = stairs['entryZ'], stairs['exitZ']
+        assert end == hole['z'] and entry > end
+        rise, run = (U-L)/n, (entry-end)/(n-1)
+        for i in range(n-1):
+            front = entry-i*run
+            t = front-run/2
+            h = (i+1)*rise
+            box(beam,x,t,z+(h-.056)/2,w,run,h-.056,.004)
+            box(wood[i%4],x,t,z+h-.028,w+.018,run-.002,.056)
+            box(dark,x,front,z+h-.042,w+.02,.018,.021,.003)
+            if i>2 and i%2:
+                box(wood[0],x+w/2,t,z+.31,.026,run-.025,.48)
+                ball(gold,x+w/2+.02,t,z+.32,.024)
+        # 內側平台由二樓樓板覆蓋，抽屜留在側面，外側入口淨空。
+        landing = end-(y-d/2)
+        box(beam,x,end-landing/2,z+(U-L-.14)/2,w,landing,U-L-.14)
+        box(wood[2],x,end+.006,U-.073,w,.018,.14)
+        for side in (-1,1):
+            a = x+side*(w/2-.042)
+            for i in range(0,n,3):
+                cyl(post,a,entry-i*run,z+(i+1)*rise+.404,.03,.808)
+            rod(beam,(a,entry,z+rise+.808),(a,end,U+.808),.042)
     elif k=='stair_open':
-        rail(x-w/2,y-d/2,x+w/2,y-d/2,z,.86)
+        # 保留北端出口，其餘三邊護欄沿樓板邊緣排列。
         rail(x-w/2,y+d/2,x+w/2,y+d/2,z,.86)
-        rail(x+w/2,y-d/2,x+w/2,y+.08,z,.86)
+        rail(x+w/2,y-d/2,x+w/2,y+d/2,z,.86)
         rail(x-w/2,y-d/2,x-w/2,y+d/2,z,.86)
     elif k in ('kitchen_counter','island'):
         cabinet(x,y,z,w-.1,d-.072,.88,4)
@@ -1088,6 +1118,17 @@ def furnish(exterior):
             room = next(r for r in info['rooms'] if r['x']<=x<r['x']+r['w'] and r['z']<=y<r['z']+r['d'])
             col = room_cols[room['id']]
             height = G+.012 if room['mat'] in ('stone','gravel','moss') or k=='privacy_wall' else z
+            if name == walk['id']:
+                # 走道直接使用整片溫泉草地，僅保留範圍定位，避免第二層地表造成色差。
+                marker = bpy.data.objects.new(name,None)
+                guides.objects.link(marker)
+                marker.empty_display_type = 'CUBE'
+                marker.empty_display_size = .5
+                marker.location = x,-y,height
+                marker.scale = w,d,.01
+                for key,value in item.items():
+                    marker[key] = value
+                continue
             if k.startswith(('zabuton','futon','beanbag')) or k in ('music_pad','instruments','kotatsu'):
                 height += .052
             p = Part(col,name,(x,y,height),item)
@@ -1202,8 +1243,16 @@ def bamboo_wall(x,y,z,d,side=False,short=False):
             cyl(dark,u,v,z+h*j,.076,.044,n=9)
 
 def garden_props(k,x,y,z,w,d,col):
-    if k.startswith('fence'):
-        bamboo_wall(x,y,z,max(w,d),w<d,w>d)
+    if k=='fence_w':
+        start = y-d/2
+        bamboo_wall(x,(start+center_depth)/2,z,center_depth-start,True)
+        with local_random(k):
+            bamboo_wall(x,(center_depth+D)/2,z,D-center_depth,True)
+    elif k=='fence_e':
+        with local_random(k):
+            bamboo_wall(x,y,z,d,True,True)
+    elif k=='fence_s':
+        bamboo_wall(x,y,z,w,False,True)
     elif k in ('privacy_wall','east_low_wall'):
         h = elev['onsenPrivacyWallHeight'] if k=='privacy_wall' else .748
         box(wall,x,y,z+h/2,w,d,h)
@@ -1215,15 +1264,26 @@ def garden_props(k,x,y,z,w,d,col):
             rod(tile[i%3],(x,a,z+h+.035),(x,a+d/n-.004,z+h+.035),.105,n=10)
     elif k.startswith('onsen_step') or k=='kutsunugi':
         ball(pick(stone),x,y,z+.056,w*.5,d*.5,.104,.54,n=12,rock=True)
+    elif k in ('onsen_rock_w5','onsen_rock_w6','onsen_rock_w7','onsen_rock_e5','onsen_rock_e6'):
+        with local_random(k):
+            ball(pick(stone),x,y,z+.147,w*.56,d*.591,rnd(.223,.371),.78,n=10,rock=True)
     elif k.startswith('onsen_rock'):
         ball(pick(stone),x,y,z+.147,w*.56,d*.591,rnd(.223,.371),.78,n=10,rock=True)
     elif k=='onsen_pool':
-        ball(water,x,y,z+.117,w*.54,d*.559,.119,.6,n=48)
-        for a,b in ((x-.73,y-.174),(x+.507,y+.681),(x-1.053,y-.754)):
+        # 水面與平面圖共用池岸座標，東側留出沿牆走道。
+        points = props['1f_onsen_pool']['polygon']
+        n = len(points)
+        verts = [(a,b,t) for t in (z,z+.236) for a,b in points]
+        faces = [tuple(reversed(range(n))),tuple(range(n,2*n))]
+        for i in range(n):
+            j = (i+1)%n
+            faces.append((i,j,j+n,i+n))
+        part.add(water,verts,faces)
+        for a,b in ((1.87,8.88),(2.83,10.27),(1.54,8.24),(1.72,11.24)):
             for j in range(3):
                 ring('ripple',a,b,z+.239,.14+j*.092,.126+j*.083,.008,n=24)
         for j in range(18):
-            ball('ripple',x+rnd(-1.13,1.08),y+rnd(-.88,.83),z+.236,rnd(.011,.038),n=7)
+            ball('ripple',x+rnd(-1.13,1.08),9.14+rnd(-.88,.83),z+.236,rnd(.011,.038),n=7)
     elif k=='bamboo_spout':
         cyl(oak,x,y,z+.441,.09,.881)
         cyl(beam,x,y,z+.62,.094,.066)
@@ -1350,6 +1410,13 @@ def landscape():
         y = rnd(5.718,9.974)
         if 1<x<4.45 and y>7 or 17.1<x<19.6 and 6.85<y<9.18:
             continue
+        if x < onsen_edge and y < 7:
+            # 避開從更衣區接上池畔走道的橫向踏石。
+            x = min(x,walk['x']-.37)
+            if x > 1.45:
+                y = min(y,5.94)
+        elif walk['x']-.32 < x < onsen_edge:
+            x = walk['x']-.34
         spray(x,y,G+.016,rnd(.61,1.284))
         ball(moss,x,y,G+.021,.274,.21,.073,n=8,rock=True)
     for i in range(4):
@@ -1359,16 +1426,34 @@ def landscape():
             rod(tile[1],(x-.33+j*.165,y,G+.512),(x-.168+j*.165,y,G+.512),.112,n=10)
     p.finish()
 
+def pool_edge():
+    p = Part(room_cols['1f_onsen_yard'],'溫泉側 ・ 池畔草地',(2.6,12.6,G))
+    z = G+.012
+    for _ in range(110):
+        x,y = rnd(.33,4.91),rnd(10.76,D-.3)
+        if y<13.04 or x>3.9:
+            continue
+        spray(x,y,z,rnd(.25,.47))
+    for x,y in ((.5,12.81),(.81,13.15),(3.71,12.69),(3.64,13.22),(4.06,13.25)):
+        ball(moss,x,y,z+.043,.31,.259,.139,n=10,rock=True)
+        spray(x,y,z+.09,1.13)
+    p.finish()
+
 furnish(garden_props)
 landscape()
+with local_random('pool-edge'):
+    pool_edge()
 
 main_camera = setup()
-floor_camera = camera('壹階 ・ 庭園與室內',(10.1,-5.59,1.58),(.081,-1,1.31),23.4)
+floor_camera = camera('壹階 ・ 庭園與室內',(10.1,-6.74,1.58),(.081,-1,1.31),23.4)
 loft_camera = camera('貳階 ・ 露台與室內',(10.1,-2.65,U+1.02),(.207,-1,1.03),22.39)
+
+onsen_camera = camera('露天溫泉 ・ 池畔',(2.6,-9.62,.42),(.19,-1,1.32),9.5)
+stair_camera = camera('箱階段 ・ 從緣側上樓',(9.8,-3.15,1.95),(.32,-1,.68),6.85)
 
 def export():
     # GLB 保留公尺制、物件名稱、自訂屬性與定位點。雜訊節點僅存在於原檔。
-    if not props.keys() <= {ob.name for ob in scene.objects if ob.type=='MESH'}:
+    if not props.keys() <= {ob.name for ob in scene.objects if ob.type=='MESH' or ob.name==walk['id']}:
         raise ValueError('道具有遺漏')
     bpy.ops.wm.save_as_mainfile(filepath=str(out/'pet-house.blend'),compress=True)
     guides.hide_viewport = False
@@ -1399,12 +1484,31 @@ gpu()
 render('pet-house')
 roofs.hide_render = True
 upper.hide_render = True
+scene.camera = onsen_camera
+scene.render.resolution_x = min(args.width,1600)
+scene.render.resolution_y = round(scene.render.resolution_x*.93)
+render('pet-house-onsen')
+scene.camera = stair_camera
+render('pet-house-stairs')
+scene.render.resolution_x = args.width
 scene.camera = floor_camera
-scene.render.resolution_y = round(args.width*.59)
+scene.render.resolution_y = round(args.width*.67)
 render('pet-house-1f')
 upper.hide_render = False
 base.hide_render = lower.hide_render = garden.hide_render = True
-scene.collection.objects.link(bpy.data.objects['1f_stairs'])
+# 二樓單層預覽只顯示洞口下方的梯段，避免下層梯腳從前緣突出。
+# 此時原檔與 GLB 已輸出，僅裁切本次預覽用的複本。
+import bmesh
+flight = bpy.data.objects['1f_stairs'].copy()
+flight.data = flight.data.copy()
+scene.collection.objects.link(flight)
+bm = bmesh.new()
+bm.from_mesh(flight.data)
+bmesh.ops.bisect_plane(bm, geom=list(bm.verts)+list(bm.edges)+list(bm.faces),
+                       plane_co=(0,-hole['z']-hole['d']-flight.location.y,0),
+                       plane_no=(0,1,0),clear_inner=True)
+bm.to_mesh(flight.data)
+bm.free()
 scene.camera = loft_camera
 scene.render.resolution_y = round(args.width*.423)
 render('pet-house-2f')
