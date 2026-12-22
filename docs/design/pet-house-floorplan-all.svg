@@ -1,0 +1,491 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1060" height="1522" viewBox="0 0 1060 1522" style="font-family:PingFang TC,Hiragino Sans,Microsoft JhengHei,sans-serif;background:#fffdf8">
+<g transform="translate(62,56)">
+<text x="484.79999999999995" y="-30" text-anchor="middle" font-size="18" font-weight="700" fill="#2b2019">一樓平面配置圖（1F Ground Floor — 20.2m × 13.8m）</text>
+<line x1="0" y1="-8" x2="0" y2="662.4" stroke="#c5b8a4" stroke-width="1" stroke-dasharray="4,3"/>
+<text x="0" y="-11" text-anchor="middle" font-size="11.5" font-weight="700" fill="#5b4b3e">A(0m)</text>
+<line x1="187.2" y1="-8" x2="187.2" y2="662.4" stroke="#c5b8a4" stroke-width="1" stroke-dasharray="4,3"/>
+<text x="187.2" y="-11" text-anchor="middle" font-size="11.5" font-weight="700" fill="#5b4b3e">B(3.9m)</text>
+<line x1="249.60000000000002" y1="-8" x2="249.60000000000002" y2="662.4" stroke="#c5b8a4" stroke-width="1" stroke-dasharray="4,3"/>
+<text x="249.60000000000002" y="-11" text-anchor="middle" font-size="11.5" font-weight="700" fill="#5b4b3e">B2(5.2m)</text>
+<line x1="441.59999999999997" y1="-8" x2="441.59999999999997" y2="552" stroke="#c5b8a4" stroke-width="1" stroke-dasharray="4,3"/>
+<text x="441.59999999999997" y="-11" text-anchor="middle" font-size="11.5" font-weight="700" fill="#5b4b3e">C(9.2m)</text>
+<line x1="662.4000000000001" y1="-8" x2="662.4000000000001" y2="552" stroke="#c5b8a4" stroke-width="1" stroke-dasharray="4,3"/>
+<text x="662.4000000000001" y="-11" text-anchor="middle" font-size="11.5" font-weight="700" fill="#5b4b3e">D(13.8m)</text>
+<line x1="806.4000000000001" y1="-8" x2="806.4000000000001" y2="489.6" stroke="#c5b8a4" stroke-width="1" stroke-dasharray="4,3"/>
+<text x="806.4000000000001" y="-11" text-anchor="middle" font-size="11.5" font-weight="700" fill="#5b4b3e">E(16.8m)</text>
+<line x1="969.5999999999999" y1="-8" x2="969.5999999999999" y2="489.6" stroke="#c5b8a4" stroke-width="1" stroke-dasharray="4,3"/>
+<text x="969.5999999999999" y="-11" text-anchor="middle" font-size="11.5" font-weight="700" fill="#5b4b3e">F(20.2m)</text>
+<text x="-8" y="4" text-anchor="end" font-size="11.5" fill="#6e5f52">0m</text>
+<text x="-8" y="263.20000000000005" text-anchor="end" font-size="11.5" fill="#6e5f52">5.4m</text>
+<text x="-8" y="311.20000000000005" text-anchor="end" font-size="11.5" fill="#6e5f52">6.4m</text>
+<text x="-8" y="493.59999999999997" text-anchor="end" font-size="11.5" fill="#6e5f52">10.2m</text>
+<text x="-8" y="556" text-anchor="end" font-size="11.5" fill="#6e5f52">11.5m</text>
+<text x="-8" y="666.4" text-anchor="end" font-size="11.5" fill="#6e5f52">13.8m</text>
+<polygon points="0,0 969.5999999999999,0 969.5999999999999,489.59999999999997 700.8,489.59999999999997 700.8,552 249.6,552 249.6,662.4 0,662.4" fill="#f5f1e8" stroke="#3c2b1e" stroke-width="2.6"/>
+<rect x="0" y="0" width="91.19999999999999" height="259.20000000000005" fill="#e6ded0" stroke="#4a3525" stroke-width="1.9" />
+<rect x="91.19999999999999" y="0" width="96" height="259.20000000000005" fill="#e2bd91" stroke="#4a3525" stroke-width="1.9" />
+<rect x="187.2" y="0" width="62.400000000000006" height="259.20000000000005" fill="#c58f59" stroke="#4a3525" stroke-width="1.9" />
+<rect x="249.60000000000002" y="0" width="192" height="259.20000000000005" fill="#e2bd91" stroke="#4a3525" stroke-width="1.9" />
+<rect x="441.59999999999997" y="0" width="57.599999999999994" height="259.20000000000005" fill="#b78452" stroke="#4a3525" stroke-width="1.9" />
+<rect x="499.20000000000005" y="0" width="163.2" height="259.20000000000005" fill="#e2bd91" stroke="#4a3525" stroke-width="1.9" />
+<rect x="662.4000000000001" y="0" width="144" height="259.20000000000005" fill="#d9c6a3" stroke="#4a3525" stroke-width="1.9" />
+<rect x="806.4000000000001" y="0" width="163.2" height="259.20000000000005" fill="#e2bd91" stroke="#4a3525" stroke-width="1.9" />
+<rect x="249.60000000000002" y="259.20000000000005" width="412.79999999999995" height="48" fill="#c58f59" stroke="#4a3525" stroke-width="1.9" />
+<rect x="0" y="259.20000000000005" width="249.60000000000002" height="403.2" fill="#bbd593" stroke="#4a3525" stroke-width="1.9" />
+<rect x="249.60000000000002" y="307.20000000000005" width="451.20000000000005" height="244.79999999999998" fill="#efece5" stroke="#4a3525" stroke-width="1.9" />
+<line x1="261.6" y1="333.6" x2="686.4000000000001" y2="333.6" stroke="#c9c3b6" stroke-width="0.9" stroke-dasharray="6,4" opacity="0.75"/>
+<line x1="261.6" y1="360" x2="686.4000000000001" y2="360" stroke="#c9c3b6" stroke-width="0.9" stroke-dasharray="6,4" opacity="0.75"/>
+<line x1="261.6" y1="386.40000000000003" x2="686.4000000000001" y2="386.40000000000003" stroke="#c9c3b6" stroke-width="0.9" stroke-dasharray="6,4" opacity="0.75"/>
+<line x1="261.6" y1="412.80000000000007" x2="686.4000000000001" y2="412.80000000000007" stroke="#c9c3b6" stroke-width="0.9" stroke-dasharray="6,4" opacity="0.75"/>
+<line x1="261.6" y1="439.2000000000001" x2="686.4000000000001" y2="439.2000000000001" stroke="#c9c3b6" stroke-width="0.9" stroke-dasharray="6,4" opacity="0.75"/>
+<line x1="261.6" y1="465.60000000000014" x2="686.4000000000001" y2="465.60000000000014" stroke="#c9c3b6" stroke-width="0.9" stroke-dasharray="6,4" opacity="0.75"/>
+<line x1="261.6" y1="492.00000000000017" x2="686.4000000000001" y2="492.00000000000017" stroke="#c9c3b6" stroke-width="0.9" stroke-dasharray="6,4" opacity="0.75"/>
+<line x1="261.6" y1="518.4000000000002" x2="686.4000000000001" y2="518.4000000000002" stroke="#c9c3b6" stroke-width="0.9" stroke-dasharray="6,4" opacity="0.75"/>
+<rect x="700.8" y="259.20000000000005" width="105.60000000000001" height="230.39999999999998" fill="#d9e0c7" stroke="#4a3525" stroke-width="1.9" />
+<rect x="806.4000000000001" y="259.20000000000005" width="163.2" height="230.39999999999998" fill="#d9e0c7" stroke="#4a3525" stroke-width="1.9" />
+<rect x="268.79999999999995" y="43.2" width="172.8" height="216" fill="#c9d39d" stroke="#556835" stroke-width="1.8"/>
+<rect x="268.79999999999995" y="43.2" width="86.4" height="43.2" fill="none" stroke="#72854b" stroke-width="1.1"/>
+<rect x="355.2" y="43.2" width="86.4" height="43.2" fill="none" stroke="#72854b" stroke-width="1.1"/>
+<rect x="268.79999999999995" y="86.4" width="43.2" height="86.4" fill="none" stroke="#72854b" stroke-width="1.1"/>
+<rect x="312" y="86.4" width="86.4" height="43.2" fill="none" stroke="#72854b" stroke-width="1.1"/>
+<rect x="398.40000000000003" y="86.4" width="43.2" height="86.4" fill="none" stroke="#72854b" stroke-width="1.1"/>
+<rect x="312" y="129.60000000000002" width="43.2" height="86.4" fill="none" stroke="#72854b" stroke-width="1.1"/>
+<rect x="355.2" y="129.60000000000002" width="43.2" height="86.4" fill="none" stroke="#72854b" stroke-width="1.1"/>
+<rect x="268.79999999999995" y="172.8" width="43.2" height="86.4" fill="none" stroke="#72854b" stroke-width="1.1"/>
+<rect x="398.40000000000003" y="172.8" width="43.2" height="86.4" fill="none" stroke="#72854b" stroke-width="1.1"/>
+<rect x="312" y="216" width="86.4" height="43.2" fill="none" stroke="#72854b" stroke-width="1.1"/>
+<rect x="823.1999999999999" y="64.80000000000001" width="129.60000000000002" height="172.8" fill="#c9d39d" stroke="#556835" stroke-width="1.8"/>
+<rect x="823.1999999999999" y="64.80000000000001" width="86.4" height="43.2" fill="none" stroke="#72854b" stroke-width="1.1"/>
+<rect x="909.5999999999999" y="64.80000000000001" width="43.2" height="86.4" fill="none" stroke="#72854b" stroke-width="1.1"/>
+<rect x="823.1999999999999" y="108" width="43.2" height="86.4" fill="none" stroke="#72854b" stroke-width="1.1"/>
+<rect x="866.3999999999999" y="108" width="43.2" height="86.4" fill="none" stroke="#72854b" stroke-width="1.1"/>
+<rect x="823.1999999999999" y="194.40000000000003" width="86.4" height="43.2" fill="none" stroke="#72854b" stroke-width="1.1"/>
+<rect x="909.5999999999999" y="151.20000000000002" width="43.2" height="86.4" fill="none" stroke="#72854b" stroke-width="1.1"/>
+<line x1="0" y1="0" x2="969.5999999999999" y2="0" stroke="#231710" stroke-width="4.2"/>
+<rect x="9.600000000000001" y="10.56" width="32.64" height="21.6" rx="3" fill="#ebe7de" stroke="#8e8475" stroke-width="1.2"/>
+<text x="25.92" y="25.36" text-anchor="middle" font-size="10.5" font-weight="600" fill="#2f2720">洗沐台 1</text>
+<rect x="49.92" y="10.56" width="32.64" height="21.6" rx="3" fill="#ebe7de" stroke="#8e8475" stroke-width="1.2"/>
+<text x="66.24000000000001" y="25.36" text-anchor="middle" font-size="10.5" font-weight="600" fill="#2f2720">洗沐台 2</text>
+<rect x="11.52" y="69.6" width="27.839999999999996" height="25.92" rx="3" fill="#b8824e" stroke="#6c4623" stroke-width="1.2"/>
+<text x="25.44" y="86.56" text-anchor="middle" font-size="10.5" font-weight="600" fill="#fffaf3">木凳 1</text>
+<rect x="51.84" y="69.6" width="27.839999999999996" height="25.92" rx="3" fill="#b8824e" stroke="#6c4623" stroke-width="1.2"/>
+<text x="65.76" y="86.56" text-anchor="middle" font-size="10.5" font-weight="600" fill="#fffaf3">木凳 2</text>
+<ellipse cx="25.92" cy="160.79999999999998" rx="14.399999999999999" ry="14.399999999999999" fill="#d69c5c" stroke="#784c1f" stroke-width="1.2"/>
+<text x="25.92" y="164.79999999999998" text-anchor="middle" font-size="10.5" font-weight="600" fill="#2b1b0c">圓木桶 1</text>
+<ellipse cx="66.24000000000001" cy="160.79999999999998" rx="14.399999999999999" ry="14.399999999999999" fill="#d69c5c" stroke="#784c1f" stroke-width="1.2"/>
+<text x="66.24000000000001" y="164.79999999999998" text-anchor="middle" font-size="10.5" font-weight="600" fill="#2b1b0c">圓木桶 2</text>
+<rect x="85.92" y="96" width="10.56" height="88.80000000000001" rx="3" fill="#2e3d73" stroke="#1b2447" stroke-width="1.2"/>
+<text x="91.2" y="144.39999999999998" text-anchor="middle" font-size="10.5" font-weight="600" fill="#ffffff">ゆ字暖簾＋防水玻璃浴場門</text>
+<rect x="100.80000000000001" y="9.600000000000001" width="74.4" height="31.200000000000003" rx="3" fill="#8a582f" stroke="#4d2f16" stroke-width="1.2"/>
+<text x="138" y="29.200000000000003" text-anchor="middle" font-size="10.5" font-weight="600" fill="#fffaf3">木製置物櫃</text>
+<rect x="97.92" y="50.400000000000006" width="17.28" height="50.400000000000006" rx="3" fill="#b8824e" stroke="#6c4623" stroke-width="1.2"/>
+<rect x="119.03999999999999" y="100.80000000000001" width="48.96" height="60" rx="3" fill="#e0c292" stroke="#8b6839" stroke-width="1.2"/>
+<text x="143.52" y="134.8" text-anchor="middle" font-size="10.5" font-weight="600" fill="#352412">竹編更衣墊</text>
+<rect x="98.88" y="184.8" width="40.32" height="40.32" rx="3" fill="#f4f6f8" stroke="#8c96a0" stroke-width="1.2"/>
+<text x="119.03999999999999" y="208.96000000000004" text-anchor="middle" font-size="10.5" font-weight="600" fill="#24292f">洗衣機</text>
+<ellipse cx="161.28" cy="205.68" rx="16.32" ry="15.600000000000001" fill="#deb780" stroke="#8c6230" stroke-width="1.2"/>
+<text x="161.28" y="209.68" text-anchor="middle" font-size="10.5" font-weight="600" fill="#2d2014">竹編衣籃</text>
+<rect x="182.88" y="50.400000000000006" width="8.64" height="74.4" rx="3" fill="#f6efe2" stroke="#7b532f" stroke-width="1.2"/>
+<text x="187.2" y="91.60000000000001" text-anchor="middle" font-size="10.5" font-weight="600" fill="#4a311a">更衣室和紙障子拉門（乾區）</text>
+<ellipse cx="218.39999999999998" cy="26.400000000000002" rx="12" ry="12" fill="#f7d26a" stroke="#9b7421" stroke-width="1.2"/>
+<text x="218.39999999999998" y="30.400000000000002" text-anchor="middle" font-size="10.5" font-weight="600" fill="#3b2809">廊道行燈</text>
+<rect x="202.56" y="103.19999999999999" width="31.68" height="79.19999999999999" rx="3" fill="#b8824e" stroke="#6c4623" stroke-width="1.2"/>
+<text x="218.39999999999998" y="146.79999999999998" text-anchor="middle" font-size="10.5" font-weight="600" fill="#fffaf3">緩衝歇腳長凳</text>
+<rect x="244.79999999999998" y="170.39999999999998" width="9.600000000000001" height="74.4" rx="3" fill="#f6efe2" stroke="#7b532f" stroke-width="1.2"/>
+<text x="249.59999999999997" y="211.60000000000002" text-anchor="middle" font-size="10.5" font-weight="600" fill="#4a311a">茶室障子拉門</text>
+<rect x="0" y="259.20000000000005" width="10.56" height="403.2" rx="3" fill="#849b5a" stroke="#4b5d2e" stroke-width="1.2"/>
+<rect x="239.04" y="552" width="10.56" height="110.4" rx="3" fill="#849b5a" stroke="#4b5d2e" stroke-width="1.2"/>
+<rect x="0" y="651.84" width="244.79999999999998" height="10.56" rx="3" fill="#849b5a" stroke="#4b5d2e" stroke-width="1.2"/>
+<text x="122.39999999999999" y="661.12" text-anchor="middle" font-size="10.5" font-weight="600" fill="#ffffff">竹籬笆</text>
+<rect x="243.84" y="259.20000000000005" width="11.52" height="292.79999999999995" rx="3" fill="#faf8f2" stroke="#5a4a3c" stroke-width="1.2"/>
+<ellipse cx="47.519999999999996" cy="282.71999999999997" rx="23.52" ry="12" fill="#979188" stroke="#58534d" stroke-width="1.2"/>
+<text x="47.519999999999996" y="286.71999999999997" text-anchor="middle" font-size="10.5" font-weight="600" fill="#ffffff">溫泉踏步石</text>
+<ellipse cx="63.35999999999999" cy="312.96000000000004" rx="22.56" ry="11.52" fill="#979188" stroke="#58534d" stroke-width="1.2"/>
+<ellipse cx="112.80000000000001" cy="317.28000000000003" rx="20.64" ry="11.040000000000001" fill="#979188" stroke="#58534d" stroke-width="1.2"/>
+<ellipse cx="156" cy="314.4" rx="17.76" ry="11.04" fill="#979188" stroke="#58534d" stroke-width="1.2"/>
+<ellipse cx="183.36" cy="314.88" rx="9.12" ry="11.04" fill="#979188" stroke="#58534d" stroke-width="1.2"/>
+<ellipse cx="60.96" cy="353.28" rx="16.32" ry="12" fill="#7f786f" stroke="#46403a" stroke-width="1.2"/>
+<ellipse cx="94.08" cy="346.56" rx="16.8" ry="11.52" fill="#7f786f" stroke="#46403a" stroke-width="1.2"/>
+<ellipse cx="128.16" cy="347.52" rx="16.8" ry="12" fill="#7f786f" stroke="#46403a" stroke-width="1.2"/>
+<ellipse cx="158.88" cy="360" rx="15.36" ry="14.88" fill="#7f786f" stroke="#46403a" stroke-width="1.2"/>
+<ellipse cx="172.32" cy="392.16" rx="13.44" ry="18" fill="#7f786f" stroke="#46403a" stroke-width="1.2"/>
+<ellipse cx="174.24" cy="429.6" rx="13.2" ry="18.96" fill="#7f786f" stroke="#46403a" stroke-width="1.2"/>
+<ellipse cx="173.28" cy="467.04" rx="13.44" ry="18.24" fill="#7f786f" stroke="#46403a" stroke-width="1.2"/>
+<ellipse cx="174.24" cy="502.08" rx="13.44" ry="17.28" fill="#7f786f" stroke="#46403a" stroke-width="1.2"/>
+<ellipse cx="144.48" cy="600.96" rx="18.72" ry="14.64" fill="#7f786f" stroke="#46403a" stroke-width="1.2"/>
+<ellipse cx="104.16" cy="610.56" rx="21.6" ry="13.2" fill="#7f786f" stroke="#46403a" stroke-width="1.2"/>
+<text x="104.16" y="614.56" text-anchor="middle" font-size="10.5" font-weight="600" fill="#ffffff">溫泉圍邊景石</text>
+<ellipse cx="62.88" cy="603.84" rx="20.64" ry="14.4" fill="#7f786f" stroke="#46403a" stroke-width="1.2"/>
+<ellipse cx="29.28" cy="485.76" rx="13.92" ry="18.96" fill="#7f786f" stroke="#46403a" stroke-width="1.2"/>
+<ellipse cx="26.88" cy="445.92" rx="13.44" ry="20.64" fill="#7f786f" stroke="#46403a" stroke-width="1.2"/>
+<ellipse cx="28.32" cy="405.6" rx="13.68" ry="20.16" fill="#7f786f" stroke="#46403a" stroke-width="1.2"/>
+<ellipse cx="37.44" cy="374.88" rx="13.92" ry="15.12" fill="#7f786f" stroke="#46403a" stroke-width="1.2"/>
+<ellipse cx="26.88" cy="524.64" rx="13.44" ry="19.92" fill="#7f786f" stroke="#46403a" stroke-width="1.2"/>
+<ellipse cx="30.24" cy="564.48" rx="13.92" ry="20.88" fill="#7f786f" stroke="#46403a" stroke-width="1.2"/>
+<ellipse cx="172.32" cy="537.12" rx="13.68" ry="17.76" fill="#7f786f" stroke="#46403a" stroke-width="1.2"/>
+<ellipse cx="167.04" cy="573.12" rx="14.4" ry="18.96" fill="#7f786f" stroke="#46403a" stroke-width="1.2"/>
+<ellipse cx="41.28" cy="588.48" rx="13.2" ry="12" fill="#7f786f" stroke="#46403a" stroke-width="1.2"/>
+<polygon points="39.36,381.12 57.12,360.96 94.56,353.28 124.8,353.28 151.68,359.52 164.64,375.84 168.96,403.68 169.44,437.76 167.52,477.12 169.44,516 167.04,553.92 160.32,578.88 150.24,593.76 122.4,601.92 91.2,602.88 57.6,597.6 39.84,578.88 32.64,552 33.12,498.72 34.56,456.96 31.68,420.48 34.56,393.12" fill="#86cfd6" stroke="#3c7f8a" stroke-width="1.2"/>
+<text x="100.56" y="482.08" text-anchor="middle" font-size="10.5" font-weight="600" fill="#113c43">露天溫泉池</text>
+<rect x="17.28" y="339.84000000000003" width="42.24" height="18.240000000000002" rx="3" fill="#849b5a" stroke="#4b5d2e" stroke-width="1.2"/>
+<text x="38.400000000000006" y="352.96000000000004" text-anchor="middle" font-size="10.5" font-weight="600" fill="#ffffff">竹筒流泉</text>
+<rect x="97.92" y="432.48" width="44.16" height="27.84" rx="3" fill="#b8824e" stroke="#6c4623" stroke-width="1.2"/>
+<text x="120" y="450.4" text-anchor="middle" font-size="10.5" font-weight="600" fill="#fffaf3">漂浮木茶盤</text>
+<text x="215.52" y="426.24" text-anchor="middle" writing-mode="vertical-rl" font-size="12" font-weight="700" fill="#264416">草地走道</text>
+<ellipse cx="215.52" cy="621.6" rx="15.36" ry="15.36" fill="#f7d26a" stroke="#9b7421" stroke-width="1.2"/>
+<text x="215.52" y="625.6" text-anchor="middle" font-size="10.5" font-weight="600" fill="#3b2809">溫泉石燈籠</text>
+<rect x="250.56" y="45.599999999999994" width="17.28" height="117.60000000000001" rx="3" fill="#8a582f" stroke="#4d2f16" stroke-width="1.2"/>
+<rect x="300" y="6.720000000000001" width="132" height="30.72" rx="3" fill="#b8824e" stroke="#6c4623" stroke-width="1.2"/>
+<text x="366" y="26.080000000000002" text-anchor="middle" font-size="10.5" font-weight="600" fill="#fffaf3">後牆茶具壁櫃</text>
+<rect x="309.6" y="112.80000000000001" width="88.80000000000001" height="84" rx="3" fill="#bf3c30" stroke="#751f18" stroke-width="1.2"/>
+<text x="354" y="158.8" text-anchor="middle" font-size="10.5" font-weight="600" fill="#fffaf5">紅色暖桌（蜜柑／茶壺）</text>
+<rect x="276" y="136.8" width="29.759999999999998" height="34.56" rx="3" fill="#e0c292" stroke="#8b6839" stroke-width="1.2"/>
+<text x="290.88" y="158.07999999999998" text-anchor="middle" font-size="10.5" font-weight="600" fill="#352412">坐墊</text>
+<rect x="402.24" y="136.8" width="29.759999999999998" height="34.56" rx="3" fill="#e0c292" stroke="#8b6839" stroke-width="1.2"/>
+<text x="417.12000000000006" y="158.07999999999998" text-anchor="middle" font-size="10.5" font-weight="600" fill="#352412">坐墊</text>
+<rect x="445.44" y="21.6" width="49.92" height="223.2" rx="3" fill="#a36d3b" stroke="#5c3a1b" stroke-width="1.2"/>
+<line x1="445.44" y1="62.4" x2="495.36" y2="62.4" stroke="#5c3a1b" stroke-width="1"/>
+<line x1="445.44" y1="74.56" x2="495.36" y2="74.56" stroke="#5c3a1b" stroke-width="1"/>
+<line x1="445.44" y1="86.72" x2="495.36" y2="86.72" stroke="#5c3a1b" stroke-width="1"/>
+<line x1="445.44" y1="98.88" x2="495.36" y2="98.88" stroke="#5c3a1b" stroke-width="1"/>
+<line x1="445.44" y1="111.04" x2="495.36" y2="111.04" stroke="#5c3a1b" stroke-width="1"/>
+<line x1="445.44" y1="123.2" x2="495.36" y2="123.2" stroke="#5c3a1b" stroke-width="1"/>
+<line x1="445.44" y1="135.36" x2="495.36" y2="135.36" stroke="#5c3a1b" stroke-width="1"/>
+<line x1="445.44" y1="147.52" x2="495.36" y2="147.52" stroke="#5c3a1b" stroke-width="1"/>
+<line x1="445.44" y1="159.68" x2="495.36" y2="159.68" stroke="#5c3a1b" stroke-width="1"/>
+<line x1="445.44" y1="171.84" x2="495.36" y2="171.84" stroke="#5c3a1b" stroke-width="1"/>
+<line x1="445.44" y1="184" x2="495.36" y2="184" stroke="#5c3a1b" stroke-width="1"/>
+<line x1="445.44" y1="196.16" x2="495.36" y2="196.16" stroke="#5c3a1b" stroke-width="1"/>
+<line x1="445.44" y1="208.32" x2="495.36" y2="208.32" stroke="#5c3a1b" stroke-width="1"/>
+<line x1="445.44" y1="220.48" x2="495.36" y2="220.48" stroke="#5c3a1b" stroke-width="1"/>
+<line x1="445.44" y1="232.64" x2="495.36" y2="232.64" stroke="#5c3a1b" stroke-width="1"/>
+<line x1="470.4" y1="236.8" x2="470.4" y2="82.4" stroke="#fff8ee" stroke-width="3"/>
+<polygon points="470.4,70.4 463.4,82.4 477.4,82.4" fill="#fff8ee"/>
+<text x="470.4" y="156.6" text-anchor="middle" font-size="10" font-weight="700" fill="#fff8ee" stroke="#a36d3b" stroke-width="4" paint-order="stroke">往內上樓</text>
+<rect x="504" y="8.64" width="112.80000000000001" height="37.44" rx="3" fill="#b8824e" stroke="#6c4623" stroke-width="1.2"/>
+<text x="560.4000000000001" y="31.360000000000003" text-anchor="middle" font-size="10.5" font-weight="600" fill="#fffaf3">水槽流理台＋瓦斯爐</text>
+<rect x="620.16" y="8.64" width="37.44" height="39.36" rx="3" fill="#f4f6f8" stroke="#8c96a0" stroke-width="1.2"/>
+<text x="638.88" y="32.32" text-anchor="middle" font-size="10.5" font-weight="600" fill="#24292f">白色冰箱</text>
+<rect x="520.8" y="103.19999999999999" width="115.19999999999999" height="46.08" rx="3" fill="#b8824e" stroke="#6c4623" stroke-width="1.2"/>
+<text x="578.4" y="130.24" text-anchor="middle" font-size="10.5" font-weight="600" fill="#fffaf3">廚房中島台</text>
+<ellipse cx="540.96" cy="171.35999999999999" rx="12" ry="12" fill="#8a582f" stroke="#4d2f16" stroke-width="1.2"/>
+<text x="540.96" y="175.35999999999999" text-anchor="middle" font-size="10.5" font-weight="600" fill="#fffaf3">椅1</text>
+<ellipse cx="578.4000000000001" cy="171.35999999999999" rx="12" ry="12" fill="#8a582f" stroke="#4d2f16" stroke-width="1.2"/>
+<text x="578.4000000000001" y="175.35999999999999" text-anchor="middle" font-size="10.5" font-weight="600" fill="#fffaf3">椅2</text>
+<ellipse cx="615.84" cy="171.35999999999999" rx="12" ry="12" fill="#8a582f" stroke="#4d2f16" stroke-width="1.2"/>
+<text x="615.84" y="175.35999999999999" text-anchor="middle" font-size="10.5" font-weight="600" fill="#fffaf3">椅3</text>
+<ellipse cx="647.04" cy="246.24" rx="8.64" ry="8.64" fill="#d9536f" stroke="#88283e" stroke-width="1.2"/>
+<rect x="502.08" y="269.76" width="37.44" height="26.88" rx="3" fill="#bf3c30" stroke="#751f18" stroke-width="1.2"/>
+<text x="520.8" y="287.2" text-anchor="middle" font-size="10.5" font-weight="600" fill="#fffaf5">緣側紅坐墊</text>
+<ellipse cx="563.04" cy="282.72" rx="14.88" ry="12" fill="#d9536f" stroke="#88283e" stroke-width="1.2"/>
+<text x="563.04" y="286.72" text-anchor="middle" font-size="10.5" font-weight="600" fill="#ffffff">西瓜盤</text>
+<ellipse cx="605.28" cy="282.71999999999997" rx="17.28" ry="12" fill="#f7d26a" stroke="#9b7421" stroke-width="1.2"/>
+<text x="605.28" y="286.71999999999997" text-anchor="middle" font-size="10.5" font-weight="600" fill="#3b2809">睡覺橘貓</text>
+<rect x="681.5999999999999" y="12" width="76.80000000000001" height="16.799999999999997" rx="3" fill="#2e3d73" stroke="#1b2447" stroke-width="1.2"/>
+<text x="720" y="24.4" text-anchor="middle" font-size="10.5" font-weight="600" fill="#ffffff">靛藍暖簾入口</text>
+<ellipse cx="727.2" cy="124.80000000000001" rx="12" ry="12" fill="#f7d26a" stroke="#9b7421" stroke-width="1.2"/>
+<text x="727.2" y="128.8" text-anchor="middle" font-size="10.5" font-weight="600" fill="#3b2809">玄關提燈</text>
+<rect x="771.8399999999999" y="100.80000000000001" width="29.759999999999998" height="115.19999999999999" rx="3" fill="#8a582f" stroke="#4d2f16" stroke-width="1.2"/>
+<text x="786.7199999999998" y="162.39999999999998" text-anchor="middle" font-size="10.5" font-weight="600" fill="#fffaf3">木製鞋櫃</text>
+<rect x="816.96" y="10.56" width="103.19999999999999" height="35.519999999999996" rx="3" fill="#8a582f" stroke="#4d2f16" stroke-width="1.2"/>
+<text x="868.56" y="32.32" text-anchor="middle" font-size="10.5" font-weight="600" fill="#fffaf3">黑膠唱片櫃＋唱機</text>
+<ellipse cx="943.1999999999999" cy="28.320000000000004" rx="12.96" ry="12.96" fill="#f7d26a" stroke="#9b7421" stroke-width="1.2"/>
+<text x="943.1999999999999" y="32.32000000000001" text-anchor="middle" font-size="10.5" font-weight="600" fill="#3b2809">立燈</text>
+<rect x="866.4000000000001" y="122.39999999999999" width="50.400000000000006" height="44.160000000000004" rx="3" fill="#e0c292" stroke="#8b6839" stroke-width="1.2"/>
+<text x="891.5999999999999" y="148.48" text-anchor="middle" font-size="10.5" font-weight="600" fill="#352412">音樂室坐墊</text>
+<rect x="808.3199999999999" y="42.24" width="14.399999999999999" height="20.16" rx="3" fill="#8a582f" stroke="#4d2f16" stroke-width="1.2"/>
+<rect x="925.44" y="122.39999999999999" width="34.56" height="74.4" rx="3" fill="#b8824e" stroke="#6c4623" stroke-width="1.2"/>
+<text x="942.72" y="163.6" text-anchor="middle" font-size="10.5" font-weight="600" fill="#fffaf3">木吉他／三味線</text>
+<ellipse cx="306.96000000000004" cy="361.20000000000005" rx="37.2" ry="37.2" fill="#c83b2b" stroke="#7c1e14" stroke-width="1.2"/>
+<text x="306.96000000000004" y="365.20000000000005" text-anchor="middle" font-size="10.5" font-weight="600" fill="#fff8f5">紅楓樹</text>
+<ellipse cx="333.36" cy="430.79999999999995" rx="15.600000000000001" ry="15.600000000000001" fill="#f7d26a" stroke="#9b7421" stroke-width="1.2"/>
+<text x="333.36" y="434.79999999999995" text-anchor="middle" font-size="10.5" font-weight="600" fill="#3b2809">庭院石燈籠</text>
+<rect x="367.20000000000005" y="328.79999999999995" width="69.6" height="20.16" rx="3" fill="#849b5a" stroke="#4b5d2e" stroke-width="1.2"/>
+<text x="402" y="342.88" text-anchor="middle" font-size="10.5" font-weight="600" fill="#ffffff">竹製晾衣桿</text>
+<rect x="448.79999999999995" y="317.76" width="84" height="26.400000000000002" rx="3" fill="#979188" stroke="#58534d" stroke-width="1.2"/>
+<text x="490.79999999999995" y="334.96000000000004" text-anchor="middle" font-size="10.5" font-weight="600" fill="#ffffff">緣側沓脫石</text>
+<ellipse cx="423.6" cy="475.20000000000005" rx="37.2" ry="26.400000000000002" fill="#5d8d4a" stroke="#325325" stroke-width="1.2"/>
+<text x="423.6" y="479.20000000000005" text-anchor="middle" font-size="10.5" font-weight="600" fill="#ffffff">苔石島＋汀步</text>
+<ellipse cx="588" cy="469.20000000000005" rx="93.6" ry="68.4" fill="#86cfd6" stroke="#3c7f8a" stroke-width="1.2"/>
+<text x="588" y="473.20000000000005" text-anchor="middle" font-size="10.5" font-weight="600" fill="#113c43">錦鯉池</text>
+<rect x="484.79999999999995" y="367.20000000000005" width="108" height="44.160000000000004" rx="3" fill="#b8824e" stroke="#6c4623" stroke-width="1.2"/>
+<text x="538.8" y="393.2800000000001" text-anchor="middle" font-size="10.5" font-weight="600" fill="#fffaf3">木拱橋</text>
+<rect x="595.2" y="360" width="88.80000000000001" height="69.6" rx="3" fill="#b8824e" stroke="#6c4623" stroke-width="1.2"/>
+<text x="639.6" y="398.79999999999995" text-anchor="middle" font-size="10.5" font-weight="600" fill="#fffaf3">觀魚木平台</text>
+<rect x="690.24" y="297.6" width="11.52" height="136.8" rx="3" fill="#faf8f2" stroke="#5a4a3c" stroke-width="1.2"/>
+<rect x="717.5999999999999" y="297.6" width="74.4" height="163.2" rx="3" fill="#979188" stroke="#58534d" stroke-width="1.2"/>
+<text x="754.8" y="383.20000000000005" text-anchor="middle" font-size="10.5" font-weight="600" fill="#ffffff">參道踏步石</text>
+<rect x="828" y="333.6" width="110.39999999999999" height="103.19999999999999" rx="3" fill="#b8824e" stroke="#6c4623" stroke-width="1.2"/>
+<text x="883.1999999999999" y="389.20000000000005" text-anchor="middle" font-size="10.5" font-weight="600" fill="#fffaf3">側庭木棧台</text>
+<ellipse cx="826.08" cy="289.43999999999994" rx="17.28" ry="14.879999999999999" fill="#5d8d4a" stroke="#325325" stroke-width="1.2"/>
+<text x="826.08" y="293.43999999999994" text-anchor="middle" font-size="10.5" font-weight="600" fill="#ffffff">側庭盆栽</text>
+<rect x="939.8399999999999" y="271.20000000000005" width="26.880000000000003" height="204" rx="3" fill="#5d8d4a" stroke="#325325" stroke-width="1.2"/>
+<text x="953.28" y="377.20000000000005" text-anchor="middle" font-size="10.5" font-weight="600" fill="#ffffff">側庭竹叢＋籬笆</text>
+<text x="355.2" y="232.8" text-anchor="middle" font-size="11.5" font-weight="700" fill="#2c4214" stroke="#f5f8ea" stroke-width="3" paint-order="stroke">茶室榻榻米 10疊（3.60m × 4.50m｜單疊 0.90m × 1.80m）</text>
+<text x="888" y="211.20000000000002" text-anchor="middle" font-size="11.5" font-weight="700" fill="#2c4214" stroke="#f5f8ea" stroke-width="3" paint-order="stroke">音樂室榻榻米 6疊（2.70m × 3.60m｜單疊 0.90m × 1.80m）</text>
+<text x="45.599999999999994" y="248.64000000000004" text-anchor="middle" font-size="12" font-weight="700" fill="#261a12">沖洗間（洗浴區） (1.90 × 5.4m)</text>
+<text x="139.2" y="248.64000000000004" text-anchor="middle" font-size="12" font-weight="700" fill="#261a12">更衣區（脫衣室） (2.00 × 5.4m)</text>
+<text x="218.39999999999998" y="248.64000000000004" text-anchor="middle" font-size="12" font-weight="700" fill="#261a12">湯前緩衝廊道 (1.30 × 5.4m)</text>
+<text x="345.6" y="248.64000000000004" text-anchor="middle" font-size="12" font-weight="700" fill="#261a12">榻榻米茶室 (4.0 × 5.4m)</text>
+<text x="470.4" y="248.64000000000004" text-anchor="middle" font-size="12" font-weight="700" fill="#261a12">箱階段木梯 (1.2 × 5.4m)</text>
+<text x="580.8" y="248.64000000000004" text-anchor="middle" font-size="12" font-weight="700" fill="#261a12">開放式廚房 (3.4 × 5.4m)</text>
+<text x="734.4000000000001" y="248.64000000000004" text-anchor="middle" font-size="12" font-weight="700" fill="#261a12">玄關 (3.0 × 5.4m)</text>
+<text x="888" y="248.64000000000004" text-anchor="middle" font-size="12" font-weight="700" fill="#261a12">黑膠音樂室 (3.4 × 5.4m)</text>
+<text x="456" y="296.64000000000004" text-anchor="middle" font-size="12" font-weight="700" fill="#261a12">木製緣側 (8.6 × 1.0m)</text>
+<text x="124.80000000000001" y="638.4" text-anchor="middle" font-size="12" font-weight="700" fill="#261a12">擴大露天溫泉區 (5.2 × 8.4m)</text>
+<text x="475.20000000000005" y="541.4399999999999" text-anchor="middle" font-size="12" font-weight="700" fill="#261a12">枯山水前庭 (9.4 × 5.1m)</text>
+<text x="753.5999999999999" y="479.03999999999996" text-anchor="middle" font-size="12" font-weight="700" fill="#261a12">玄關參道 (2.2 × 4.8m)</text>
+<text x="888" y="479.03999999999996" text-anchor="middle" font-size="12" font-weight="700" fill="#261a12">側庭竹林區 (3.4 × 4.8m)</text>
+<circle cx="0" cy="0" r="4" fill="#231710" stroke="#ffffff" stroke-width="1.3"/>
+<circle cx="187.2" cy="0" r="4" fill="#231710" stroke="#ffffff" stroke-width="1.3"/>
+<circle cx="249.60000000000002" cy="0" r="4" fill="#231710" stroke="#ffffff" stroke-width="1.3"/>
+<circle cx="441.59999999999997" cy="0" r="4" fill="#231710" stroke="#ffffff" stroke-width="1.3"/>
+<circle cx="662.4000000000001" cy="0" r="4" fill="#231710" stroke="#ffffff" stroke-width="1.3"/>
+<circle cx="806.4000000000001" cy="0" r="4" fill="#231710" stroke="#ffffff" stroke-width="1.3"/>
+<circle cx="969.5999999999999" cy="0" r="4" fill="#231710" stroke="#ffffff" stroke-width="1.3"/>
+<circle cx="0" cy="259.20000000000005" r="4" fill="#231710" stroke="#ffffff" stroke-width="1.3"/>
+<circle cx="187.2" cy="259.20000000000005" r="4" fill="#231710" stroke="#ffffff" stroke-width="1.3"/>
+<circle cx="249.60000000000002" cy="259.20000000000005" r="4" fill="#231710" stroke="#ffffff" stroke-width="1.3"/>
+<circle cx="441.59999999999997" cy="259.20000000000005" r="4" fill="#231710" stroke="#ffffff" stroke-width="1.3"/>
+<circle cx="662.4000000000001" cy="259.20000000000005" r="4" fill="#231710" stroke="#ffffff" stroke-width="1.3"/>
+<circle cx="806.4000000000001" cy="259.20000000000005" r="4" fill="#231710" stroke="#ffffff" stroke-width="1.3"/>
+<circle cx="969.5999999999999" cy="259.20000000000005" r="4" fill="#231710" stroke="#ffffff" stroke-width="1.3"/>
+<line x1="516" y1="74.4" x2="636" y2="74.4" stroke="#0284c7" stroke-width="3.2" stroke-dasharray="6,3"/>
+<polygon points="516,74.4 525,69.4 525,79.4" fill="#0284c7"/>
+<polygon points="636,74.4 627,69.4 627,79.4" fill="#0284c7"/>
+<circle cx="25.44" cy="82.56" r="5.5" fill="#e11d48" stroke="#ffffff" stroke-width="1.6"/>
+<text x="25.44" y="73.56" text-anchor="middle" font-size="11" font-weight="700" fill="#be123c" stroke="#fffdf8" stroke-width="2.6" paint-order="stroke">洗沐木凳1</text>
+<circle cx="65.76" cy="82.56" r="5.5" fill="#e11d48" stroke="#ffffff" stroke-width="1.6"/>
+<text x="65.76" y="73.56" text-anchor="middle" font-size="11" font-weight="700" fill="#be123c" stroke="#fffdf8" stroke-width="2.6" paint-order="stroke">洗沐木凳2</text>
+<circle cx="88.80000000000001" cy="429.59999999999997" r="5.5" fill="#e11d48" stroke="#ffffff" stroke-width="1.6"/>
+<text x="88.80000000000001" y="420.59999999999997" text-anchor="middle" font-size="11" font-weight="700" fill="#be123c" stroke="#fffdf8" stroke-width="2.6" paint-order="stroke">泡溫泉A</text>
+<circle cx="132.96" cy="402.24" r="5.5" fill="#e11d48" stroke="#ffffff" stroke-width="1.6"/>
+<text x="132.96" y="393.24" text-anchor="middle" font-size="11" font-weight="700" fill="#be123c" stroke="#fffdf8" stroke-width="2.6" paint-order="stroke">泡溫泉B</text>
+<circle cx="128.16" cy="347.52" r="5.5" fill="#e11d48" stroke="#ffffff" stroke-width="1.6"/>
+<text x="128.16" y="338.52" text-anchor="middle" font-size="11" font-weight="700" fill="#be123c" stroke="#fffdf8" stroke-width="2.6" paint-order="stroke">池畔坐聊A</text>
+<circle cx="174.24" cy="429.6" r="5.5" fill="#e11d48" stroke="#ffffff" stroke-width="1.6"/>
+<text x="174.24" y="420.6" text-anchor="middle" font-size="11" font-weight="700" fill="#be123c" stroke="#fffdf8" stroke-width="2.6" paint-order="stroke">池畔坐聊B</text>
+<circle cx="218.39999999999998" cy="141.60000000000002" r="5.5" fill="#e11d48" stroke="#ffffff" stroke-width="1.6"/>
+<text x="218.39999999999998" y="132.60000000000002" text-anchor="middle" font-size="11" font-weight="700" fill="#be123c" stroke="#fffdf8" stroke-width="2.6" paint-order="stroke">湯後歇腳</text>
+<circle cx="290.88" cy="153.60000000000002" r="5.5" fill="#e11d48" stroke="#ffffff" stroke-width="1.6"/>
+<text x="290.88" y="144.60000000000002" text-anchor="middle" font-size="11" font-weight="700" fill="#be123c" stroke="#fffdf8" stroke-width="2.6" paint-order="stroke">暖桌喝茶A</text>
+<circle cx="416.64" cy="153.60000000000002" r="5.5" fill="#e11d48" stroke="#ffffff" stroke-width="1.6"/>
+<text x="416.64" y="144.60000000000002" text-anchor="middle" font-size="11" font-weight="700" fill="#be123c" stroke="#fffdf8" stroke-width="2.6" paint-order="stroke">暖桌吃橘子B</text>
+<circle cx="520.8" cy="74.4" r="5.5" fill="#0284c7" stroke="#ffffff" stroke-width="1.6"/>
+<text x="520.8" y="65.4" text-anchor="middle" font-size="11" font-weight="700" fill="#0369a1" stroke="#fffdf8" stroke-width="2.6" paint-order="stroke">廚師(水槽)</text>
+<circle cx="575.04" cy="74.4" r="5.5" fill="#0284c7" stroke="#ffffff" stroke-width="1.6"/>
+<text x="575.04" y="65.4" text-anchor="middle" font-size="11" font-weight="700" fill="#0369a1" stroke="#fffdf8" stroke-width="2.6" paint-order="stroke">廚師(爐台)</text>
+<circle cx="631.2" cy="74.4" r="5.5" fill="#0284c7" stroke="#ffffff" stroke-width="1.6"/>
+<text x="631.2" y="65.4" text-anchor="middle" font-size="11" font-weight="700" fill="#0369a1" stroke="#fffdf8" stroke-width="2.6" paint-order="stroke">廚師(冰箱)</text>
+<circle cx="540.96" cy="171.35999999999999" r="5.5" fill="#e11d48" stroke="#ffffff" stroke-width="1.6"/>
+<text x="540.96" y="162.35999999999999" text-anchor="middle" font-size="11" font-weight="700" fill="#be123c" stroke="#fffdf8" stroke-width="2.6" paint-order="stroke">中島椅1</text>
+<circle cx="578.4000000000001" cy="171.35999999999999" r="5.5" fill="#e11d48" stroke="#ffffff" stroke-width="1.6"/>
+<text x="578.4000000000001" y="162.35999999999999" text-anchor="middle" font-size="11" font-weight="700" fill="#be123c" stroke="#fffdf8" stroke-width="2.6" paint-order="stroke">中島椅2</text>
+<circle cx="615.84" cy="171.35999999999999" r="5.5" fill="#e11d48" stroke="#ffffff" stroke-width="1.6"/>
+<text x="615.84" y="162.35999999999999" text-anchor="middle" font-size="11" font-weight="700" fill="#be123c" stroke="#fffdf8" stroke-width="2.6" paint-order="stroke">中島椅3</text>
+<circle cx="520.8" cy="283.2" r="5.5" fill="#e11d48" stroke="#ffffff" stroke-width="1.6"/>
+<text x="520.8" y="274.2" text-anchor="middle" font-size="11" font-weight="700" fill="#be123c" stroke="#fffdf8" stroke-width="2.6" paint-order="stroke">緣側吃西瓜</text>
+<circle cx="537.5999999999999" cy="388.79999999999995" r="5.5" fill="#e11d48" stroke="#ffffff" stroke-width="1.6"/>
+<text x="537.5999999999999" y="379.79999999999995" text-anchor="middle" font-size="11" font-weight="700" fill="#be123c" stroke="#fffdf8" stroke-width="2.6" paint-order="stroke">木橋看錦鯉</text>
+<circle cx="890.4000000000001" cy="144" r="5.5" fill="#e11d48" stroke="#ffffff" stroke-width="1.6"/>
+<text x="890.4000000000001" y="135" text-anchor="middle" font-size="11" font-weight="700" fill="#be123c" stroke="#fffdf8" stroke-width="2.6" paint-order="stroke">聽黑膠／彈琴</text>
+</g>
+<g transform="translate(62,829)">
+<text x="484.79999999999995" y="-30" text-anchor="middle" font-size="18" font-weight="700" fill="#2b2019">二樓平面配置圖（2F Second Floor — 加大圓窗書房 5.2m，實體建築覆蓋緩衝區）</text>
+<line x1="0" y1="-8" x2="0" y2="662.4" stroke="#c5b8a4" stroke-width="1" stroke-dasharray="4,3"/>
+<text x="0" y="-11" text-anchor="middle" font-size="11.5" font-weight="700" fill="#5b4b3e">A(0m)</text>
+<line x1="187.2" y1="-8" x2="187.2" y2="662.4" stroke="#c5b8a4" stroke-width="1" stroke-dasharray="4,3"/>
+<text x="187.2" y="-11" text-anchor="middle" font-size="11.5" font-weight="700" fill="#5b4b3e">B(3.9m)</text>
+<line x1="249.60000000000002" y1="-8" x2="249.60000000000002" y2="662.4" stroke="#c5b8a4" stroke-width="1" stroke-dasharray="4,3"/>
+<text x="249.60000000000002" y="-11" text-anchor="middle" font-size="11.5" font-weight="700" fill="#5b4b3e">B2(5.2m)</text>
+<line x1="441.59999999999997" y1="-8" x2="441.59999999999997" y2="552" stroke="#c5b8a4" stroke-width="1" stroke-dasharray="4,3"/>
+<text x="441.59999999999997" y="-11" text-anchor="middle" font-size="11.5" font-weight="700" fill="#5b4b3e">C(9.2m)</text>
+<line x1="662.4000000000001" y1="-8" x2="662.4000000000001" y2="552" stroke="#c5b8a4" stroke-width="1" stroke-dasharray="4,3"/>
+<text x="662.4000000000001" y="-11" text-anchor="middle" font-size="11.5" font-weight="700" fill="#5b4b3e">D(13.8m)</text>
+<line x1="806.4000000000001" y1="-8" x2="806.4000000000001" y2="489.6" stroke="#c5b8a4" stroke-width="1" stroke-dasharray="4,3"/>
+<text x="806.4000000000001" y="-11" text-anchor="middle" font-size="11.5" font-weight="700" fill="#5b4b3e">E(16.8m)</text>
+<line x1="969.5999999999999" y1="-8" x2="969.5999999999999" y2="489.6" stroke="#c5b8a4" stroke-width="1" stroke-dasharray="4,3"/>
+<text x="969.5999999999999" y="-11" text-anchor="middle" font-size="11.5" font-weight="700" fill="#5b4b3e">F(20.2m)</text>
+<text x="-8" y="4" text-anchor="end" font-size="11.5" fill="#6e5f52">0m</text>
+<text x="-8" y="263.20000000000005" text-anchor="end" font-size="11.5" fill="#6e5f52">5.4m</text>
+<text x="-8" y="311.20000000000005" text-anchor="end" font-size="11.5" fill="#6e5f52">6.4m</text>
+<text x="-8" y="493.59999999999997" text-anchor="end" font-size="11.5" fill="#6e5f52">10.2m</text>
+<text x="-8" y="556" text-anchor="end" font-size="11.5" fill="#6e5f52">11.5m</text>
+<text x="-8" y="666.4" text-anchor="end" font-size="11.5" fill="#6e5f52">13.8m</text>
+<polygon points="0,0 969.5999999999999,0 969.5999999999999,489.59999999999997 700.8,489.59999999999997 700.8,552 249.6,552 249.6,662.4 0,662.4" fill="#f5f1e8" stroke="#3c2b1e" stroke-width="2.6"/>
+<rect x="0" y="0" width="187.2" height="259.20000000000005" fill="#c58f59" stroke="#4a3525" stroke-width="1.9" />
+<rect x="187.2" y="0" width="201.60000000000002" height="259.20000000000005" fill="#e2bd91" stroke="#4a3525" stroke-width="1.9" />
+<rect x="388.79999999999995" y="0" width="249.60000000000002" height="259.20000000000005" fill="#e2bd91" stroke="#4a3525" stroke-width="1.9" />
+<rect x="638.4000000000001" y="0" width="168" height="259.20000000000005" fill="#e2bd91" stroke="#4a3525" stroke-width="1.9" />
+<rect x="806.4000000000001" y="0" width="163.2" height="259.20000000000005" fill="#c58f59" stroke="#4a3525" stroke-width="1.9" />
+<rect x="0" y="259.20000000000005" width="249.60000000000002" height="403.2" fill="#e5f3f5" stroke="#a29a8d" stroke-width="1.2" stroke-dasharray="6,4"/>
+<rect x="249.60000000000002" y="259.20000000000005" width="451.20000000000005" height="292.79999999999995" fill="#f2efe9" stroke="#a29a8d" stroke-width="1.2" stroke-dasharray="6,4"/>
+<rect x="700.8" y="259.20000000000005" width="268.79999999999995" height="230.39999999999998" fill="#f2efe9" stroke="#a29a8d" stroke-width="1.2" stroke-dasharray="6,4"/>
+<rect x="657.5999999999999" y="79.19999999999999" width="129.60000000000002" height="172.8" fill="#c9d39d" stroke="#556835" stroke-width="1.8"/>
+<rect x="657.5999999999999" y="79.19999999999999" width="86.4" height="43.2" fill="none" stroke="#72854b" stroke-width="1.1"/>
+<rect x="744" y="79.19999999999999" width="43.2" height="86.4" fill="none" stroke="#72854b" stroke-width="1.1"/>
+<rect x="657.5999999999999" y="122.39999999999999" width="43.2" height="86.4" fill="none" stroke="#72854b" stroke-width="1.1"/>
+<rect x="700.8" y="122.39999999999999" width="43.2" height="86.4" fill="none" stroke="#72854b" stroke-width="1.1"/>
+<rect x="657.5999999999999" y="208.79999999999998" width="86.4" height="43.2" fill="none" stroke="#72854b" stroke-width="1.1"/>
+<rect x="744" y="165.60000000000002" width="43.2" height="86.4" fill="none" stroke="#72854b" stroke-width="1.1"/>
+<line x1="0" y1="0" x2="969.5999999999999" y2="0" stroke="#231710" stroke-width="4.2"/>
+<rect x="0" y="0" width="187.2" height="259.20000000000005" fill="none" stroke="#6c4524" stroke-width="3" stroke-dasharray="6,3"/>
+<rect x="806.4000000000001" y="0" width="163.2" height="259.20000000000005" fill="none" stroke="#6c4524" stroke-width="3" stroke-dasharray="6,3"/>
+<rect x="7.68" y="21.6" width="30.72" height="115.19999999999999" rx="3" fill="#5d8d4a" stroke="#325325" stroke-width="1.2"/>
+<text x="23.04" y="83.19999999999999" text-anchor="middle" font-size="10.5" font-weight="600" fill="#ffffff">翠竹花槽</text>
+<rect x="46.08" y="9.600000000000001" width="55.199999999999996" height="31.200000000000003" rx="3" fill="#8a582f" stroke="#4d2f16" stroke-width="1.2"/>
+<text x="73.67999999999999" y="29.200000000000003" text-anchor="middle" font-size="10.5" font-weight="600" fill="#fffaf3">露台茶櫃</text>
+<ellipse cx="103.68" cy="91.67999999999999" rx="46.08" ry="46.08" fill="#d14338" stroke="#7a1f19" stroke-width="1.2"/>
+<line x1="103.68" y1="91.67999999999999" x2="149.76" y2="91.67999999999999" stroke="#fff3eb" stroke-width="1" opacity="0.75"/>
+<line x1="103.68" y1="91.67999999999999" x2="136.26348047707611" y2="124.2634804770761" stroke="#fff3eb" stroke-width="1" opacity="0.75"/>
+<line x1="103.68" y1="91.67999999999999" x2="103.68" y2="137.76" stroke="#fff3eb" stroke-width="1" opacity="0.75"/>
+<line x1="103.68" y1="91.67999999999999" x2="71.0965195229239" y2="124.2634804770761" stroke="#fff3eb" stroke-width="1" opacity="0.75"/>
+<line x1="103.68" y1="91.67999999999999" x2="57.60000000000001" y2="91.67999999999999" stroke="#fff3eb" stroke-width="1" opacity="0.75"/>
+<line x1="103.68" y1="91.67999999999999" x2="71.0965195229239" y2="59.096519522923884" stroke="#fff3eb" stroke-width="1" opacity="0.75"/>
+<line x1="103.68" y1="91.67999999999999" x2="103.67999999999999" y2="45.599999999999994" stroke="#fff3eb" stroke-width="1" opacity="0.75"/>
+<line x1="103.68" y1="91.67999999999999" x2="136.26348047707611" y2="59.09651952292388" stroke="#fff3eb" stroke-width="1" opacity="0.75"/>
+<text x="103.68" y="95.67999999999999" text-anchor="middle" font-size="10.5" font-weight="600" fill="#fffaf5">紅白和傘</text>
+<rect x="27.839999999999996" y="144" width="45.599999999999994" height="60" rx="3" fill="#b8824e" stroke="#6c4623" stroke-width="1.2"/>
+<text x="50.64" y="178" text-anchor="middle" font-size="10.5" font-weight="600" fill="#fffaf3">竹編躺椅 1</text>
+<rect x="82.56" y="154.56" width="40.8" height="40.8" rx="3" fill="#8a582f" stroke="#4d2f16" stroke-width="1.2"/>
+<text x="102.96000000000001" y="178.96" text-anchor="middle" font-size="10.5" font-weight="600" fill="#fffaf3">露台方茶几</text>
+<rect x="131.52" y="144" width="45.599999999999994" height="60" rx="3" fill="#b8824e" stroke="#6c4623" stroke-width="1.2"/>
+<text x="154.32000000000002" y="178" text-anchor="middle" font-size="10.5" font-weight="600" fill="#fffaf3">竹編躺椅 2</text>
+<ellipse cx="166.07999999999998" cy="225.12" rx="11.52" ry="11.52" fill="#f7d26a" stroke="#9b7421" stroke-width="1.2"/>
+<text x="166.07999999999998" y="229.12" text-anchor="middle" font-size="10.5" font-weight="600" fill="#3b2809">露台地燈</text>
+<rect x="227.52" y="79.19999999999999" width="136.8" height="144" rx="3" fill="#846aa8" stroke="#523c73" stroke-width="1.2"/>
+<text x="295.92" y="155.2" text-anchor="middle" font-size="10.5" font-weight="600" fill="#ffffff">紫色電玩地毯</text>
+<rect x="192.95999999999998" y="57.599999999999994" width="27.839999999999996" height="136.8" rx="3" fill="#2a3040" stroke="#12151f" stroke-width="1.2"/>
+<text x="206.88" y="130" text-anchor="middle" font-size="10.5" font-weight="600" fill="#a6ebff">壁掛電視＋電視櫃／主機</text>
+<rect x="232.79999999999998" y="6.720000000000001" width="88.80000000000001" height="14.399999999999999" rx="3" fill="#d9536f" stroke="#88283e" stroke-width="1.2"/>
+<text x="277.2" y="17.92" text-anchor="middle" font-size="10.5" font-weight="600" fill="#ffffff">電玩海報牆</text>
+<rect x="333.6" y="10.56" width="47.04" height="45.599999999999994" rx="3" fill="#753ca8" stroke="#3f1c61" stroke-width="1.2"/>
+<text x="357.12" y="37.36" text-anchor="middle" font-size="10.5" font-weight="600" fill="#f6e8ff">紫色街機</text>
+<ellipse cx="269.28" cy="156.48000000000002" rx="26.880000000000003" ry="26.880000000000003" fill="#e0c292" stroke="#8b6839" stroke-width="1.2"/>
+<text x="269.28" y="160.48000000000002" text-anchor="middle" font-size="10.5" font-weight="600" fill="#352412">懶人沙發 1</text>
+<ellipse cx="333.12" cy="156.48000000000002" rx="26.880000000000003" ry="26.880000000000003" fill="#e0c292" stroke="#8b6839" stroke-width="1.2"/>
+<text x="333.12" y="160.48000000000002" text-anchor="middle" font-size="10.5" font-weight="600" fill="#352412">懶人沙發 2</text>
+<rect x="399.36" y="34.56" width="40.8" height="40.8" rx="3" fill="#b8824e" stroke="#6c4623" stroke-width="1.2"/>
+<text x="419.76000000000005" y="58.96" text-anchor="middle" font-size="10.5" font-weight="600" fill="#fffaf3">木製畫架</text>
+<rect x="444" y="62.4" width="55.2" height="121.92" rx="3" fill="#a36d3b" stroke="#5c3a1b" stroke-width="1.2"/>
+<line x1="444" y1="62.4" x2="499.2" y2="62.4" stroke="#5c3a1b" stroke-width="1"/>
+<line x1="444" y1="74.592" x2="499.2" y2="74.592" stroke="#5c3a1b" stroke-width="1"/>
+<line x1="444" y1="86.784" x2="499.2" y2="86.784" stroke="#5c3a1b" stroke-width="1"/>
+<line x1="444" y1="98.976" x2="499.2" y2="98.976" stroke="#5c3a1b" stroke-width="1"/>
+<line x1="444" y1="111.168" x2="499.2" y2="111.168" stroke="#5c3a1b" stroke-width="1"/>
+<line x1="444" y1="123.36" x2="499.2" y2="123.36" stroke="#5c3a1b" stroke-width="1"/>
+<line x1="444" y1="135.552" x2="499.2" y2="135.552" stroke="#5c3a1b" stroke-width="1"/>
+<line x1="444" y1="147.744" x2="499.2" y2="147.744" stroke="#5c3a1b" stroke-width="1"/>
+<line x1="444" y1="159.936" x2="499.2" y2="159.936" stroke="#5c3a1b" stroke-width="1"/>
+<line x1="444" y1="172.128" x2="499.2" y2="172.128" stroke="#5c3a1b" stroke-width="1"/>
+<line x1="471.6" y1="70.4" x2="471.6" y2="164.32" stroke="#fff8ee" stroke-width="3"/>
+<polygon points="471.6,176.32 464.6,164.32 478.6,164.32" fill="#fff8ee"/>
+<text x="471.6" y="126.36" text-anchor="middle" font-size="10" font-weight="700" fill="#fff8ee" stroke="#a36d3b" stroke-width="4" paint-order="stroke">往外下樓</text>
+<rect x="470.40000000000003" y="3.84" width="88.80000000000001" height="17.28" rx="3" fill="#f7d26a" stroke="#9b7421" stroke-width="1.2"/>
+<text x="514.8000000000001" y="16.48" text-anchor="middle" font-size="10.5" font-weight="600" fill="#3b2809">大型發光圓窗（丸窓）</text>
+<rect x="504" y="59.04" width="64.32" height="36.48" rx="3" fill="#b8824e" stroke="#6c4623" stroke-width="1.2"/>
+<text x="536.16" y="81.28" text-anchor="middle" font-size="10.5" font-weight="600" fill="#fffaf3">書房長矮桌＋筆電</text>
+<rect x="504" y="100.8" width="29.28" height="26.88" rx="3" fill="#e0c292" stroke="#8b6839" stroke-width="1.2"/>
+<text x="518.64" y="118.24" text-anchor="middle" font-size="10.5" font-weight="600" fill="#352412">書房坐墊 1</text>
+<rect x="538.56" y="100.8" width="29.28" height="26.88" rx="3" fill="#e0c292" stroke="#8b6839" stroke-width="1.2"/>
+<text x="553.2" y="118.24" text-anchor="middle" font-size="10.5" font-weight="600" fill="#352412">書房坐墊 2</text>
+<rect x="607.68" y="10.56" width="23.04" height="117.6" rx="3" fill="#8a582f" stroke="#4d2f16" stroke-width="1.2"/>
+<text x="619.2" y="73.36" text-anchor="middle" font-size="10.5" font-weight="600" fill="#fffaf3">雙座高木書櫃</text>
+<rect x="549.6" y="182.4" width="74.4" height="52.8" rx="3" fill="#b8824e" stroke="#6c4623" stroke-width="1.2"/>
+<text x="586.8" y="212.8" text-anchor="middle" font-size="10.5" font-weight="600" fill="#fffaf3">寬敞寫字書桌椅</text>
+<rect x="397.43999999999994" y="132" width="39.36" height="76.80000000000001" rx="3" fill="#e0c292" stroke="#8b6839" stroke-width="1.2"/>
+<text x="417.12" y="174.39999999999998" text-anchor="middle" font-size="10.5" font-weight="600" fill="#352412">閱讀小地毯</text>
+<rect x="660" y="96" width="38.400000000000006" height="112.80000000000001" rx="3" fill="#f5f2ea" stroke="#9e9585" stroke-width="1.2"/>
+<text x="679.2" y="156.39999999999998" text-anchor="middle" font-size="10.5" font-weight="600" fill="#382f25">床褥 1（米白）</text>
+<rect x="703.2" y="96" width="38.400000000000006" height="112.80000000000001" rx="3" fill="#d8e3f4" stroke="#6c82a3" stroke-width="1.2"/>
+<text x="722.4000000000001" y="156.39999999999998" text-anchor="middle" font-size="10.5" font-weight="600" fill="#1d2d44">床褥 2（淡藍）</text>
+<rect x="746.4000000000001" y="96" width="38.400000000000006" height="112.80000000000001" rx="3" fill="#dcead0" stroke="#6f8a5b" stroke-width="1.2"/>
+<text x="765.6" y="156.39999999999998" text-anchor="middle" font-size="10.5" font-weight="600" fill="#24361a">床褥 3（淺綠）</text>
+<rect x="743.04" y="10.56" width="56.64" height="56.64" rx="3" fill="#8a582f" stroke="#4d2f16" stroke-width="1.2"/>
+<text x="771.36" y="42.879999999999995" text-anchor="middle" font-size="10.5" font-weight="600" fill="#fffaf3">大型木製衣櫃</text>
+<rect x="645.5999999999999" y="16.799999999999997" width="29.759999999999998" height="29.759999999999998" rx="3" fill="#b8824e" stroke="#6c4623" stroke-width="1.2"/>
+<text x="660.48" y="35.67999999999999" text-anchor="middle" font-size="10.5" font-weight="600" fill="#fffaf3">床頭小櫃</text>
+<rect x="676.8" y="21.6" width="61.44" height="31.200000000000003" rx="3" fill="#f7d26a" stroke="#9b7421" stroke-width="1.2"/>
+<text x="707.52" y="41.2" text-anchor="middle" font-size="10.5" font-weight="600" fill="#3b2809">星形天花掛飾</text>
+<rect x="816" y="6.720000000000001" width="144" height="14.399999999999999" rx="3" fill="#f7d26a" stroke="#9b7421" stroke-width="1.2"/>
+<text x="888" y="17.92" text-anchor="middle" font-size="10.5" font-weight="600" fill="#3b2809">暖光串燈架</text>
+<ellipse cx="852" cy="79.19999999999999" rx="24" ry="24" fill="#f7d26a" stroke="#9b7421" stroke-width="1.2"/>
+<text x="852" y="83.19999999999999" text-anchor="middle" font-size="10.5" font-weight="600" fill="#3b2809">天文望遠鏡</text>
+<ellipse cx="927.5999999999999" cy="76.32" rx="27.599999999999998" ry="28.32" fill="#b8824e" stroke="#6c4623" stroke-width="1.2"/>
+<text x="927.5999999999999" y="80.32" text-anchor="middle" font-size="10.5" font-weight="600" fill="#fffaf3">藤編吊椅</text>
+<ellipse cx="884.3999999999999" cy="181.2" rx="25.200000000000003" ry="25.200000000000003" fill="#8a582f" stroke="#4d2f16" stroke-width="1.2"/>
+<text x="884.3999999999999" y="185.2" text-anchor="middle" font-size="10.5" font-weight="600" fill="#fffaf3">露台圓茶几</text>
+<text x="722.4" y="225.60000000000002" text-anchor="middle" font-size="11.5" font-weight="700" fill="#2c4214" stroke="#f5f8ea" stroke-width="3" paint-order="stroke">臥室榻榻米 6疊（2.70m × 3.60m｜單疊 0.90m × 1.80m）</text>
+<text x="93.6" y="248.64000000000004" text-anchor="middle" font-size="12" font-weight="700" fill="#261a12">空中茶座露台 (3.9 × 5.4m)</text>
+<text x="288" y="248.64000000000004" text-anchor="middle" font-size="12" font-weight="700" fill="#261a12">電玩室 (4.2 × 5.4m)</text>
+<text x="513.5999999999999" y="248.64000000000004" text-anchor="middle" font-size="12" font-weight="700" fill="#261a12">加大圓窗書房 (5.2 × 5.4m)</text>
+<text x="722.4000000000001" y="248.64000000000004" text-anchor="middle" font-size="12" font-weight="700" fill="#261a12">星飾臥室 (3.5 × 5.4m)</text>
+<text x="888" y="248.64000000000004" text-anchor="middle" font-size="12" font-weight="700" fill="#261a12">觀星露台 (3.4 × 5.4m)</text>
+<text x="124.80000000000001" y="460.8" text-anchor="middle" font-size="12" font-weight="700" fill="#6b6258">1F 擴大露天溫泉挑空區 (無二樓遮擋)</text>
+<text x="475.20000000000005" y="405.59999999999997" text-anchor="middle" font-size="12" font-weight="700" fill="#6b6258">1F 枯山水前庭挑空區 (無二樓遮擋)</text>
+<text x="835.1999999999999" y="374.40000000000003" text-anchor="middle" font-size="12" font-weight="700" fill="#6b6258">1F 參道與側庭挑空區 (無二樓遮擋)</text>
+<circle cx="0" cy="0" r="4" fill="#231710" stroke="#ffffff" stroke-width="1.3"/>
+<circle cx="187.2" cy="0" r="4" fill="#231710" stroke="#ffffff" stroke-width="1.3"/>
+<circle cx="249.60000000000002" cy="0" r="4" fill="#231710" stroke="#ffffff" stroke-width="1.3"/>
+<circle cx="441.59999999999997" cy="0" r="4" fill="#231710" stroke="#ffffff" stroke-width="1.3"/>
+<circle cx="662.4000000000001" cy="0" r="4" fill="#231710" stroke="#ffffff" stroke-width="1.3"/>
+<circle cx="806.4000000000001" cy="0" r="4" fill="#231710" stroke="#ffffff" stroke-width="1.3"/>
+<circle cx="969.5999999999999" cy="0" r="4" fill="#231710" stroke="#ffffff" stroke-width="1.3"/>
+<circle cx="0" cy="259.20000000000005" r="4" fill="#231710" stroke="#ffffff" stroke-width="1.3"/>
+<circle cx="187.2" cy="259.20000000000005" r="4" fill="#231710" stroke="#ffffff" stroke-width="1.3"/>
+<circle cx="249.60000000000002" cy="259.20000000000005" r="4" fill="#231710" stroke="#ffffff" stroke-width="1.3"/>
+<circle cx="441.59999999999997" cy="259.20000000000005" r="4" fill="#231710" stroke="#ffffff" stroke-width="1.3"/>
+<circle cx="662.4000000000001" cy="259.20000000000005" r="4" fill="#231710" stroke="#ffffff" stroke-width="1.3"/>
+<circle cx="806.4000000000001" cy="259.20000000000005" r="4" fill="#231710" stroke="#ffffff" stroke-width="1.3"/>
+<circle cx="969.5999999999999" cy="259.20000000000005" r="4" fill="#231710" stroke="#ffffff" stroke-width="1.3"/>
+<line x1="583.2" y1="26.400000000000002" x2="583.2" y2="117.60000000000001" stroke="#0284c7" stroke-width="3.2" stroke-dasharray="6,3"/>
+<polygon points="583.2,26.400000000000002 578.2,35.400000000000006 588.2,35.400000000000006" fill="#0284c7"/>
+<polygon points="583.2,117.60000000000001 578.2,108.60000000000001 588.2,108.60000000000001" fill="#0284c7"/>
+<line x1="820.8000000000001" y1="226.56" x2="948" y2="226.56" stroke="#0284c7" stroke-width="3.2" stroke-dasharray="6,3"/>
+<polygon points="820.8000000000001,226.56 829.8000000000001,221.56 829.8000000000001,231.56" fill="#0284c7"/>
+<polygon points="948,226.56 939,221.56 939,231.56" fill="#0284c7"/>
+<circle cx="50.400000000000006" cy="172.8" r="5.5" fill="#e11d48" stroke="#ffffff" stroke-width="1.6"/>
+<text x="50.400000000000006" y="163.8" text-anchor="middle" font-size="11" font-weight="700" fill="#be123c" stroke="#fffdf8" stroke-width="2.6" paint-order="stroke">露台躺椅1</text>
+<circle cx="154.56" cy="172.8" r="5.5" fill="#e11d48" stroke="#ffffff" stroke-width="1.6"/>
+<text x="154.56" y="163.8" text-anchor="middle" font-size="11" font-weight="700" fill="#be123c" stroke="#fffdf8" stroke-width="2.6" paint-order="stroke">露台躺椅2</text>
+<circle cx="73.92" cy="55.199999999999996" r="5.5" fill="#e11d48" stroke="#ffffff" stroke-width="1.6"/>
+<text x="73.92" y="46.199999999999996" text-anchor="middle" font-size="11" font-weight="700" fill="#be123c" stroke="#fffdf8" stroke-width="2.6" paint-order="stroke">茶櫃泡茶</text>
+<circle cx="103.19999999999999" cy="229.44" r="5.5" fill="#e11d48" stroke="#ffffff" stroke-width="1.6"/>
+<text x="103.19999999999999" y="220.44" text-anchor="middle" font-size="11" font-weight="700" fill="#be123c" stroke="#fffdf8" stroke-width="2.6" paint-order="stroke">倚欄賞景</text>
+<circle cx="268.79999999999995" cy="156" r="5.5" fill="#e11d48" stroke="#ffffff" stroke-width="1.6"/>
+<text x="268.79999999999995" y="147" text-anchor="middle" font-size="11" font-weight="700" fill="#be123c" stroke="#fffdf8" stroke-width="2.6" paint-order="stroke">雙人打電動A</text>
+<circle cx="333.6" cy="156" r="5.5" fill="#e11d48" stroke="#ffffff" stroke-width="1.6"/>
+<text x="333.6" y="147" text-anchor="middle" font-size="11" font-weight="700" fill="#be123c" stroke="#fffdf8" stroke-width="2.6" paint-order="stroke">雙人打電動B</text>
+<circle cx="357.6" cy="72" r="5.5" fill="#e11d48" stroke="#ffffff" stroke-width="1.6"/>
+<text x="357.6" y="63" text-anchor="middle" font-size="11" font-weight="700" fill="#be123c" stroke="#fffdf8" stroke-width="2.6" paint-order="stroke">打復古街機</text>
+<circle cx="420" cy="91.19999999999999" r="5.5" fill="#e11d48" stroke="#ffffff" stroke-width="1.6"/>
+<text x="420" y="82.19999999999999" text-anchor="middle" font-size="11" font-weight="700" fill="#be123c" stroke="#fffdf8" stroke-width="2.6" paint-order="stroke">畫架作畫</text>
+<circle cx="518.64" cy="114.24" r="5.5" fill="#e11d48" stroke="#ffffff" stroke-width="1.6"/>
+<text x="518.64" y="105.24" text-anchor="middle" font-size="11" font-weight="700" fill="#be123c" stroke="#fffdf8" stroke-width="2.6" paint-order="stroke">圓窗筆電1</text>
+<circle cx="553.2" cy="114.24" r="5.5" fill="#e11d48" stroke="#ffffff" stroke-width="1.6"/>
+<text x="553.2" y="105.24" text-anchor="middle" font-size="11" font-weight="700" fill="#be123c" stroke="#fffdf8" stroke-width="2.6" paint-order="stroke">圓窗筆電2</text>
+<circle cx="416.64" cy="170.39999999999998" r="5.5" fill="#e11d48" stroke="#ffffff" stroke-width="1.6"/>
+<text x="416.64" y="161.39999999999998" text-anchor="middle" font-size="11" font-weight="700" fill="#be123c" stroke="#fffdf8" stroke-width="2.6" paint-order="stroke">閱讀墊放空</text>
+<circle cx="586.8" cy="185.76" r="5.5" fill="#e11d48" stroke="#ffffff" stroke-width="1.6"/>
+<text x="586.8" y="176.76" text-anchor="middle" font-size="11" font-weight="700" fill="#be123c" stroke="#fffdf8" stroke-width="2.6" paint-order="stroke">書桌寫字</text>
+<circle cx="583.2" cy="69.6" r="5.5" fill="#0284c7" stroke="#ffffff" stroke-width="1.6"/>
+<text x="583.2" y="60.599999999999994" text-anchor="middle" font-size="11" font-weight="700" fill="#0369a1" stroke="#fffdf8" stroke-width="2.6" paint-order="stroke">書櫃挑書</text>
+<circle cx="679.2" cy="151.2" r="5.5" fill="#e11d48" stroke="#ffffff" stroke-width="1.6"/>
+<text x="679.2" y="142.2" text-anchor="middle" font-size="11" font-weight="700" fill="#be123c" stroke="#fffdf8" stroke-width="2.6" paint-order="stroke">床褥1小睡</text>
+<circle cx="722.4000000000001" cy="151.2" r="5.5" fill="#e11d48" stroke="#ffffff" stroke-width="1.6"/>
+<text x="722.4000000000001" y="142.2" text-anchor="middle" font-size="11" font-weight="700" fill="#be123c" stroke="#fffdf8" stroke-width="2.6" paint-order="stroke">床褥2小睡</text>
+<circle cx="765.5999999999999" cy="151.2" r="5.5" fill="#e11d48" stroke="#ffffff" stroke-width="1.6"/>
+<text x="765.5999999999999" y="142.2" text-anchor="middle" font-size="11" font-weight="700" fill="#be123c" stroke="#fffdf8" stroke-width="2.6" paint-order="stroke">床褥3小睡</text>
+<circle cx="722.4000000000001" cy="71.03999999999999" r="5.5" fill="#e11d48" stroke="#ffffff" stroke-width="1.6"/>
+<text x="722.4000000000001" y="62.03999999999999" text-anchor="middle" font-size="11" font-weight="700" fill="#be123c" stroke="#fffdf8" stroke-width="2.6" paint-order="stroke">衣櫃挑衣服</text>
+<circle cx="842.4000000000001" cy="112.80000000000001" r="5.5" fill="#e11d48" stroke="#ffffff" stroke-width="1.6"/>
+<text x="842.4000000000001" y="103.80000000000001" text-anchor="middle" font-size="11" font-weight="700" fill="#be123c" stroke="#fffdf8" stroke-width="2.6" paint-order="stroke">觀星望遠鏡</text>
+<circle cx="927.36" cy="76.80000000000001" r="5.5" fill="#e11d48" stroke="#ffffff" stroke-width="1.6"/>
+<text x="927.36" y="67.80000000000001" text-anchor="middle" font-size="11" font-weight="700" fill="#be123c" stroke="#fffdf8" stroke-width="2.6" paint-order="stroke">藤編吊椅</text>
+<circle cx="884.1600000000001" cy="180" r="5.5" fill="#e11d48" stroke="#ffffff" stroke-width="1.6"/>
+<text x="884.1600000000001" y="171" text-anchor="middle" font-size="11" font-weight="700" fill="#be123c" stroke="#fffdf8" stroke-width="2.6" paint-order="stroke">圓几夜聊</text>
+<circle cx="880.8000000000001" cy="226.56" r="5.5" fill="#0284c7" stroke="#ffffff" stroke-width="1.6"/>
+<text x="880.8000000000001" y="217.56" text-anchor="middle" font-size="11" font-weight="700" fill="#0369a1" stroke="#fffdf8" stroke-width="2.6" paint-order="stroke">露台散步</text>
+</g>
+</svg>
