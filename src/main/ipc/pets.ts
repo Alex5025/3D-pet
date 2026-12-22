@@ -19,7 +19,7 @@ export interface IpcPetsDeps {
   readonly updatePet: (id: string, patch: Partial<PetProfile>, model?: { path: string; hash: string }) => PetProfile | null;
   readonly setPetEnabled: (id: string, enabled: boolean) => Promise<PetProfile | null>;
   readonly serializeCharacter: <T>(operation: () => Promise<T>) => Promise<T>;
-  readonly createNewPet: () => Promise<PetProfile>;
+  readonly createNewPet: () => Promise<PetProfile | null>;
   readonly removePet: (id: string) => boolean;
   readonly selectPet: (id: string) => PetProfile | null;
   readonly sendPetProfiles: () => void;
@@ -51,7 +51,7 @@ export function createIpcPets(deps: IpcPetsDeps) {
         try { return await deps.createNewPet(); }
         catch (error) {
           await appPrompt({ message: String(error), buttons: ['確定'], cancelId: 0 });
-          return deps.getPet()!;
+          return null;
         }
       }),
       removePet: (id) => deps.serializeCharacter(async () => deps.removePet(id)),

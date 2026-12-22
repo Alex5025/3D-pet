@@ -20,7 +20,7 @@ export interface TrayDeps {
   readonly restartPet: (petId: string) => Promise<void>;
   readonly setPetEnabled: (id: string, enabled: boolean) => Promise<PetProfile | null>;
   readonly serializeCharacter: <T>(operation: () => Promise<T>) => Promise<T>;
-  readonly createNewPet: () => Promise<PetProfile>;
+  readonly createNewPet: () => Promise<PetProfile | null>;
   readonly restartApp: () => void;
   readonly shutdownSync: () => void;
 }
@@ -96,7 +96,7 @@ export function createTray(deps: TrayDeps) {
         label: t('tray.addPet'),
         click: async () => {
           const created = await deps.serializeCharacter(deps.createNewPet);
-          deps.openSettings('project', created.id);
+          if (created) deps.openSettings('subagents', created.id);
         }
       },
       { label: t('tray.restartSystem'), click: deps.restartApp },

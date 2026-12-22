@@ -68,7 +68,7 @@ export function createIpcMenu(deps: IpcMenuDeps) {
 
     scope.ipc.on('menu-open-settings', (event, tab: string, petId: string) => {
       if (!deps.win || event.sender !== deps.win.webContents || !deps.pets.has(petId)) return;
-      const valid = tab === 'light' || tab === 'char' || tab === 'appearance' || tab === 'motion' || tab === 'project';
+      const valid = tab === 'light' || tab === 'char' || tab === 'appearance' || tab === 'motion' || tab === 'project' || tab === 'subagents';
       deps.openSettings(valid ? tab : 'light', petId);
     });
 

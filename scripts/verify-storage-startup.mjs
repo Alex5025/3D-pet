@@ -44,12 +44,12 @@ async function timed(operation, describe) {
   } finally { clearTimeout(timer); }
 }
 
-let child, socket, debugPort;
+let child, socket, debugPort, devServer;
 async function launch(args = []) {
   let port;
   let errors = '';
   child = spawn(require('electron'), ['.', '--remote-debugging-port=0', ...args], {
-    cwd: process.cwd(), env: { ...testEnvironment(), VRM_PET_DATA_DIR: root, VRM_PET_SHARED_CHARACTERS: shared, VRM_PET_AGENT_MOCK: '1' }, stdio: ['ignore', 'pipe', 'pipe'],
+    cwd: process.cwd(), env: { ...testEnvironment(), ELECTRON_RENDERER_URL: devServer?.resolvedUrls.local[0].replace(/\/$/, ''), CODEX_HOME: join(root, 'codex'), VRM_PET_DATA_DIR: root, VRM_PET_SHARED_CHARACTERS: shared, VRM_PET_AGENT_MOCK: '1' }, stdio: ['ignore', 'pipe', 'pipe'],
   });
   child.stderr.on('data', chunk => { errors += chunk; port ??= /DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)/.exec(errors)?.[1]; });
   child.stdout.on('data', chunk => { errors += chunk; });
@@ -96,6 +96,53 @@ async function connectPage(connection, deadline) {
   while (!(await evaluate('typeof window.pet !== "undefined"'))) { if (Date.now() > deadline) throw Error('preload 逾時'); await sleep(100); }
   return evaluate;
 }
+async function verifyRoles(overlay) {
+  const dir = join(root, 'codex', 'agents');
+  mkdirSync(dir, { recursive: true });
+  for (const role of ['alpha', 'beta']) {
+    writeFileSync(join(dir, role + '.toml'), `name = "${role}"
+description = "Test"
+developer_instructions = "Test"`);
+  }
+  await overlay('window.pet.openSettings("subagents", "storage-test")');
+  const deadline = Date.now() + 10000;
+  let target;
+  while (!target && Date.now() < deadline) {
+    const targets = await (await fetch(`http://127.0.0.1:${debugPort}/json`)).json();
+    target = targets.find(t => /settings\.html/.test(t.url));
+    if (!target) await sleep(100);
+  }
+  assert.ok(target);
+  const connection = new WebSocket(target.webSocketDebuggerUrl);
+  try {
+    const page = await connectPage(connection, deadline);
+    const wait = async expression => {
+      while (!await page(expression)) {
+        if (Date.now() > deadline) throw Error(expression);
+        await sleep(60);
+      }
+    };
+    await wait('document.querySelector("#roles[open]:not([hidden]) fieldset:enabled") !== null');
+    await page('document.querySelector("#roles-on").click()');
+    await page('document.querySelector("#roles-list input").click()');
+    await page('document.querySelector("#roles-list textarea").value = "Test rule"; document.querySelector("#roles-list textarea").dispatchEvent(new Event("input"))');
+    await page('document.querySelector("#roles-preview").click()');
+    await wait('!document.querySelector("#roles pre").hidden');
+    const files = await page('document.querySelector("#roles pre").textContent');
+    assert.match(files, /agents.alpha/);
+    assert.doesNotMatch(files, /beta/);
+    await page('document.querySelector("#roles-save").click()');
+    await wait('!document.querySelector("#roles fieldset").disabled');
+    const read = await page(`window.pet.roleSettings({ action: 'read', id: 'storage-test', workspace: ${JSON.stringify(root)} })`);
+    assert.deepEqual(read.selection, { enabled: true, rules: { alpha: 'Test rule' } });
+    await page('document.querySelector("#roles-none").click(); document.querySelector("#roles-save").click()');
+    await wait('!document.querySelector("#roles fieldset").disabled');
+    const cleared = await page(`window.pet.roleSettings({ action: 'read', id: 'storage-test', workspace: ${JSON.stringify(root)} })`);
+    assert.deepEqual(cleared.selection.rules, {});
+    console.log('通過：設定頁子代理勾選、預覽、套用與移除');
+  } finally { connection.close(); }
+}
+
 async function verifyPetHouse(overlay) {
   const deadline = Date.now() + 25000;
   let target;
@@ -154,6 +201,14 @@ try {
     assert.match(policy, /(?:^|;\s*)script-src 'self'(?:;|$)/, page);
     assert.match(policy, /(?:^|;\s*)connect-src 'self' blob:(?:;|$)/, page);
   }
+  if (process.argv.includes('--dev-renderer')) {
+    const { createServer, loadConfigFromFile } = await import('vite');
+    // 沿用專案 CSP 和模型外掛，避免 serve 分支初始化本機實例。
+    const { config } = await loadConfigFromFile({ command: 'build', mode: 'development' }, 'electron.vite.config.ts');
+    devServer = await createServer({ ...config.renderer, configFile: false,
+      server: { host: '127.0.0.1', port: 0, fs: { allow: [resolve('src'), resolve('node_modules')] } } });
+    await devServer.listen();
+  }
   let evaluate = await launch();
   await evaluate('console.warn("[overlay] snapshot failed private-test-value")');
   if (process.platform === 'darwin') {
@@ -182,6 +237,7 @@ try {
   assert.equal((await evaluate(previous)).reply, '遷移前回覆');
   assert.equal(await evaluate('window.pet.getChatTranscript("storage-test", "unbound", 1)'), null);
   await evaluate('(async () => { const p = (await window.pet.getPetCollection()).pets[0]; return window.pet.updatePetMeta(p.id, { agent: { ...p.agent, effort: "high" } }); })()');
+  await verifyRoles(evaluate);
   await quit(evaluate);
   const logs = join(root, '3D-pet/instances/logs');
   const startupLog = readdirSync(logs).filter(name => /^main-.*\.log$/.test(name))
@@ -225,5 +281,6 @@ try {
   console.log('通過：真實主程序啟動、小屋休眠與喚醒、舊資料遷移、IPC 對話與設定寫入、正常結束、刪除快取後重啟回填');
 } finally {
   socket?.close(); child?.kill('SIGKILL');
+  await devServer?.close();
   rmSync(root, { recursive: true, force: true });
 }

@@ -2,7 +2,7 @@ import { rmSync } from 'node:fs';
 import { testRoot } from './scratch.mjs';
 import { build } from 'esbuild';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -12,7 +12,7 @@ process.env.OPENAI_API_KEY = 'dummy';
 let provider;
 const deadline = setTimeout(() => { rmSync(dir, { recursive: true, force: true }); console.error('FAIL: 核准測試逾時'); process.exit(1); }, 25_000);
 try {
-  await build({ stdin: { contents: "export * from './src/main/agent/codexProvider'; export * from './src/main/agent/bridge';",
+  await build({ stdin: { contents: "export * from './src/main/agent/codexProvider'; export * from './src/main/agent/bridge'; export * from './src/main/subagents';",
     resolveDir: process.cwd(), loader: 'ts' }, bundle: true,
     platform: 'node', format: 'esm', outfile: join(dir, 'provider.mjs') });
   await writeFile(join(dir, 'codex.cjs'), `
@@ -30,6 +30,7 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
     return;
   }
   if (msg.method === 'thread/start' || msg.method === 'thread/resume') {
+    fs.writeFileSync(file('params.json'), JSON.stringify(msg.params));
     policy = msg.params.approvalPolicy;
     threadId = msg.params.threadId || 'test-thread';
     if (threadId === 'with-child') {
@@ -38,6 +39,9 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
     }
     if (msg.params.sandbox !== 'workspace-write') throw Error('沙盒不符');
     send({ id: msg.id, result: { thread: { id: threadId } } });
+  } else if (msg.method === 'thread/inject_items') {
+    fs.writeFileSync(file('context.json'), JSON.stringify(msg.params));
+    send({ id: msg.id, result: {} });
   } else if (msg.method === 'turn/start') {
     threadId = msg.params.threadId;
     expected = JSON.parse(msg.params.input[0].text);
@@ -69,10 +73,30 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
   } else if (msg.method) send({ id: msg.id, result: {} });
 });
 `, { mode: 0o755 });
-  const { createCodexProvider, createAgentBridge } = await import(pathToFileURL(join(dir, 'provider.mjs')).href);
+  const { createCodexProvider, createAgentBridge, initializeRoles, roleSettings, roleContext } = await import(pathToFileURL(join(dir, 'provider.mjs')).href);
+  process.env.CODEX_HOME = join(dir, 'home');
+  const roles = join(process.env.CODEX_HOME, 'agents');
+  await mkdir(roles, { recursive: true });
+  for (const name of ['chosen', 'excluded']) {
+    await writeFile(join(roles, name + '.toml'), `name = "${name}"
+description = "Test"
+developer_instructions = "Test"`);
+  }
+  initializeRoles(dir, dir);
+  assert.equal(roleContext(dir, dir).agents.enabled, false);
+  const input = { action: 'read', workspace: dir };
+  const { revision } = roleSettings(dir, input);
+  const selection = { enabled: true, rules: { chosen: '測試委派條件' } };
+  const save = { ...input, revision, selection, action: 'save' };
+  roleSettings(dir, save);
+  assert.throws(() => roleSettings(dir, save), /STALE/);
   for (const resumeId of [undefined, 'existing-thread']) {
-    provider = createCodexProvider(null, () => [process.execPath, [join(dir, 'codex.cjs')]]);
+    provider = createCodexProvider(null, () => [process.execPath, [join(dir, 'codex.cjs')]], workspace => roleContext(dir, workspace));
     const id = await provider.startSession({ workdir: dir, permission: 'auto', resumeId });
+    const params = JSON.parse(await readFile(join(dir, 'params.json'), 'utf8'));
+    assert.deepEqual(Object.keys(params.config.agents).sort(), ['chosen', 'enabled']);
+    assert.doesNotMatch(JSON.stringify(params), /excluded/);
+    if (!resumeId) assert.match(params.developerInstructions, /測試委派條件/);
     for (const scenario of [
       { permission: 'auto', action: 'accept', prompts: 1 },
       { permission: 'auto', action: 'accept', prompts: 1 },
@@ -94,6 +118,11 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
           await provider.respondApproval(id, event.requestId, scenario.action === 'accept');
         }
         if (event.kind === 'done') done = event.ok;
+      }
+      if (resumeId) {
+        const context = await readFile(join(dir, 'context.json'), 'utf8');
+        assert.match(context, /測試委派條件/);
+        assert.doesNotMatch(context, /excluded/);
       }
       assert.equal(approvals, scenario.prompts, JSON.stringify(scenario));
       assert.equal(done, true, JSON.stringify(scenario));

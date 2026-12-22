@@ -85,7 +85,7 @@ export interface AppearanceChange {
   wardrobe?: Record<string, boolean>;
 }
 
-export type SettingsTab = 'light' | 'char' | 'appearance' | 'motion' | 'project';
+export type SettingsTab = 'light' | 'char' | 'appearance' | 'motion' | 'project' | 'subagents';
 
 export interface PetCollection {
   pets: PetProfile[];
@@ -124,7 +124,9 @@ const api = {
     ipcRenderer.on('cursor', (_event, point) => callback(point)),
 
   getPetCollection: (): Promise<PetCollection> => ipcRenderer.invoke('get-pet-collection'),
-  createPet: (): Promise<PetProfile> => ipcRenderer.invoke('create-pet'),
+  roleSettings: (request: import('../shared/subagents').RoleRequest): Promise<import('../shared/subagents').RoleResult | null> =>
+    ipcRenderer.invoke('role-settings', request),
+  createPet: (): Promise<PetProfile | null> => ipcRenderer.invoke('create-pet'),
   removePet: (petId: string): Promise<boolean> => ipcRenderer.invoke('remove-pet', petId),
   selectPet: (petId: string): Promise<PetProfile | null> => ipcRenderer.invoke('select-pet', petId),
   updatePetMeta: (

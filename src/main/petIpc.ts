@@ -23,7 +23,7 @@ export interface PetIpcDeps<TProfile extends { name: string; agent?: AgentBindin
   selectedPetId: () => string;
   getPet: (id: string) => TProfile | null;
   updatePet: (id: string, patch: Partial<TProfile>) => TProfile | null | Promise<TProfile | null>;
-  createNewPet: () => TProfile | Promise<TProfile>;
+  createNewPet: () => TProfile | null | Promise<TProfile | null>;
   removePet: (id: string) => boolean | Promise<boolean>;
   selectPet: (id: string) => TProfile | null;
   /** 廣播寵物清單給各視窗。 */

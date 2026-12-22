@@ -357,6 +357,18 @@
       #model-grid strong { margin-top: 6px; }
       #model-grid small { color: var(--text-2); }
       #library-file { margin: 0; }
+
+      #roles { margin-bottom: 12px; font-size: 13px; }
+      #roles summary { font-weight: 600; cursor: pointer; }
+      #roles p, #roles small { color: var(--text-2); }
+      #roles fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+      #roles button { margin: 5px 2px; padding: 4px 8px; }
+      #roles-search { display: block; width: 100%; margin-top: 8px; }
+      #roles-list, #roles pre { max-height: 270px; overflow: auto; overflow-wrap: anywhere; }
+      #roles pre { white-space: pre-wrap; }
+      #roles-list article { border-top: 1px solid #8884; padding: 6px 0; }
+      #roles small { display: block; }
+      #roles textarea { width: 100%; box-sizing: border-box; min-height: 64px; }
     </style>
   </head>
   <body>
@@ -568,6 +580,26 @@
       <div class="tab" id="tab-project">
         <h3 data-i18n="settings.work">工作設定</h3>
         <p class="project-note" data-i18n="settings.workNote">每隻寵物可分別連結工作目錄與 AI 助手（Codex / Claude Code）。切換寵物不會自動開啟瀏覽視窗。</p>
+        <details id="roles" class="workspace-card" hidden>
+          <summary data-i18n="roles.title"></summary>
+          <p data-i18n="roles.limit"></p>
+          <fieldset disabled>
+            <label><input type="checkbox" id="roles-on"> <span data-i18n="roles.enable"></span></label>
+            <section>
+              <input type="search" class="text-input" id="roles-search" data-i18n-placeholder="roles.search">
+              <output></output>
+              <button id="roles-all" data-i18n="roles.all"></button>
+              <button id="roles-none" data-i18n="roles.none"></button>
+              <div id="roles-list"></div>
+            </section>
+            <button id="roles-preview" data-i18n="roles.preview"></button>
+            <button id="roles-cancel" data-i18n="quit.cancel"></button>
+            <button id="roles-save" data-i18n="settings.applyAppearance"></button>
+          </fieldset>
+          <button id="roles-reload" data-i18n="roles.reload"></button>
+          <span role="status"></span>
+          <pre hidden></pre>
+        </details>
         <div class="workspace-card">
           <label class="field">
             <span data-i18n="settings.agentKind">AI 助手</span>

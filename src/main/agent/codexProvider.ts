@@ -45,7 +45,9 @@ function readCodexDefaultEffort(): string | undefined {
   }
 }
 
-export function createCodexProvider(hub: PetToolsHub | null = null, launch: () => [string, string[]] = () => [resolveCli('codex'), []]): AgentProvider & { disconnectForTest(): Promise<void> } {
+export function createCodexProvider(hub: PetToolsHub | null = null, launch: () => [string, string[]] = () => [resolveCli('codex'), []],
+  policy?: (workspace: string) => ReturnType<typeof import('../subagents').roleContext>,
+): AgentProvider & { disconnectForTest(): Promise<void> } {
   let child: ChildProcess | null = null;
   let initialized: Promise<void> | null = null;
   let nextId = 1;
@@ -80,6 +82,7 @@ export function createCodexProvider(hub: PetToolsHub | null = null, launch: () =
   const loadedThreads = new Set<string>();
   /** threadId → 已對模型生效的上下文組合值(persona + 參考檔案;'' = 無);null = 未知
    *  (resume 回來的 thread,rollout 裡的舊指示看不到)。與當下組合值不一致時,下個 turn 前注入更新。 */
+  const appliedRoles = new Map<string, string | undefined>();
   const appliedContext = new Map<string, string | null>();
   /** threadId → 進行中 turn 的通知處理器(單寵單 turn,一 thread 至多一個)。 */
   const turnHandlers = new Map<string, NotificationHandler>();
@@ -99,6 +102,7 @@ export function createCodexProvider(hub: PetToolsHub | null = null, launch: () =
     activeTurns.clear();
     for (const id of grants.keys()) revoke(id);
     loadedThreads.clear();
+    appliedRoles.clear();
     pendingApprovals.clear();
     child = null;
     initialized = null;
@@ -274,11 +278,13 @@ export function createCodexProvider(hub: PetToolsHub | null = null, launch: () =
       finally { signal.removeEventListener('abort', abort); }
       signal.throwIfAborted();
     } else await ready;
+    const roles = policy?.(workdir);
     const perm = permissionParams(permission);
     // 角色個性 + 寵物工具提示:官方 developerInstructions 欄位(thread 建立/恢復時注入)
     const parts: string[] = [t('prompt.petPreamble')];
     if (persona) parts.push(`${t('prompt.personaIntro')}\n${persona}`);
     if (hub && petId) parts.push(t('prompt.performanceRules'), t('prompt.screenVision'));
+    if (roles) parts.push(roles.prompt);
     const dev = parts.length > 1 ? { developerInstructions: parts.join('\n') } : {};
     // 寵物工具 MCP:以 thread config 覆寫掛載(v3.0 實測可行)
     const node = hub && petId ? resolveCli('node') : undefined;
@@ -290,19 +296,21 @@ export function createCodexProvider(hub: PetToolsHub | null = null, launch: () =
           VRM_PET_TOOLS_SOCKET: hub.socketPath, VRM_PET_TOOLS_TOKEN: token, VRM_PET_PET_ID: petId
         } } } } }
       : {};
+    const overrides = roles ? { config: { ...mcp.config, agents: roles.agents } } : mcp;
     if (threadId) {
       // 注意:resume 的 developerInstructions「不會」生效(2026-07 實測,連全新 server 也一樣,
       // schema 有欄位但 server 沿用 rollout 裡的舊指示)——既有 thread 的上下文走 syncContext 注入。
-      const res = await request('thread/resume', { threadId, cwd: workdir, ...perm, ...mcp }, undefined, signal);
+      const res = await request('thread/resume', { threadId, cwd: workdir, ...perm, ...overrides }, undefined, signal);
       if (res.error && token) hub?.revokeToken(token);
       if (res.error) throw new Error(t('agent.resumeFailed', { error: 'CODEX_RPC' }));
       revoke(threadId);
       if (token) grants.set(threadId, token);
+      appliedRoles.set(threadId, JSON.stringify(roles?.agents));
       loadedThreads.add(threadId);
       appliedContext.set(threadId, null); // rollout 裡的舊指示看不到,上下文狀態未知
       return threadId;
     }
-    const res = await request('thread/start', { cwd: workdir, ...perm, ...dev, ...mcp }, undefined, signal);
+    const res = await request('thread/start', { cwd: workdir, ...perm, ...dev, ...overrides }, undefined, signal);
     if (res.error && token) hub?.revokeToken(token);
     if (res.error) throw new Error(t('agent.startFailed', { error: 'CODEX_RPC' }));
     const id = (res.result?.['thread'] as { id?: string } | undefined)?.id;
@@ -310,8 +318,9 @@ export function createCodexProvider(hub: PetToolsHub | null = null, launch: () =
     if (!id) throw new Error(t('agent.noThreadId'));
     owner = id;
     if (token) grants.set(id, token);
+    appliedRoles.set(id, JSON.stringify(roles?.agents));
     loadedThreads.add(id);
-    appliedContext.set(id, composeContext(persona, undefined, permission, !!hub && !!petId)); // 參考檔由首個 turn 的 syncContext 補上
+    appliedContext.set(id, [composeContext(persona, undefined, permission, !!hub && !!petId), roles?.prompt].filter(Boolean).join('\n\n')); // 參考檔由首個 turn 的 syncContext 補上
     return id;
   }
 
@@ -345,7 +354,8 @@ export function createCodexProvider(hub: PetToolsHub | null = null, launch: () =
     permission?: AgentPermission,
     signal?: AbortSignal,
   ): Promise<void> {
-    const wanted = composeContext(persona, refFiles, permission, !!hub && !!sessions.get(threadId)?.petId);
+    const rules = policy?.(sessions.get(threadId)!.workdir)?.prompt;
+    const wanted = [composeContext(persona, refFiles, permission, !!hub && !!sessions.get(threadId)?.petId), rules].filter(Boolean).join('\n\n');
     const applied = appliedContext.get(threadId) ?? null;
     if (wanted === applied) return;
     if (!wanted && applied === null) return; // 未知基準且無上下文:視為無,不注入
@@ -356,6 +366,7 @@ export function createCodexProvider(hub: PetToolsHub | null = null, launch: () =
       { type: 'message', role: 'developer', content: [{ type: 'input_text', text }] }
     ] }, undefined, signal);
     if (res.error) {
+      if (rules) throw Error('CONTEXT_FAILED');
       console.warn('[codex] CONTEXT_FAILED');
       return;
     }
@@ -400,7 +411,11 @@ export function createCodexProvider(hub: PetToolsHub | null = null, launch: () =
       // persona 以本 turn 傳入為準(bridge 每 turn 帶當下 profile.persona;undefined = 已清空)——
       // 不能讓 saved 舊值優先,否則設定面板改了個性、這裡永遠用舊的
       const persona = opts ? opts.persona : saved?.persona;
-      if (loadedThreads.has(threadId) && saved?.permission !== permission) {
+      // 已載入的 thread 不會套用新的工具開關。等共用程序空閒才重載。
+      const rolesChanged = loadedThreads.has(threadId) &&
+        appliedRoles.get(threadId) !== JSON.stringify(policy?.(saved.workdir)?.agents);
+      if (rolesChanged && (turnHandlers.size || opening)) throw Error(t('agent.turnInProgress'));
+      if (rolesChanged || (loadedThreads.has(threadId) && saved?.permission !== permission)) {
         await stopServer(t('agent.permRestart'));
       }
       if (!loadedThreads.has(threadId) || saved?.permission !== permission) {
@@ -549,6 +564,7 @@ export function createCodexProvider(hub: PetToolsHub | null = null, launch: () =
       revoke(threadId);
       appliedContext.delete(threadId);
       sessions.delete(threadId);
+      appliedRoles.delete(threadId);
       const loaded = loadedThreads.delete(threadId);
       activeTurns.delete(threadId);
       turnHandlers.delete(threadId);

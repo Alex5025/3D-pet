@@ -233,7 +233,7 @@ export async function showPetMenu(x: number, y: number, petId: string, options: 
         label: t('tray.addPet'),
         action: async () => {
           const created = await window.pet.createPet();
-          window.pet.openSettings('project', created.id);
+          if (created) window.pet.openSettings('subagents', created.id);
         },
       },
       { icon: '🔄', label: t('tray.restartSystem'), action: () => window.pet.systemRestart() },

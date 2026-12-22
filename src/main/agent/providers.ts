@@ -1,3 +1,5 @@
+import { roleContext } from '../subagents';
+import { runtimeLayout } from '../runtimeStorage';
 import type { AgentKind, AgentProvider } from './types';
 import type { PetToolsHub } from './petToolsHub';
 import { createClaudeProvider } from './claudeProvider';
@@ -14,6 +16,6 @@ export function createProviders(hub: PetToolsHub | null): Record<AgentKind, Agen
       'openai-api': createMockProvider('openai-api'), 'claude-api': createMockProvider('claude-api') };
   }
   // agy(Antigravity)v1 不接寵物工具 MCP:無逐 turn mcp-config 旗標,全域 settings.json 不碰
-  return { codex: createCodexProvider(hub), claude: createClaudeProvider(hub), agy: createAgyProvider(),
+  return { codex: createCodexProvider(hub, undefined, workspace => roleContext(runtimeLayout().runtime, workspace)), claude: createClaudeProvider(hub), agy: createAgyProvider(),
       'openai-api': createOpenAiApiProvider(hub), 'claude-api': createClaudeApiProvider(hub) };
 }
