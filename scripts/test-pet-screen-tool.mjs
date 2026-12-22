@@ -43,7 +43,7 @@ try {
       b.onResolve({ filter: /\/screenCapture$/ }, () => ({ path: 'capture', namespace: 'mock' }));
       b.onResolve({ filter: /^electron$/ }, () => ({ path: 'electron', namespace: 'mock' }));
       b.onLoad({ filter: /.*/, namespace: 'mock' }, ({ path }) => ({ loader: 'js', contents: path === 'runtime'
-        ? `import { mkdtempSync } from 'node:fs'; import { join } from 'node:path'; export const agentTempDirectory = prefix => mkdtempSync(join(${JSON.stringify(scratch)}, prefix));`
+        ? `import { mkdtempSync } from 'node:fs'; import { join } from 'node:path'; export const runtimeLayout = () => ({ runtime: ${JSON.stringify(scratch)} }); export const agentTempDirectory = prefix => mkdtempSync(join(${JSON.stringify(scratch)}, prefix));`
         : path === 'capture'
           ? `export const captureState = { calls: 0, wait: null, result: null }; export async function captureScreen() { captureState.calls++; if (captureState.wait) await captureState.wait; return captureState.result; }`
           : `import { EventEmitter } from 'node:events'; export class BrowserWindow {} export const ipcMain = new EventEmitter(); ipcMain.handlers = new Map(); ipcMain.handle = (name, handler) => ipcMain.handlers.set(name, handler); ipcMain.removeHandler = name => ipcMain.handlers.delete(name); export const shell = {}; export const app = { isPackaged: false, getAppPath: () => ${JSON.stringify(process.cwd())} };`,

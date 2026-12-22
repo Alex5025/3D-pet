@@ -205,6 +205,10 @@
   },
   {
     "kind": "handle",
+    "name": "role-settings"
+  },
+  {
+    "kind": "handle",
     "name": "sandbox-settings-get"
   },
   {
