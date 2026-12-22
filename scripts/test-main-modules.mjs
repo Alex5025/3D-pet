@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { build } from 'esbuild';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { mkdir, mkdtemp, readFile, rm, truncate, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, truncate, utimes, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { EventEmitter } from 'node:events';
 import { createHash } from 'node:crypto';
@@ -231,6 +231,8 @@ try {
   const pickModel = api.ipcMain.handlers.get('pick-preview-model');
   const nestedModel = join(sharedMotions, 'preview.vrm');
   await writeFile(nestedModel, previewBytes);
+  // 同大小覆寫在 Windows 可能落在同一個時間刻度，固定原檔時間以確保版本可區分。
+  await utimes(nestedModel, 946684800, 946684800);
   assert.deepEqual(await listLibraryModels(poseEvent), []);
   assert.deepEqual(await listLibraryModels({ ...previewEvent, senderFrame: {} }), []);
   const rows = (await listLibraryModels(previewEvent)).filter(item => item.name === 'preview.vrm');

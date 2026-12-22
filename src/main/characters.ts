@@ -1,3 +1,4 @@
+import { initializeRoles } from './subagents';
 import type { HistoryStore } from './historyStore';
 import { BrowserWindow, app, dialog } from 'electron';
 import { randomUUID } from 'node:crypto';
@@ -487,10 +488,10 @@ export function createCharacters(deps: CharactersDeps) {
     return profile.workspacePath ?? null;
   }
 
-  async function createNewPet(): Promise<PetProfile> {
+  async function createNewPet(): Promise<PetProfile | null> {
     app.focus({ steal: true });
     const result = await dialog.showOpenDialog({ title: t('dialog.newModel'), defaultPath: deps.modelsDir(), properties: ['openFile'], filters: [{ name: 'VRM', extensions: ['vrm'] }] });
-    if (result.canceled || !result.filePaths[0]) return getPet()!;
+    if (result.canceled || !result.filePaths[0]) return null;
     const profile = createProfile();
     profile.vrmPath = result.filePaths[0];
     profile.enabled = false;
@@ -501,6 +502,7 @@ export function createCharacters(deps: CharactersDeps) {
       profile.projects = [{ workspacePath: profile.workspacePath }];
     }
     if (!profile.workspacePath) throw new Error('請先選擇工作目錄');
+    initializeRoles(deps.runtimeDataDir(), profile.workspacePath);
     // 讀檔期間保持未發布，避免其他設定寫入把尚未完成的角色一起存下。
     await bindCharacter(profile, profile.workspacePath, profile.vrmPath, true);
     profile.enabled = true;

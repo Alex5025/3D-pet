@@ -159,6 +159,7 @@ async function testPetChanges(): Promise<void> {
     assert.equal(pets.characters.all().length, 1);
     observer.exec('DROP TRIGGER fail_live');
     const added = await pets.createNewPet();
+    assert.ok(added);
     assert.equal(history.liveSettings()?.selectedPetId, added.id);
     const external = new CharacterStore(pets.characters.filePath);
     external.loadForWake();

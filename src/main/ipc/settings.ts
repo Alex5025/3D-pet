@@ -1,3 +1,5 @@
+import { roleSettings } from '../subagents';
+import type { RoleRequest } from '../../shared/subagents';
 import { isAgentKind } from '../../shared/agentEvents';
 import { BrowserWindow, Tray, app, dialog, shell } from 'electron';
 import { readFile, stat } from 'node:fs/promises';
@@ -65,6 +67,14 @@ export function createIpcSettings(deps: IpcSettingsDeps) {
   const modelListCache = new Map<string, { at: number; list: unknown[]; }>();
   async function start() {
     if (!scope.start()) return;
+    scope.ipc.handle('role-settings', (event, input: RoleRequest) => {
+      if (!deps.settingsWin || event.sender !== deps.settingsWin.webContents ||
+        event.senderFrame !== event.sender.mainFrame || typeof input?.id !== 'string') return null;
+      const pet = deps.getPet(input.id);
+      if (!pet?.workspacePath || pet.workspacePath !== input.workspace || (pet.agent?.kind ?? 'codex') !== 'codex') return null;
+      try { return roleSettings(runtimeLayout().runtime, input); }
+      catch { return null; }
+    });
 
     // 設定分頁與桌寵右鍵選單共用選檔流程;僅允許這兩個視窗操作既有寵物。
     scope.ipc.handle('character-storage-retry', (event) => {

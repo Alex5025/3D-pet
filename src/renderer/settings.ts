@@ -1,3 +1,4 @@
+import { rolePanel } from './rolePanel';
 import { setupModelLibrary } from './modelLibrary';
 import { createSettingsPreview } from './settingsPreview';
 import { isAgentKind } from '../shared/agentEvents';
@@ -160,6 +161,10 @@ function selectedProfile(): PetProfile | null {
 
 /* ---------- 分頁 ---------- */
 function activateTab(name: string): void {
+  if (name === 'subagents') {
+    name = 'project';
+    rolePanel.expand();
+  }
   if (!document.getElementById(`tab-${name}`)) return;
   document.querySelectorAll('#tabs button').forEach((button) => {
     button.classList.toggle('active', (button as HTMLButtonElement).dataset['tab'] === name);
@@ -293,6 +298,7 @@ function syncPermissionOptions(): void {
 
 function renderWorkSettings(): void {
   const profile = selectedProfile();
+  rolePanel.bind(profile);
   input('pet-name').value = profile?.name ?? '';
   (el('agent-kind') as HTMLSelectElement).value = profile?.agent?.kind ?? 'codex';
   (el('agent-permission') as HTMLSelectElement).value = profile?.agent?.permission ?? 'readonly';
@@ -392,10 +398,11 @@ function syncProfiles(next: PetProfile[], selectedFromMain: string): void {
 el('add-pet').addEventListener('click', async () => {
   if (!await confirmDraft()) return;
   const created = await window.pet.createPet();
+  if (!created) return;
   selectedPetId = created.id;
   const collection = await window.pet.getPetCollection();
   syncProfiles(collection.pets, collection.selectedPetId);
-  activateTab('project');
+  activateTab('subagents');
 });
 
 el('remove-pet').addEventListener('click', async () => {
