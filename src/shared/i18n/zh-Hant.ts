@@ -178,6 +178,8 @@ export const zhHant = {
   'roles.removeSave': '移除並儲存',
   'roles.trustSave': '信任並儲存',
   'roles.draft': '子代理設定尚未套用',
+  'roles.apply': '套用子代理設定',
+  'roles.saveFailed': '子代理設定套用失敗，已保留草稿。',
   'roles.confirmDraft': '子代理設定尚未套用。離開前要套用嗎？',
   'roles.saved': '已儲存，下一輪對話套用',
   'roles.error': '設定或角色已變更，請重新掃描並確認存取權限',
