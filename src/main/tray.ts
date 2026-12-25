@@ -1,5 +1,8 @@
+/// <reference types="vite/client" />
 import type { SettingsTab } from '../preload/index';
 import { BrowserWindow, Menu, Tray, app, nativeImage } from 'electron';
+import inariIcon from '../../build/inari.png?inline';
+import inariIconRetina from '../../build/inari@2x.png?inline';
 import { t } from '../shared/i18n';
 import { groupPetsByWorkspace } from '../shared/petGroups';
 import { createResourceScope } from './resourceScope';
@@ -107,9 +110,11 @@ export function createTray(deps: TrayDeps) {
   function start() {
     if (!scope.start()) return;
 
-    const icon = nativeImage.createFromDataURL(TRAY_ICON);
-
-    icon.setTemplateImage(true);
+    // macOS 保留稻荷狐的原色，兩種像素密度都以 18 點顯示。
+    const icon = nativeImage.createFromDataURL(process.platform === 'darwin' ? inariIcon : TRAY_ICON);
+    if (process.platform === 'darwin') {
+      icon.addRepresentation({ scaleFactor: 2, dataURL: inariIconRetina });
+    }
 
     tray = new Tray(icon);
 
