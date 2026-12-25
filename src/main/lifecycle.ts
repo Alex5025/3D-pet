@@ -7,6 +7,7 @@ import { createResourceScope } from './resourceScope';
 import type { PetProfile } from './runtimeTypes';
 
 export interface LifecycleDeps {
+  readonly confirmExit: (exit: () => void) => void;
   readonly stopBackground: () => void;
   readonly stopAgents: () => void;
   readonly closeWindows: () => void;
@@ -32,7 +33,15 @@ export function createLifecycle(deps: LifecycleDeps) {
     cleanup('windows', deps.closeWindows);
   }
 
+  function quitApp(): void {
+    deps.confirmExit(() => { shutdownSync(); app.exit(0); });
+  }
+
   function restartApp(): void {
+    deps.confirmExit(relaunch);
+  }
+
+  function relaunch(): void {
     deps.persistConfigSync();
     shutdownSync();
     if (app.isPackaged) {
@@ -77,11 +86,12 @@ export function createLifecycle(deps: LifecycleDeps) {
       }).then(({ response }) => {
         quitPromptOpen = false;
         // 確認後走 app.exit(同 Tray 慣例):不再回到 before-quit,清理自己做
-        if (response === 1) { shutdownSync(); app.exit(0); }
+        if (response === 1) quitApp();
       }).catch(() => { quitPromptOpen = false; });
     });
   }
   return {
+    quitApp,
     get restartApp() { return restartApp; },
     get shutdownSync() { return shutdownSync; },
     start,

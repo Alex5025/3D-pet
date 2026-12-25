@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 import type { SettingsTab } from '../preload/index';
-import { BrowserWindow, Menu, Tray, app, nativeImage } from 'electron';
+import { BrowserWindow, Menu, Tray, nativeImage } from 'electron';
 import inariIcon from '../../build/inari.png?inline';
 import inariIconRetina from '../../build/inari@2x.png?inline';
 import { t } from '../shared/i18n';
@@ -25,7 +25,7 @@ export interface TrayDeps {
   readonly serializeCharacter: <T>(operation: () => Promise<T>) => Promise<T>;
   readonly createNewPet: () => Promise<PetProfile | null>;
   readonly restartApp: () => void;
-  readonly shutdownSync: () => void;
+  readonly quitApp: () => void;
 }
 
 /** tray 的狀態與資源由此實例管理；建立時不註冊 IPC 或啟動背景工作。 */
@@ -103,8 +103,7 @@ export function createTray(deps: TrayDeps) {
         }
       },
       { label: t('tray.restartSystem'), click: deps.restartApp },
-      // app.exit 不觸發 before-quit,清理要在這裡自己做(已知坑,見 DEVLOG §22)
-      { label: t('tray.quit'), click: () => { deps.shutdownSync(); app.exit(0); } }
+      { label: t('tray.quit'), click: deps.quitApp }
     ]);
   }
   function start() {

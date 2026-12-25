@@ -1,14 +1,19 @@
 import { app, BrowserWindow, ipcMain } from 'electron';
 import { join } from 'node:path';
 import type { AppDialogOptions } from '../renderer/appDialog';
+import type { ChatImage } from '../shared/chat';
 
 const activePrompts = new Set<BrowserWindow>();
 
 /** 主程序提示框使用同一套 HTML 元件,回覆僅接受該提示視窗。 */
-export function appPrompt(options: AppDialogOptions, preview?: import('../shared/chat').ChatImage): Promise<{ response: number }> {
+export function appPrompt(
+  { parent, ...options }: Omit<AppDialogOptions, 'preview'> & { parent?: BrowserWindow },
+  preview?: ChatImage,
+): Promise<{ response: number }> {
   return new Promise((resolve) => {
     const prompt = new BrowserWindow({
-      width: preview ? 640 : 480, height: preview ? 560 : 320, frame: false, resizable: false,
+      ...(parent ? { parent, modal: true } : {}),
+      width: preview ? 640 : 480, height: preview ? 560 : parent ? 380 : 320, frame: false, resizable: false,
       minimizable: false, maximizable: false, fullscreenable: false,
       alwaysOnTop: true, show: false,
       webPreferences: {
@@ -35,16 +40,17 @@ export function appPrompt(options: AppDialogOptions, preview?: import('../shared
       resolve({ response });
     });
     prompt.once('ready-to-show', () => { app.focus({ steal: true }); prompt.show(); prompt.focus(); });
-    // 縮圖只透過該視窗的 IPC 傳送，避免寫入 URL 或瀏覽紀錄。
-    if (preview) prompt.webContents.once('did-finish-load', () => {
-      if (!prompt.isDestroyed()) prompt.webContents.send('app-prompt-image', preview);
+    // 專案路徑與縮圖只送到提示視窗，不放進網址或開發伺服器紀錄。
+    prompt.webContents.once('did-finish-load', () => {
+      if (!prompt.isDestroyed()) prompt.webContents.send('app-prompt-content', options, preview);
     });
-    const query: Record<string, string> = { options: JSON.stringify(options) };
-    if (preview) query.preview = '1';
+    prompt.webContents.once('render-process-gone', () => {
+      if (!prompt.isDestroyed()) prompt.close();
+    });
     const dev = !app.isPackaged && process.env['ELECTRON_RENDERER_URL'];
     const loading = dev
-      ? prompt.loadURL(`${dev}/prompt.html?${new URLSearchParams(query)}`)
-      : prompt.loadFile(join(__dirname, '../renderer/prompt.html'), { query });
+      ? prompt.loadURL(`${dev}/prompt.html`)
+      : prompt.loadFile(join(__dirname, '../renderer/prompt.html'));
     void loading.catch((error) => {
       console.error('[prompt] load failed', error);
       if (!prompt.isDestroyed()) prompt.close();

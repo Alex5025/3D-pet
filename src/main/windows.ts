@@ -19,6 +19,9 @@ export function createWindows(deps: WindowsDeps) {
   let win: BrowserWindow | null = null;
 
   let settingsWin: BrowserWindow | null = null;
+  let guarded = false;
+  let confirmingClose = false;
+  let pendingExit: (() => void) | undefined;
   let pendingControl: 'overview' | 'sandbox' | undefined;
 
   let controlWin: BrowserWindow | null = null;
@@ -58,24 +61,31 @@ export function createWindows(deps: WindowsDeps) {
       }
     });
     const panel = settingsWin;
-    let guarded = false;
     panel.webContents.ipc.on('appearance-guard', (event, enabled: boolean) => {
       if (event.senderFrame === panel.webContents.mainFrame) guarded = enabled === true;
     });
     panel.webContents.ipc.on('settings-close-result', (event, approved: boolean) => {
-      if (event.senderFrame !== panel.webContents.mainFrame) return;
-      if (!approved) { pendingControl = undefined; return; }
+      if (event.senderFrame !== panel.webContents.mainFrame || !confirmingClose || panel !== settingsWin) return;
+      confirmingClose = false;
+      const exit = pendingExit;
+      pendingExit = undefined;
+      if (approved !== true) { pendingControl = undefined; return; }
       guarded = false;
-      panel.close();
+      if (exit) exit();
+      else panel.close();
     });
     panel.on('close', event => {
       if (!guarded || panel.webContents.isCrashed()) return;
       event.preventDefault();
+      if (confirmingClose) return;
+      confirmingClose = true;
       panel.webContents.send('confirm-settings-close');
       panel.focus();
     });
     panel.on('closed', () => {
       settingsWin = null;
+      guarded = confirmingClose = false;
+      pendingExit = undefined;
       const tab = pendingControl;
       pendingControl = undefined;
       if (tab && !scope.disposed) openControlPanel(tab);
@@ -84,6 +94,16 @@ export function createWindows(deps: WindowsDeps) {
     if (dev) settingsWin.loadURL(`${dev}/settings.html?tab=${tab}`);
     else settingsWin.loadFile(join(__dirname, '../renderer/settings.html'), { query: { tab } });
     app.focus({ steal: true });
+  }
+
+  function confirmExit(exit: () => void): void {
+    if (confirmingClose) return;
+    if (!guarded || !settingsWin || settingsWin.isDestroyed() || settingsWin.webContents.isCrashed()) {
+      exit();
+      return;
+    }
+    pendingExit = exit;
+    settingsWin.close();
   }
 
   /** 中控面板:多寵狀態總覽、指派任務(綁定/公用池)、佇列撤單、審批代答、沙盒設定分頁、系統操作。
@@ -182,6 +202,7 @@ export function createWindows(deps: WindowsDeps) {
     win = settingsWin = controlWin = null;
   });
   return {
+    confirmExit,
     get createOverlay() { return createOverlay; },
     get openControlPanel() { return openControlPanel; },
     get openSettings() { return openSettings; },

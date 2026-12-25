@@ -36,7 +36,7 @@ function snapshot(entries, quickTest = false) {
   const root = mkdtempSync(join(base, 'quality-'));
   try {
     for (const { path, oid } of entries) {
-      if (!/^(?:src\/.*\.(?:ts|mts|json)|scripts\/.*\.d\.mts|tsconfig\.json|electron\.vite\.config\.ts|package\.json)$/.test(path)) continue;
+      if (!/^(?:src\/.*\.(?:ts|mts|json)|scripts\/.*\.mts|tsconfig\.json|electron\.vite\.config\.ts|package\.json)$/.test(path)) continue;
       const file = join(root, path);
       mkdirSync(dirname(file), { recursive: true });
       writeFileSync(file, git('cat-file', 'blob', oid));

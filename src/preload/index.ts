@@ -1,3 +1,4 @@
+import type { AppDialogOptions } from '../renderer/appDialog';
 import type { PetProject } from '../shared/projects';
 import type { CharacterFileResult } from '../shared/character';
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
@@ -115,8 +116,8 @@ const api = {
   retryCharacterStorage: (): Promise<string> => ipcRenderer.invoke('character-storage-retry'),
   characterStorageStatus: (): Promise<string> => ipcRenderer.invoke('character-storage-status'),
   onCharacterStorageError: (callback: (message: string) => void) => ipcRenderer.on('character-storage-error', (_event, message: string) => callback(message)),
-  onPromptImage: (receive: (image: ChatImage) => void) =>
-    ipcRenderer.once('app-prompt-image', (_event, image: ChatImage) => receive(image)),
+  onPrompt: (receive: (options: Omit<AppDialogOptions, 'preview'>, image?: ChatImage) => void) =>
+    ipcRenderer.once('app-prompt-content', (_event, options, image) => receive(options, image)),
   respondToPrompt: (response: number): void => ipcRenderer.send('app-prompt-response', response),
   setInteractive: (value: boolean) => ipcRenderer.send('set-interactive', value),
   setInputMode: (value: boolean): Promise<void> => ipcRenderer.invoke('set-input-mode', value),
@@ -124,7 +125,7 @@ const api = {
     ipcRenderer.on('cursor', (_event, point) => callback(point)),
 
   getPetCollection: (): Promise<PetCollection> => ipcRenderer.invoke('get-pet-collection'),
-  roleSettings: (request: import('../shared/subagents').RoleRequest): Promise<import('../shared/subagents').RoleResult | null> =>
+  roleSettings: (request: import('../shared/subagents').RoleRequest): Promise<import('../shared/subagents').RoleResult | { canceled: true } | null> =>
     ipcRenderer.invoke('role-settings', request),
   createPet: (): Promise<PetProfile | null> => ipcRenderer.invoke('create-pet'),
   removePet: (petId: string): Promise<boolean> => ipcRenderer.invoke('remove-pet', petId),

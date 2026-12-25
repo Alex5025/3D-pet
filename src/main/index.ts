@@ -79,7 +79,7 @@ const tray: TrayService = createTray({
   get serializeCharacter() { return characters.serializeCharacter; },
   get createNewPet() { return characters.createNewPet; },
   get restartApp() { return lifecycle.restartApp; },
-  get shutdownSync() { return lifecycle.shutdownSync; },
+  get quitApp() { return lifecycle.quitApp; },
 });
 const chat: Chat = createChat({
   async confirmCapture(petId, image, provider, workspace) {
@@ -124,6 +124,7 @@ const drop: Drop = createDrop({
   get powerTier() { return power.powerTier; },
 });
 const lifecycle: Lifecycle = createLifecycle({
+  confirmExit: windows.confirmExit,
   stopBackground: () => {
     petHouse.dispose();
     for (const service of [ipcOverlay, ipcPets, ipcReferences, ipcChat, ipcSettings, ipcControl, ipcMenu, power, drop, motions, control, tray]) service.dispose();
@@ -243,7 +244,7 @@ const ipcControl: IpcControl = createIpcControl({
   get markLedgerRemoved() { return control.markLedgerRemoved; },
   get win() { return windows.win; },
   get restartApp() { return lifecycle.restartApp; },
-  get shutdownSync() { return lifecycle.shutdownSync; },
+  get quitApp() { return lifecycle.quitApp; },
 });
 const ipcMenu: IpcMenu = createIpcMenu({
   get win() { return windows.win; },

@@ -4,9 +4,7 @@ import { cliEnvironment, resolveCli } from '../cliEnvironment';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { t } from '../../shared/i18n';
 import { createInterface } from 'node:readline';
-import { readFileSync } from 'node:fs';
-import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { codexHome, globalConfig, read } from '../../../scripts/project-trust.mjs';
 import type { AgentEvent, AgentModelInfo, AgentPermission, AgentProvider } from './types';
 import { refFilesPrompt } from './types';
 import type { PetToolsHub } from './petToolsHub';
@@ -38,7 +36,7 @@ type NotificationHandler = (method: string, params: Record<string, unknown>) => 
  *  純唯讀、失敗即回 undefined —— 這只是 UI 標示用,拿不到不影響任何行為。 */
 function readCodexDefaultEffort(): string | undefined {
   try {
-    const text = readFileSync(join(homedir(), '.codex', 'config.toml'), 'utf8');
+    const text = read(globalConfig());
     return /^\s*model_reasoning_effort\s*=\s*["']([^"']+)["']/m.exec(text)?.[1];
   } catch {
     return undefined;
@@ -112,7 +110,7 @@ export function createCodexProvider(hub: PetToolsHub | null = null, launch: () =
     if (disposed) throw Error('CODEX_CLOSED');
     if (child && initialized) return initialized;
     const [executable, args] = launch();
-    const proc = spawn(executable, [...args, 'app-server'], { ...cliProcessOptions, env: cliEnvironment(), stdio: ['pipe', 'pipe', 'pipe'] });
+    const proc = spawn(executable, [...args, 'app-server'], { ...cliProcessOptions, env: { ...cliEnvironment(), CODEX_HOME: codexHome() }, stdio: ['pipe', 'pipe', 'pipe'] });
     child = proc;
     proc.stderr?.on('data', () => undefined); // stderr 只有啟動雜訊,壓掉避免洗終端機
     proc.on('error', () => {

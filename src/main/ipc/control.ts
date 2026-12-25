@@ -1,4 +1,4 @@
-import { BrowserWindow, app } from 'electron';
+import { BrowserWindow } from 'electron';
 import type { ChatSendResult, ControlStatusSnapshot, ControlTaskRecord } from '../../shared/chat';
 import { t } from '../../shared/i18n';
 import { normalizeWorkspacePath } from '../../shared/petGroups';
@@ -18,7 +18,7 @@ export interface IpcControlDeps {
   readonly markLedgerRemoved: (taskId: string) => void;
   readonly win: BrowserWindow | null;
   readonly restartApp: () => void;
-  readonly shutdownSync: () => void;
+  readonly quitApp: () => void;
 }
 
 /** ipc/control 的狀態與資源由此實例管理；建立時不註冊 IPC 或啟動背景工作。 */
@@ -115,9 +115,7 @@ export function createIpcControl(deps: IpcControlDeps) {
     scope.ipc.on('system-quit', (event) => {
       const fromOurWindow = event.sender === deps.win?.webContents || event.sender === deps.controlWin?.webContents;
       if (!fromOurWindow) return;
-      // app.exit 不觸發 before-quit,清理要自己做(同 Tray 結束;已知坑,見 DEVLOG §22)
-      deps.shutdownSync();
-      app.exit(0);
+      deps.quitApp();
     });
   }
   return {

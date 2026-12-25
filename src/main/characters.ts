@@ -385,7 +385,7 @@ export function createCharacters(deps: CharactersDeps) {
   }
 
   // 拖放與系統匣的路徑留在主程序。先讓設定面板處理草稿，再取得角色寫入鎖。
-  async function confirmModelChange(petId: string): Promise<boolean> {
+  async function confirmSettingsDraft(petId: string): Promise<boolean> {
     const panel = deps.settingsWin;
     if (!panel || panel.isDestroyed()) return true;
     panel.show();
@@ -411,7 +411,7 @@ export function createCharacters(deps: CharactersDeps) {
   }
 
   async function pushVrm(petId: string, path: string): Promise<void> {
-    if (await confirmModelChange(petId)) await replaceModel(petId, path);
+    if (await confirmSettingsDraft(petId)) await replaceModel(petId, path);
   }
 
   async function replaceModel(petId: string, path: string): Promise<void> {
@@ -445,7 +445,7 @@ export function createCharacters(deps: CharactersDeps) {
   }
 
   async function chooseVrm(petId: string, parent?: BrowserWindow): Promise<void> {
-    if (!parent && !await confirmModelChange(petId)) return;
+    if (!parent && !await confirmSettingsDraft(petId)) return;
     app.focus({ steal: true });
     const options: Electron.OpenDialogOptions = {
       defaultPath: deps.modelsDir(),
@@ -476,6 +476,7 @@ export function createCharacters(deps: CharactersDeps) {
       : await dialog.showOpenDialog(options);
     const path = result.filePaths[0];
     if (result.canceled || !path) return profile.workspacePath ?? null;
+    if (!parent && !await confirmSettingsDraft(petId)) return profile.workspacePath ?? null;
     await serializeCharacter(async () => {
       try {
         const canonical = realpathSync.native(path);

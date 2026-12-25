@@ -358,6 +358,16 @@ try {
   assert.deepEqual(calls.pop(), ['fox', undefined]);
   const sender = { senderFrame: first.webContents.mainFrame };
   first.webContents.ipc.emit('appearance-guard', sender, true);
+  let exits = 0;
+  windows.confirmExit(() => exits++);
+  windows.confirmExit(() => exits++);
+  assert.equal(first.sent.filter(([name]) => name === 'confirm-settings-close').length, 1);
+  first.webContents.ipc.emit('settings-close-result', sender, false);
+  assert.equal(exits, 0);
+  windows.confirmExit(() => exits++);
+  first.webContents.ipc.emit('settings-close-result', sender, true);
+  assert.equal(exits, 1);
+  first.webContents.ipc.emit('appearance-guard', sender, true);
   windows.openControlPanel();
   assert.equal(first.isDestroyed(), false);
   assert.equal(windows.controlWin, null);

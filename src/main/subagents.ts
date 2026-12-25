@@ -1,51 +1,27 @@
-import { createHash, randomUUID } from 'node:crypto';
-import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
+import { catalog, commitRoles, projectChanges, projectSnapshot } from '../../scripts/project-roles.mjs';
+import { checkedDirectory, codexHome, projectTrust, read } from '../../scripts/project-trust.mjs';
 import { parse, stringify } from 'smol-toml';
-import type { Role, RoleRequest, RoleResult, Selection } from '../shared/subagents';
+import type { RoleRequest, RoleResult, Selection } from '../shared/subagents';
 
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');
 const empty = (): Selection => ({ enabled: false, rules: {} });
-const validName = (name: string) => /^[a-zA-Z0-9_-]{1,100}$/.test(name) &&
-  !/^(default|worker|explorer|enabled|max_threads|max_concurrent_threads_per_session|interrupt_message|default_subagent_.*|__proto__|constructor|prototype)$/.test(name);
 
 function directory(root: string, workspace: string) {
   const base = join(root, 'pet-workspaces');
   const dir = join(base, hash(workspace));
-  for (const path of [base, dir]) {
-    if (existsSync(path) && !lstatSync(path).isDirectory()) throw Error('INVALID_DIRECTORY');
-  }
-  return dir;
+  checkedDirectory(base);
+  return checkedDirectory(dir);
 }
 
-function catalog(workspace: string) {
-  const roles = new Map<string, Role & { path: string }>();
-  function scan(dir: string, project: boolean) {
-    if (!existsSync(dir) || !lstatSync(dir).isDirectory()) return;
-    for (const item of readdirSync(dir, { withFileTypes: true })) {
-      const path = join(dir, item.name);
-      if (item.isDirectory()) { scan(path, project); continue; }
-      if (!item.isFile() || !item.name.endsWith('.toml')) continue;
-      try {
-        const { name, description, developer_instructions: instructions } = parse(readFileSync(path, 'utf8'));
-        if (typeof name === 'string' && validName(name) && typeof description === 'string'
-          && typeof instructions === 'string' && description.trim() && instructions.trim()) {
-          roles.set(name, { name, description, path, project });
-        }
-      } catch { /* 無法解析的定義不提供選擇。 */ }
-    }
-  }
-  scan(join(process.env.CODEX_HOME || join(homedir(), '.codex'), 'agents'), false);
-  const local = join(workspace, '.codex');
-  if (existsSync(local) && lstatSync(local).isDirectory()) scan(join(local, 'agents'), true);
-  return roles;
-}
-
-function render(selection: Selection, available: ReturnType<typeof catalog>) {
+function render(selection: Selection, available: ReturnType<typeof catalog>, workspace: string) {
   if (typeof selection.enabled !== 'boolean' || !selection.rules || Array.isArray(selection.rules)
     || typeof selection.rules !== 'object') throw Error('INVALID_SELECTION');
   const agents: Record<string, boolean | { config_file: string }> = { enabled: selection.enabled };
+  const projectAgents: typeof agents = { enabled: selection.enabled };
   const lines = ['# 桌寵子代理委派規則', ''];
   let index = 1;
   if (selection.enabled) {
@@ -53,39 +29,19 @@ function render(selection: Selection, available: ReturnType<typeof catalog>) {
       const role = available.get(name);
       if (!role || typeof condition !== 'string' || !condition.trim() || condition.length > 4000) throw Error('INVALID_ROLE');
       agents[name] = { config_file: role.path };
+      const base = role.project ? join(workspace, '.codex') : codexHome();
+      const path = relative(base, role.path).split(sep).join('/');
+      projectAgents[name] = { config_file: role.project ? path : '~/.codex/' + path };
       lines.push(index++ + '. ' + condition.trim().replace(/[。.]$/, '') + '。符合此條件的任務一律交由 `' + name + '` 處理。');
     }
     for (const rule of ['主代理負責回應需求、轉交必要資料、補問及彙整結果。', '主代理不得自行執行已指定由子代理負責的操作。',
       '自訂子代理僅限使用上述清單內的角色。', '子代理執行失敗時如實回報，避免重複操作。']) lines.push(index++ + '. ' + rule);
   } else lines.push('1. 禁止使用任何子代理。');
   const rules = selection.enabled ? selection.rules : {};
-  return { config: '# vrm-pet ' + JSON.stringify(rules) + '\n' + stringify({ agents }), prompt: lines.join('\n') + '\n' };
-}
-
-function read(path: string) {
-  if (!existsSync(path)) return '';
-  if (!lstatSync(path).isFile()) throw Error('INVALID_FILE');
-  return readFileSync(path, 'utf8');
-}
-
-function replace(path: string, value: string) {
-  const tmp = path + '.' + randomUUID();
-  writeFileSync(tmp, value, { flag: 'wx', mode: 0o600 });
-  try { renameSync(tmp, path); } finally { if (existsSync(tmp)) unlinkSync(tmp); }
-}
-
-// 設定為主檔，最後提交。對話從主檔重新產生指示，不執行外部 Markdown。
-function commit(dir: string, files: ReturnType<typeof render>) {
-  mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const md = join(dir, 'AGENTS.md');
-  const previous = read(md);
-  replace(md, files.prompt);
-  try { replace(join(dir, 'config.toml'), files.config); }
-  catch (error) {
-    if (previous) replace(md, previous);
-    else unlinkSync(md);
-    throw error;
-  }
+  return {
+    config: '# vrm-pet ' + JSON.stringify(rules) + '\n' + stringify({ agents }),
+    projectConfig: stringify({ agents: projectAgents }), prompt: lines.join('\n') + '\n',
+  };
 }
 
 function decode(config: string): Selection {
@@ -98,30 +54,42 @@ function decode(config: string): Selection {
 export function initializeRoles(root: string, workspace: string) {
   const dir = directory(root, workspace);
   if (existsSync(dir)) throw Error('WORKSPACE_EXISTS');
-  commit(dir, render(empty(), new Map()));
+  const files = render(empty(), new Map(), workspace);
+  commitRoles(dir, workspace, files, projectChanges(projectSnapshot(workspace), files.prompt, files.projectConfig));
 }
 
-export function roleSettings(root: string, request: RoleRequest): RoleResult {
+export async function roleSettings(
+  root: string, request: RoleRequest, approve?: (change: string, remove: boolean) => Promise<boolean> | boolean,
+): Promise<RoleResult> {
   const dir = directory(root, request.workspace);
   const available = catalog(request.workspace);
   const roles = [...available.values()].map(({ name, description, project }) => ({ name, description, project }));
-  const version = (config: string) => hash(config + JSON.stringify([...available.values()]));
+  const snapshot = projectSnapshot(request.workspace);
+  const version = (config: string, state: typeof snapshot) => hash(JSON.stringify([config, [...available.values()], state]));
   const current = read(join(dir, 'config.toml'));
-  const revision = version(current);
+  const revision = version(current, snapshot);
   if (request.action === 'read') return { roles, selection: decode(current), revision, preview: '', managed: !!current };
   if (revision !== request.revision || !request.selection) throw Error('STALE');
-  const files = render(request.selection, available);
+  const files = render(request.selection, available, request.workspace);
+  const changes = projectChanges(snapshot, files.prompt, files.projectConfig);
   const save = request.action === 'save';
-  if (save) commit(dir, files);
-  return { roles, selection: decode(files.config), revision: save ? version(files.config) : revision,
-    preview: 'config.toml\n\n' + files.config + '\nAGENTS.md\n\n' + files.prompt, managed: save || !!current };
+  const trust = projectTrust(request.selection.enabled ? 'add' : 'remove', request.workspace);
+  if (save) {
+    if (trust && await approve?.(trust.preview, trust.remove) !== true) throw Error('CANCELLED');
+    if (read(join(directory(root, request.workspace), 'config.toml')) !== current ||
+      !isDeepStrictEqual(projectSnapshot(request.workspace), snapshot) ||
+      (trust && !isDeepStrictEqual(catalog(request.workspace), available))) throw Error('STALE');
+    commitRoles(dir, request.workspace, files, changes, trust);
+  }
+  return { roles, selection: decode(files.config), revision: save ? version(files.config, projectSnapshot(request.workspace)) : revision,
+    preview: (trust?.preview ?? '') + '.codex/config.toml\n\n' + files.projectConfig + '\nAGENTS.md\n\n' + files.prompt, managed: save || !!current };
 }
 
 export function roleContext(root: string, workspace: string) {
   const config = read(join(directory(root, workspace), 'config.toml'));
   if (!config) return undefined;
   const selection = decode(config);
-  const files = render(selection, selection.enabled ? catalog(workspace) : new Map());
+  const files = render(selection, selection.enabled ? catalog(workspace) : new Map(), workspace);
   const agents = parse(config).agents;
   if (JSON.stringify(agents) !== JSON.stringify(parse(files.config).agents)) throw Error('ROLE_SOURCE_CHANGED');
   return { agents, prompt: files.prompt };
