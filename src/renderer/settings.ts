@@ -86,7 +86,8 @@ function changes(): AppearanceChange | null {
 }
 
 let guarded = false;
-function guardDraft(dirty: boolean): void {
+function guardDraft(): void {
+  const dirty = rolePanel.dirty() || !!changes();
   if (guarded === dirty) return;
   guarded = dirty;
   window.pet.guardAppearance(dirty);
@@ -94,7 +95,7 @@ function guardDraft(dirty: boolean): void {
 
 function refreshPreview(): void {
   const dirty = !!changes();
-  guardDraft(dirty);
+  guardDraft();
   el('draft-actions').hidden = !dirty;
   el('draft-message').textContent = t(failed ? 'settings.applyFailed' : 'settings.draft');
   (el('apply-appearance') as HTMLButtonElement).disabled = !!candidate && !candidate.ready;
@@ -138,9 +139,10 @@ async function applyDraft(): Promise<boolean> {
 
 async function confirmDraft(): Promise<boolean> {
   if (saving || confirming) return false;
-  if (!changes()) return true;
   confirming = true;
   try {
+    if (!await rolePanel.confirmLeave()) return false;
+    if (!changes()) return true;
     const choice = await appDialog({ message: t('settings.confirmDraft'),
       buttons: [t('quit.cancel'), t('settings.discardDraft'), t('settings.applyContinue')], cancelId: 0 });
     if (choice === 2) return await applyDraft();
@@ -151,7 +153,16 @@ async function confirmDraft(): Promise<boolean> {
 
 el('apply-appearance').addEventListener('click', () => void applyDraft());
 el('cancel-appearance').addEventListener('click', discard);
+rolePanel.onDraftChange(guardDraft);
 window.pet.onSettingsClose(confirmDraft);
+// Electron 的 window.close() 會略過原生視窗的 close 事件。僅在設定頁攔截這個入口。
+const closeSettings = window.close.bind(window);
+window.close = () => {
+  if (!guarded) return closeSettings();
+  void confirmDraft().then(approved => {
+    if (approved && !guarded) closeSettings();
+  });
+};
 
 window.pet.onModelRequest(async id => id !== selectedPetId || await confirmDraft());
 
@@ -160,12 +171,13 @@ function selectedProfile(): PetProfile | null {
 }
 
 /* ---------- 分頁 ---------- */
-function activateTab(name: string): void {
+async function activateTab(name: string): Promise<void> {
   if (name === 'subagents') {
     name = 'project';
     rolePanel.expand();
   }
   if (!document.getElementById(`tab-${name}`)) return;
+  if (name !== 'project' && el('tab-project').classList.contains('active') && !await rolePanel.confirmLeave()) return;
   document.querySelectorAll('#tabs button').forEach((button) => {
     button.classList.toggle('active', (button as HTMLButtonElement).dataset['tab'] === name);
   });
@@ -303,7 +315,8 @@ function renderWorkSettings(): void {
   (el('agent-kind') as HTMLSelectElement).value = profile?.agent?.kind ?? 'codex';
   (el('agent-permission') as HTMLSelectElement).value = profile?.agent?.permission ?? 'readonly';
   syncPermissionOptions();
-  void renderAgentModelOptions(profile?.agent?.model ?? '', profile?.agent?.effort ?? '');
+  // 開啟設定或管理子代理僅使用快取，不啟動模型服務。
+  void renderAgentModelOptions(profile?.agent?.model ?? '', profile?.agent?.effort ?? '', false);
   input('agent-session-id').value = profile?.agent?.sessionId ?? '';
   el('pet-enabled-toggle').textContent = profile?.enabled !== false
     ? t('settings.rest')
@@ -446,7 +459,9 @@ function rebuildEffortOptions(keep: string): void {
 }
 
 /** 抓清單填模型下拉;清單還沒到手前先放目前值,避免面板空白。 */
-async function renderAgentModelOptions(keepModel: string, keepEffort: string): Promise<void> {
+let modelRequest = 0;
+async function renderAgentModelOptions(keepModel: string, keepEffort: string, fetchList = true): Promise<void> {
+  const request = ++modelRequest;
   const kind = selectedKind();
   const modelSelect = el('agent-model') as HTMLSelectElement;
   const fill = (list: AgentModelInfo[]): void => {
@@ -460,10 +475,14 @@ async function renderAgentModelOptions(keepModel: string, keepEffort: string): P
     rebuildEffortOptions(keepEffort);
   };
   fill(modelLists[kind] ?? []);
+  if (!fetchList) {
+    document.getElementById('agent-model-feedback')?.remove();
+    return;
+  }
   {
     const { list, status, code } = await window.pet.getAgentModelResult(kind);
     if (list.length) modelLists[kind] = list;
-    if (selectedKind() !== kind) return; // 等待期間使用者換了家
+    if (request !== modelRequest || selectedKind() !== kind || modelSelect.value !== keepModel) return;
     let feedback = document.getElementById('agent-model-feedback');
     if (!feedback) {
       feedback = document.createElement('small');
@@ -498,10 +517,20 @@ async function submitAgentBinding(): Promise<void> {
 }
 
 el('agent-kind').addEventListener('change', async () => {
+  const kind = selectedKind();
+  const previous = selectedProfile()?.agent?.kind ?? 'codex';
+  const select = el('agent-kind') as HTMLSelectElement;
+  select.value = previous;
+  if (kind === previous || !await rolePanel.confirmLeave()) return;
+  select.value = kind;
   // 換家:舊模型名對新家無效,模型/力度歸回預設再送出
   syncPermissionOptions();
   await renderAgentModelOptions('', '');
   await submitAgentBinding();
+});
+el('agent-model').addEventListener('focus', () => {
+  void renderAgentModelOptions((el('agent-model') as HTMLSelectElement).value,
+    (el('agent-effort') as HTMLSelectElement).value);
 });
 el('agent-model').addEventListener('change', () => {
   rebuildEffortOptions((el('agent-effort') as HTMLSelectElement).value);
@@ -538,8 +567,12 @@ el('pet-enabled-toggle').addEventListener('click', async () => {
 el('project-select').addEventListener('change', async () => {
   const profile = selectedProfile();
   if (!profile) return;
+  const select = el('project-select') as HTMLSelectElement;
+  const next = select.value;
+  select.value = profile.workspacePath ?? '';
+  if (next === profile.workspacePath || !await rolePanel.confirmLeave()) return;
   await savePersona();
-  await window.pet.selectProject(profile.id, (el('project-select') as HTMLSelectElement).value);
+  await window.pet.selectProject(profile.id, next);
 });
 
 el('open-workspace').addEventListener('click', async () => {
@@ -559,7 +592,7 @@ el('open-workspace').addEventListener('click', async () => {
 
 el('change-workspace').addEventListener('click', async () => {
   const profile = selectedProfile();
-  if (!profile) return;
+  if (!profile || !await rolePanel.confirmLeave()) return;
   const button = el('change-workspace') as HTMLButtonElement;
   button.disabled = true;
   try {
@@ -821,7 +854,7 @@ window.pet.onState((petId, state) => {
 /** render 以 rAF 合併:滑桿 input 與 pad pointermove 每發都叫,一幀最多重繪一次面板。 */
 let renderQueued = false;
 function render(): void {
-  guardDraft(!!changes());
+  guardDraft();
   if (renderQueued) return;
   renderQueued = true;
   requestAnimationFrame(() => {

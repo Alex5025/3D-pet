@@ -12,7 +12,7 @@
 }
 .app-dialog::backdrop { background: rgba(0, 0, 0, 0.35); }
 .app-dialog h2 { margin: 0; font-size: 16px; line-height: 1.5; overflow-wrap: anywhere; }
-.app-dialog p { margin: 12px 0 0; color: var(--text-2); white-space: pre-wrap; }
+.app-dialog p { margin: 12px 0 0; color: var(--text-2); white-space: pre-wrap; overflow-wrap: anywhere; }
 .app-dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px; flex-wrap: wrap; }
 .app-dialog-actions button {
   min-width: 80px; padding: 8px 16px; border-radius: var(--r-md);

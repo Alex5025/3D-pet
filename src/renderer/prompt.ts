@@ -1,15 +1,16 @@
-import { appDialog, type AppDialogOptions } from './appDialog';
-const options = JSON.parse(new URLSearchParams(location.search).get('options')!) as AppDialogOptions;
-async function showPrompt(): Promise<void> {
-  if (new URLSearchParams(location.search).has('preview')) {
-    const image = new Image();
-    image.className = 'screen-confirmation';
-    image.src = await new Promise<string>(resolve => {
-      window.pet.onPromptImage(value => resolve(`data:${value.mimeType};base64,${value.data}`));
-    });
-    await image.decode();
-    options.preview = image;
+import { appDialog } from './appDialog';
+
+window.pet.onPrompt(async (options, preview) => {
+  try {
+    let image: HTMLImageElement | undefined;
+    if (preview) {
+      image = new Image();
+      image.className = 'screen-confirmation';
+      image.src = `data:${preview.mimeType};base64,${preview.data}`;
+      await image.decode();
+    }
+    window.pet.respondToPrompt(await appDialog({ ...options, preview: image }));
+  } catch {
+    window.pet.respondToPrompt(options.cancelId);
   }
-  window.pet.respondToPrompt(await appDialog(options));
-}
-void showPrompt().catch(() => window.pet.respondToPrompt(options.cancelId));
+});

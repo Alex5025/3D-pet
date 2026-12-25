@@ -11,6 +11,8 @@ const require = createRequire(import.meta.url);
 
 const root = realpathSync.native(mkdtempSync(join(testRoot, 'storage-startup-')));
 const legacy = join(root, 'runtime-data');
+const home = join(root, 'home');
+mkdirSync(home);
 const shared = join(root, 'shared/characters.yaml');
 mkdirSync(join(legacy, 'transcripts'), { recursive: true }); mkdirSync(join(root, 'shared'));
 const model = resolve('models/AvatarSample_A.vrm');
@@ -49,7 +51,7 @@ async function launch(args = []) {
   let port;
   let errors = '';
   child = spawn(require('electron'), ['.', '--remote-debugging-port=0', ...args], {
-    cwd: process.cwd(), env: { ...testEnvironment(), ELECTRON_RENDERER_URL: devServer?.resolvedUrls.local[0].replace(/\/$/, ''), CODEX_HOME: join(root, 'codex'), VRM_PET_DATA_DIR: root, VRM_PET_SHARED_CHARACTERS: shared, VRM_PET_AGENT_MOCK: '1' }, stdio: ['ignore', 'pipe', 'pipe'],
+    cwd: process.cwd(), env: { ...testEnvironment(), ELECTRON_RENDERER_URL: devServer?.resolvedUrls.local[0].replace(/\/$/, ''), HOME: home, USERPROFILE: home, CODEX_HOME: join(home, '.codex'), VRM_PET_DATA_DIR: root, VRM_PET_SHARED_CHARACTERS: shared, VRM_PET_AGENT_MOCK: '1' }, stdio: ['ignore', 'pipe', 'pipe'],
   });
   child.stderr.on('data', chunk => { errors += chunk; port ??= /DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)/.exec(errors)?.[1]; });
   child.stdout.on('data', chunk => { errors += chunk; });
@@ -97,15 +99,18 @@ async function connectPage(connection, deadline) {
   return evaluate;
 }
 async function verifyRoles(overlay) {
-  const dir = join(root, 'codex', 'agents');
+  const dir = join(home, '.codex', 'agents');
   mkdirSync(dir, { recursive: true });
+  const config = join(home, '.codex', 'config.toml');
+  const original = '# preserve\n';
+  writeFileSync(config, original);
   for (const role of ['alpha', 'beta']) {
     writeFileSync(join(dir, role + '.toml'), `name = "${role}"
 description = "Test"
 developer_instructions = "Test"`);
   }
   await overlay('window.pet.openSettings("subagents", "storage-test")');
-  const deadline = Date.now() + 10000;
+  const deadline = Date.now() + 25000;
   let target;
   while (!target && Date.now() < deadline) {
     const targets = await (await fetch(`http://127.0.0.1:${debugPort}/json`)).json();
@@ -130,16 +135,98 @@ developer_instructions = "Test"`);
     await wait('!document.querySelector("#roles pre").hidden');
     const files = await page('document.querySelector("#roles pre").textContent');
     assert.match(files, /agents.alpha/);
+    assert.match(files, /~\/\.codex\/agents\/alpha.toml/);
+    assert.equal(existsSync(join(root, 'AGENTS.md')), false);
+    assert.equal(existsSync(join(root, '.codex', 'config.toml')), false);
     assert.doesNotMatch(files, /beta/);
+    const confirmTrust = async (sign, accept) => {
+      let prompt;
+      while (!prompt) {
+        const targets = await (await fetch(`http://127.0.0.1:${debugPort}/json`)).json();
+        prompt = targets.find(t => /prompt\.html/.test(t.url));
+        if (Date.now() > deadline) throw Error('未出現信任確認視窗');
+        if (!prompt) await sleep(60);
+      }
+      assert.equal(new URL(prompt.url).search, '', '路徑等敏感內容不可帶入網址');
+      const connection = new WebSocket(prompt.webSocketDebuggerUrl);
+      try {
+        const dialog = await connectPage(connection, deadline);
+        while (!await dialog('!!document.querySelector("dialog.app-dialog[open]")')) {
+          if (Date.now() > deadline) throw Error('信任對話框未顯示');
+          await sleep(60);
+        }
+        const detail = await dialog('document.querySelector("dialog p").textContent');
+        assert.ok(detail.includes('~/.codex/config.toml') && detail.includes(root));
+        assert.ok(detail.includes(sign + ' trust_level = "trusted"'));
+        assert.ok(await dialog('document.activeElement.matches("button.cancel")'));
+        assert.ok(await dialog('document.querySelector("dialog").scrollWidth <= document.querySelector("dialog").clientWidth'));
+        // 在主程序收到回覆後提示視窗立即關閉，排程點擊以先送出 CDP 回覆。
+        await dialog(`void setTimeout(() => document.querySelector("dialog button.${accept ? 'primary' : 'cancel'}").click(), 20)`);
+        await wait('!document.querySelector("#roles fieldset").disabled');
+      } finally { connection.close(); }
+    };
+    const decide = async (choice, trust = false) => {
+      await wait('document.querySelectorAll("dialog.app-dialog[open] button").length === 3');
+      await page(`document.querySelectorAll("dialog.app-dialog[open] button")[${choice}].click()`);
+      if (trust) await confirmTrust('+', true);
+      await wait('!document.querySelector("dialog[open]") && !document.querySelector("#roles fieldset").disabled');
+    };
+    const leave = () => page('document.querySelector("[data-tab=light]").click()');
+    const back = () => page('document.querySelector("[data-tab=project]").click()');
+    await overlay('window.pet.openControlPanel()');
+    await decide(0);
+    await page('window.close()');
+    await decide(0);
+    assert.equal(await page('document.querySelector("#roles-list textarea").value'), 'Test rule');
+    await overlay('window.pet.systemQuit()');
+    await decide(0);
+    assert.equal(existsSync(join(root, 'AGENTS.md')), false);
+    const edit = value => page(`document.querySelector("#roles-list textarea").value = ${JSON.stringify(value)}; document.querySelector("#roles-list textarea").dispatchEvent(new Event("input"))`);
+    await edit('');
+    await leave();
+    await decide(2);
+    assert.ok(await page('document.querySelector("#tab-project").classList.contains("active")'));
+    assert.equal(existsSync(join(root, 'AGENTS.md')), false);
+    await edit('Test rule');
     await page('document.querySelector("#roles-save").click()');
-    await wait('!document.querySelector("#roles fieldset").disabled');
+    await confirmTrust('+', false);
+    assert.equal(readFileSync(config, 'utf8'), original);
+    assert.equal(existsSync(join(root, 'AGENTS.md')), false);
+    assert.equal(await page('document.querySelector("#roles-list textarea").value'), 'Test rule');
+    await leave();
+    await decide(2, true);
+    assert.match(readFileSync(config, 'utf8'), /trust_level = "trusted"/);
+    await wait('!!document.querySelector("#tab-light.active")');
+    await back();
     const read = await page(`window.pet.roleSettings({ action: 'read', id: 'storage-test', workspace: ${JSON.stringify(root)} })`);
+    assert.match(readFileSync(join(root, 'AGENTS.md'), 'utf8'), /Test rule/);
+    assert.match(readFileSync(join(root, '.codex', 'config.toml'), 'utf8'), /agents.alpha/);
     assert.deepEqual(read.selection, { enabled: true, rules: { alpha: 'Test rule' } });
+    await edit('Unapplied');
+    await page('document.querySelector("#roles summary").click()');
+    await decide(0);
+    assert.ok(await page('document.querySelector("#roles").open'));
+    await leave();
+    await decide(1);
+    await back();
+    assert.equal(await page('document.querySelector("#roles-list textarea").value'), 'Test rule');
+    await page('document.querySelector("#roles-on").click(); document.querySelector("#roles-on").click()');
+    await leave();
+    await wait('!!document.querySelector("#tab-light.active")');
+    await back();
     await page('document.querySelector("#roles-none").click(); document.querySelector("#roles-save").click()');
     await wait('!document.querySelector("#roles fieldset").disabled');
     const cleared = await page(`window.pet.roleSettings({ action: 'read', id: 'storage-test', workspace: ${JSON.stringify(root)} })`);
     assert.deepEqual(cleared.selection.rules, {});
-    console.log('通過：設定頁子代理勾選、預覽、套用與移除');
+    await page('document.querySelector("#roles-on").click(); document.querySelector("#roles-save").click()');
+    await confirmTrust('-', false);
+    assert.match(readFileSync(config, 'utf8'), /trust_level = "trusted"/);
+    assert.match(readFileSync(join(root, '.codex', 'config.toml'), 'utf8'), /enabled = true/);
+    await page('document.querySelector("#roles-save").click()');
+    await confirmTrust('-', true);
+    assert.equal(readFileSync(config, 'utf8').trim(), original.trim());
+    assert.match(readFileSync(join(root, '.codex', 'config.toml'), 'utf8'), /enabled = false/);
+    console.log('通過：自訂信任視窗、取消保留草稿、新增與移除信任、關窗提醒、套用失敗留頁、捨棄與還原');
   } finally { connection.close(); }
 }
 

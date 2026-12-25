@@ -1,6 +1,7 @@
 import type { PetProfile } from '../preload';
 import type { RoleResult, RoleRequest, Selection } from '../shared/subagents';
 import { t } from '../shared/i18n';
+import { appDialog } from './appDialog';
 
 const panel = document.querySelector<HTMLDetailsElement>('#roles')!;
 const field = panel.querySelector('fieldset')!;
@@ -13,10 +14,39 @@ let target: Pick<RoleRequest, 'id' | 'workspace'> | undefined;
 let saved: RoleResult | undefined;
 let draft: Selection;
 let sequence = 0;
+let confirming = false;
+let notify = () => {};
+const reload = panel.querySelector<HTMLButtonElement>('#roles-reload')!;
+
+function dirty(): boolean {
+  if (!saved) return false;
+  const original = saved.selection;
+  if (draft.enabled !== original.enabled) return true;
+  return draft.enabled && (Object.keys(draft.rules).length !== Object.keys(original.rules).length ||
+    Object.entries(draft.rules).some(([name, rule]) => original.rules[name] !== rule));
+}
+
+async function confirmLeave(): Promise<boolean> {
+  if (confirming || (saved && field.disabled)) return false;
+  if (!dirty()) return true;
+  confirming = true;
+  const current = sequence;
+  try {
+    const choice = await appDialog({
+      message: t('roles.confirmDraft'),
+      buttons: [t('quit.cancel'), t('settings.discardDraft'), t('settings.applyContinue')], cancelId: 0,
+    });
+    if (current !== sequence) return false;
+    if (choice === 2) return await request('save');
+    if (choice === 1) restore();
+    return choice === 1;
+  } finally { confirming = false; }
+}
 
 function changed() {
   preview.hidden = true;
-  status.textContent = '';
+  status.textContent = dirty() ? t('roles.draft') : '';
+  notify();
   panel.querySelector('output')!.textContent = Object.keys(draft.rules).length + ' / ' + saved!.roles.length;
 }
 
@@ -72,23 +102,29 @@ function restore() {
   if (!saved.managed) status.textContent = t('roles.unmanaged');
 }
 
-async function request(action: RoleRequest['action']) {
-  if (!target) return;
+async function request(action: RoleRequest['action']): Promise<boolean> {
+  if (!target) return false;
   const token = ++sequence;
-  field.disabled = true;
+  reload.disabled = field.disabled = true;
   const result = await window.pet.roleSettings({ ...target, action, revision: saved?.revision, selection: action === 'read' ? undefined : draft }).catch(() => null);
-  if (token !== sequence) return;
+  if (token !== sequence) return false;
+  reload.disabled = false;
   field.disabled = !result && !saved;
-  if (!result) { status.textContent = t('roles.error'); return; }
+  if (!result) { status.textContent = t('roles.error'); return false; }
+  if ('canceled' in result) {
+    status.textContent = dirty() ? t('roles.draft') : '';
+    return false;
+  }
   if (action === 'preview') {
     preview.textContent = result.preview;
     preview.hidden = false;
     preview.scrollIntoView({ block: 'nearest' });
-    return;
+    return true;
   }
   saved = result;
   restore();
   if (action === 'save') status.textContent = t('roles.saved');
+  return true;
 }
 
 enabled.onchange = () => { draft.enabled = enabled.checked; draw(); };
@@ -106,8 +142,18 @@ panel.querySelector('fieldset')!.onclick = event => {
     case 'roles-preview': void request('preview'); break;
   }
 };
-panel.querySelector<HTMLButtonElement>('#roles-reload')!.onclick = () => void request('read');
+reload.onclick = async () => {
+  if (await confirmLeave()) await request('read');
+};
+panel.querySelector('summary')!.addEventListener('click', async event => {
+  if (!panel.open || !dirty()) return;
+  event.preventDefault();
+  if (await confirmLeave()) panel.open = false;
+});
 export const rolePanel = {
+  dirty,
+  confirmLeave,
+  onDraftChange(callback: () => void) { notify = callback; },
   expand() { panel.open = true; },
   bind(profile: PetProfile | null) {
     const workspace = profile?.workspacePath;
@@ -116,6 +162,7 @@ export const rolePanel = {
     sequence++;
     target = !panel.hidden && profile && workspace ? { id: profile.id, workspace } : undefined;
     saved = undefined;
+    notify();
     list.replaceChildren();
     enabled.checked = false;
     panel.querySelector('section')!.hidden = true;

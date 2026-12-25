@@ -67,13 +67,34 @@ export function createIpcSettings(deps: IpcSettingsDeps) {
   const modelListCache = new Map<string, { at: number; list: unknown[]; }>();
   async function start() {
     if (!scope.start()) return;
-    scope.ipc.handle('role-settings', (event, input: RoleRequest) => {
-      if (!deps.settingsWin || event.sender !== deps.settingsWin.webContents ||
-        event.senderFrame !== event.sender.mainFrame || typeof input?.id !== 'string') return null;
+    let trustPending = false;
+    scope.ipc.handle('role-settings', async (event, input: RoleRequest) => {
+      const parent = deps.settingsWin;
+      const frame = event.senderFrame;
+      if (!parent || !allowed(event, parent) || typeof input?.id !== 'string' ||
+        (input.action === 'save' && trustPending)) return null;
       const pet = deps.getPet(input.id);
       if (!pet?.workspacePath || pet.workspacePath !== input.workspace || (pet.agent?.kind ?? 'codex') !== 'codex') return null;
-      try { return roleSettings(runtimeLayout().runtime, input); }
-      catch { return null; }
+      try {
+        return await roleSettings(runtimeLayout().runtime, { ...input, workspace: pet.workspacePath }, async (detail, remove) => {
+          trustPending = true;
+          try {
+            const { response } = await appPrompt({
+              parent, message: t(remove ? 'roles.removeTrust' : 'roles.trust'), detail: detail.trimEnd(),
+              buttons: [t('quit.cancel'), t(remove ? 'roles.removeSave' : 'roles.trustSave')], cancelId: 0,
+            });
+            if (response !== 1) return false;
+            // 等待期間可能已重載設定視窗、切換專案或移除寵物。
+            const current = deps.getPet(input.id);
+            if (scope.disposed || parent !== deps.settingsWin || parent.isDestroyed() ||
+              frame !== parent.webContents.mainFrame || current?.workspacePath !== input.workspace ||
+              (current?.agent?.kind ?? 'codex') !== 'codex') throw Error('STALE');
+            return true;
+          } finally { trustPending = false; }
+        });
+      } catch (error) {
+        return error instanceof Error && error.message === 'CANCELLED' ? { canceled: true } : null;
+      }
     });
 
     // 設定分頁與桌寵右鍵選單共用選檔流程;僅允許這兩個視窗操作既有寵物。
