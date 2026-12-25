@@ -70,19 +70,41 @@ export function projectSnapshot(workspace: string) {
   }));
 }
 
+// 只接受解析後與預期完全相符的結果，避免改到其他表格或多行字串裡的同名鍵。
+function updateEnabled(text: string, enabled: boolean, expected: object): string {
+  const assignment = /^([ \t]*(?:(?:agents|"agents"|'agents')[ \t]*\.[ \t]*)?(?:enabled|"enabled"|'enabled')[ \t]*=[ \t]*)(true|false)(?=[ \t]*(?:#[^\r\n]*)?\r?$)/gm;
+  for (const match of text.matchAll(assignment)) {
+    const at = match.index + match[1].length;
+    const candidate = text.slice(0, at) + enabled + text.slice(at + match[2].length);
+    if (isDeepStrictEqual(parse(candidate), expected)) return candidate;
+  }
+  throw Error('ROLE_CONFIG_CONFLICT');
+}
+
 export function projectChanges(snapshot: ReturnType<typeof projectSnapshot>, prompt: string, config: string) {
   const [md, toml] = snapshot;
   const rules = managedBlock(md.before, true);
   const block = managedBlock(toml.before, false);
   const before = parse(block.rest);
-  const agents = parse(config).agents as Record<string, boolean | { config_file: string }>;
+  const agents = parse(config).agents as { enabled: boolean } & Record<string, boolean | { config_file: string }>;
+  const current = before.agents as Record<string, unknown> | undefined;
+  const existingSwitch = current && Object.hasOwn(current, 'enabled');
+  if (existingSwitch && typeof current.enabled !== 'boolean') throw Error('ROLE_CONFIG_CONFLICT');
+  const { enabled, ...roles } = agents;
+  const managed = existingSwitch ? roles : agents;
   // 若專案已宣告 [agents]，以該表下的點鍵寫入，避免重複宣告或接管其他鍵。
-  const header = /^[ \t]*\[agents\][ \t]*(?:#[^\r\n]*)?(?:\r?\n|$)/m.exec(block.rest);
-  const content = header ? Object.entries(agents).map(([name, value]) =>
+  const header = /^[ \t]*\[[ \t]*(?:agents|"agents"|'agents')[ \t]*\][ \t]*(?:#[^\r\n]*)?(?:\r?\n|$)/m.exec(block.rest);
+  const content = header ? Object.entries(managed).map(([name, value]) =>
     typeof value === 'boolean' ? stringify({ [name]: value }) : name + '.' + stringify(value),
-  ).join('') : config;
-  const after = block.insert(content, header ? header.index + header[0].length : undefined);
-  const expected = { ...before, agents: { ...before.agents as object, ...agents } };
+  ).join('') : stringify({ agents: managed });
+  let after = Object.keys(managed).length ? block.insert(content, header ? header.index + header[0].length : undefined) : block.rest;
+  // 原有開關留在原位。管理區塊只加入角色，停用或清空時也不留下空區塊。
+  if (existingSwitch && current.enabled !== enabled) {
+    const updated = parse(after);
+    (updated.agents as Record<string, unknown>).enabled = enabled;
+    after = updateEnabled(after, enabled, updated);
+  }
+  const expected = { ...before, agents: { ...current, ...agents } };
   const result = parse(after);
   if (!isDeepStrictEqual({ ...result, agents: { ...result.agents as object } }, expected)) {
     throw Error('ROLE_CONFIG_CONFLICT');

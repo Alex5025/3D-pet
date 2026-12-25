@@ -15,6 +15,8 @@ let saved: RoleResult | undefined;
 let draft: Selection;
 let sequence = 0;
 let confirming = false;
+let applying: Promise<boolean> | undefined;
+let saveFailed = false;
 let notify = () => {};
 const reload = panel.querySelector<HTMLButtonElement>('#roles-reload')!;
 
@@ -27,13 +29,16 @@ function dirty(): boolean {
 }
 
 async function confirmLeave(): Promise<boolean> {
-  if (confirming || (saved && field.disabled)) return false;
-  if (!dirty()) return true;
+  if (confirming || (saved && field.disabled && !applying)) return false;
+  if (!applying && !dirty()) return true;
   confirming = true;
   const current = sequence;
   try {
+    // 按下套用後立即關窗或切頁，沿用這次儲存結果，不重複詢問或送出。
+    if (applying) return await applying;
     const choice = await appDialog({
-      message: t('roles.confirmDraft'),
+      message: t(saveFailed ? 'roles.saveFailed' : 'roles.confirmDraft'),
+      detail: saveFailed ? t('roles.error') : undefined,
       buttons: [t('quit.cancel'), t('settings.discardDraft'), t('settings.applyContinue')], cancelId: 0,
     });
     if (current !== sequence) return false;
@@ -44,6 +49,8 @@ async function confirmLeave(): Promise<boolean> {
 }
 
 function changed() {
+  saveFailed = false;
+  status.setAttribute('role', 'status');
   preview.hidden = true;
   status.textContent = dirty() ? t('roles.draft') : '';
   notify();
@@ -110,9 +117,16 @@ async function request(action: RoleRequest['action']): Promise<boolean> {
   if (token !== sequence) return false;
   reload.disabled = false;
   field.disabled = !result && !saved;
-  if (!result) { status.textContent = t('roles.error'); return false; }
+  if (!result) {
+    saveFailed = action === 'save';
+    preview.hidden = true;
+    status.setAttribute('role', 'alert');
+    status.textContent = saveFailed ? t('roles.saveFailed') + ' ' + t('roles.error') : t('roles.error');
+    status.scrollIntoView({ block: 'nearest' });
+    return false;
+  }
   if ('canceled' in result) {
-    status.textContent = dirty() ? t('roles.draft') : '';
+    changed();
     return false;
   }
   if (action === 'preview') {
@@ -123,7 +137,10 @@ async function request(action: RoleRequest['action']): Promise<boolean> {
   }
   saved = result;
   restore();
-  if (action === 'save') status.textContent = t('roles.saved');
+  if (action === 'save') {
+    status.textContent = t('roles.saved');
+    status.scrollIntoView({ block: 'nearest' });
+  }
   return true;
 }
 
@@ -138,7 +155,13 @@ panel.querySelector('fieldset')!.onclick = event => {
       break;
     case 'roles-none': draft.rules = {}; draw(); break;
     case 'roles-cancel': restore(); break;
-    case 'roles-save': void request('save'); break;
+    case 'roles-save': {
+      const pending = request('save').finally(() => {
+        if (applying === pending) applying = undefined;
+      });
+      applying = pending;
+      break;
+    }
     case 'roles-preview': void request('preview'); break;
   }
 };
@@ -160,6 +183,8 @@ export const rolePanel = {
     panel.hidden = !workspace || (profile?.agent?.kind ?? 'codex') !== 'codex';
     if (!panel.hidden && target?.id === profile?.id && target?.workspace === workspace) return;
     sequence++;
+    applying = undefined;
+    saveFailed = false;
     target = !panel.hidden && profile && workspace ? { id: profile.id, workspace } : undefined;
     saved = undefined;
     notify();

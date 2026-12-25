@@ -363,6 +363,7 @@
       #roles p, #roles small { color: var(--text-2); }
       #roles fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
       #roles button { margin: 5px 2px; padding: 4px 8px; }
+      #roles > [role=alert] { display: block; color: #ff9a9a; margin-top: 4px; }
       #roles-search { display: block; width: 100%; margin-top: 8px; }
       #roles-list, #roles pre { max-height: 270px; overflow: auto; overflow-wrap: anywhere; }
       #roles pre { white-space: pre-wrap; }
@@ -595,7 +596,7 @@
             </section>
             <button id="roles-preview" data-i18n="roles.preview"></button>
             <button id="roles-cancel" data-i18n="quit.cancel"></button>
-            <button id="roles-save" data-i18n="settings.applyAppearance"></button>
+            <button id="roles-save" data-i18n="roles.apply"></button>
           </fieldset>
           <button id="roles-reload" data-i18n="roles.reload"></button>
           <span role="status"></span>

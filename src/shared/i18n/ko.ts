@@ -172,6 +172,8 @@ export const ko = {
   'roles.removeSave': '삭제하고 저장',
   'roles.trustSave': '신뢰하고 저장',
   'roles.draft': '적용하지 않은 하위 에이전트 변경 사항',
+  'roles.apply': '하위 에이전트 설정 적용',
+  'roles.saveFailed': '하위 에이전트 설정을 적용하지 못했습니다. 변경 사항은 유지됩니다.',
   'roles.confirmDraft': '나가기 전에 하위 에이전트 설정 변경 사항을 적용할까요?',
   'roles.saved': '다음 턴부터 적용됩니다',
   'roles.error': '권한을 확인하고 다시 검색하세요',

@@ -172,6 +172,8 @@ export const en = {
   'roles.removeSave': 'Remove and save',
   'roles.trustSave': 'Trust and save',
   'roles.draft': 'Unapplied subagent changes',
+  'roles.apply': 'Apply subagent settings',
+  'roles.saveFailed': 'Could not apply subagent settings. Your draft is still available.',
   'roles.confirmDraft': 'Apply your subagent changes before leaving?',
   'roles.saved': 'Saved for the next turn',
   'roles.error': 'Check access and rescan. Settings or roles may have changed.',

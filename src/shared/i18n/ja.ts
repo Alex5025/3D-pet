@@ -172,6 +172,8 @@ export const ja = {
   'roles.removeSave': '削除して保存',
   'roles.trustSave': '信頼して保存',
   'roles.draft': 'サブエージェントの変更は未適用です',
+  'roles.apply': 'サブエージェント設定を適用',
+  'roles.saveFailed': 'サブエージェント設定を適用できませんでした。編集内容は保持されています。',
   'roles.confirmDraft': '移動する前にサブエージェントの変更を適用しますか？',
   'roles.saved': '保存しました。次のターンから適用',
   'roles.error': 'アクセス権を確認し、再スキャンしてください',
