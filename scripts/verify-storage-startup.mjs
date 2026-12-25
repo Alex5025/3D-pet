@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { once } from 'node:events';
+import { parse } from 'smol-toml';
 import YAML from 'yaml';
 const require = createRequire(import.meta.url);
 
@@ -13,6 +14,15 @@ const root = realpathSync.native(mkdtempSync(join(testRoot, 'storage-startup-'))
 const legacy = join(root, 'runtime-data');
 const home = join(root, 'home');
 mkdirSync(home);
+const profile = { HOME: home, USERPROFILE: home, CODEX_HOME: join(home, '.codex') };
+if (process.platform === 'win32') {
+  // Electron 會查詢 Windows 的已知資料夾，讓它們和測試用的 USERPROFILE 一致。
+  profile.APPDATA = join(home, 'AppData', 'Roaming');
+  profile.LOCALAPPDATA = join(home, 'AppData', 'Local');
+  for (const path of [profile.APPDATA, profile.LOCALAPPDATA, join(home, 'Documents')]) {
+    mkdirSync(path, { recursive: true });
+  }
+}
 const shared = join(root, 'shared/characters.yaml');
 mkdirSync(join(legacy, 'transcripts'), { recursive: true }); mkdirSync(join(root, 'shared'));
 const model = resolve('models/AvatarSample_A.vrm');
@@ -51,18 +61,26 @@ async function launch(args = []) {
   let port;
   let errors = '';
   child = spawn(require('electron'), ['.', '--remote-debugging-port=0', ...args], {
-    cwd: process.cwd(), env: { ...testEnvironment(), ELECTRON_RENDERER_URL: devServer?.resolvedUrls.local[0].replace(/\/$/, ''), HOME: home, USERPROFILE: home, CODEX_HOME: join(home, '.codex'), VRM_PET_DATA_DIR: root, VRM_PET_SHARED_CHARACTERS: shared, VRM_PET_AGENT_MOCK: '1' }, stdio: ['ignore', 'pipe', 'pipe'],
+    cwd: process.cwd(), env: { ...testEnvironment(), ...profile, ELECTRON_RENDERER_URL: devServer?.resolvedUrls.local[0].replace(/\/$/, ''),
+      VRM_PET_DATA_DIR: root, VRM_PET_SHARED_CHARACTERS: shared, VRM_PET_AGENT_MOCK: '1' }, stdio: ['ignore', 'pipe', 'pipe'],
   });
   child.stderr.on('data', chunk => { errors += chunk; port ??= /DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)/.exec(errors)?.[1]; });
   child.stdout.on('data', chunk => { errors += chunk; });
   const deadline = Date.now() + 25000;
   let target;
+  let pages = '尚未連線';
   while (!target && Date.now() < deadline) {
     if (child.exitCode !== null) throw new Error(errors);
-    if (port) { try { target = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(t => /index\.html/.test(t.url)); } catch {} }
+    if (port) {
+      try {
+        const targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
+        target = targets.find(t => /index\.html/.test(t.url));
+        pages = targets.map(t => t.url.match(/[\w-]+\.html/)?.[0] ?? t.type).join(', ') || '無頁面';
+      } catch (error) { pages = error.cause?.code ?? error.name; }
+    }
     if (!target) await sleep(100);
   }
-  if (!target) throw new Error(`啟動逾時：${errors}`);
+  if (!target) throw new Error(`啟動逾時（CDP ${pages}）：${errors}`);
   debugPort = port;
   socket = new WebSocket(target.webSocketDebuggerUrl);
   return connectPage(socket, deadline);
@@ -156,8 +174,14 @@ developer_instructions = "Test"`);
           await sleep(60);
         }
         const detail = await dialog('document.querySelector("dialog p").textContent');
-        assert.ok(detail.includes('~/.codex/config.toml') && detail.includes(root));
-        assert.ok(detail.includes(sign + ' trust_level = "trusted"'));
+        const [path, blank, ...lines] = detail.split(/\r?\n/);
+        assert.equal(path, '~/.codex/config.toml');
+        assert.equal(blank, '');
+        assert.ok(lines.every(line => line.startsWith(sign + ' ')));
+        // Windows 路徑的反斜線在 TOML 中會被跳脫，解析後再核對實際的專案鍵。
+        const { projects } = parse(lines.map(line => line.slice(2)).join('\n'));
+        assert.deepEqual(Object.keys(projects), [root]);
+        assert.equal(projects[root].trust_level, 'trusted');
         assert.ok(await dialog('document.activeElement.matches("button.cancel")'));
         assert.ok(await dialog('document.querySelector("dialog").scrollWidth <= document.querySelector("dialog").clientWidth'));
         // 在主程序收到回覆後提示視窗立即關閉，排程點擊以先送出 CDP 回覆。
