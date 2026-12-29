@@ -629,12 +629,51 @@ try {
   }
 
   const order = [];
+  let exitRequests = 0;
   const lifecycle = api.createLifecycle({
+    confirmExit() { exitRequests++; },
     pets: new Map(), stopBackground() { order.push('background'); throw new Error('預期測試錯誤'); },
     stopAgents() { order.push('agents'); }, persistConfigSync() { order.push('save'); },
     closeWindows() { order.push('windows'); },
   });
   lifecycle.start(); lifecycle.start();
+  if (process.platform === 'darwin') {
+    const win = new api.BrowserWindow({});
+    win.isFocused = () => true;
+    let ignored = false;
+    win.webContents.isDestroyed = () => false;
+    win.webContents.setIgnoreMenuShortcuts = value => { ignored = value; };
+    api.app.emit('browser-window-created', {}, win);
+    const key = (type, overrides = {}) => win.webContents.emit('before-input-event', {}, {
+      type, key: 'q', meta: true, ...overrides,
+    });
+    key('keyDown', { code: 'KeyQ', key: 'ㄆ' });
+    assert.equal(ignored, true);
+    key('keyUp', { code: 'KeyQ', key: 'ㄆ' });
+    assert.equal(ignored, false);
+    key('keyDown', { shift: true });
+    assert.equal(ignored, false);
+    for (const cancel of [
+      () => key('keyUp'), () => key('keyUp', { key: 'Meta', meta: false }), () => win.emit('blur'),
+    ]) {
+      key('keyDown');
+      assert.equal(ignored, true);
+      cancel();
+      assert.equal(ignored, false);
+      key('keyDown', { isAutoRepeat: true });
+      assert.equal(ignored, false);
+    }
+    key('keyDown');
+    const [channel, message, duration] = win.sent.at(-1);
+    assert.equal(channel, 'quit-hint');
+    assert.match(message, /⌘Q/);
+    key('keyDown', { isAutoRepeat: true });
+    await new Promise(resolve => setTimeout(resolve, duration + 50));
+    assert.equal(exitRequests, 1);
+    assert.equal(ignored, false);
+    win.webContents.emit('destroyed');
+    assert.equal(win.webContents.listenerCount('before-input-event'), 0);
+  }
   const cleanupErrors = [];
   try {
     console.error = (...args) => cleanupErrors.push(args);

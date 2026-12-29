@@ -44,6 +44,7 @@ export const ja = {
   'tray.addPet': 'ペットを追加',
   'tray.restartSystem': 'ペットシステムを再起動',
   'tray.quit': '終了',
+  'quit.hold': '⌘Q を長押しして終了',
   'quit.message': 'デスクトップペットを終了しますか？',
   'quit.detail': '現在 {n} 体が稼働中で、終了するとすべて停止します。少し離れるだけなら休憩させることもできます。',
   'quit.confirm': '終了',

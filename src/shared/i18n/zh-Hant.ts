@@ -44,6 +44,7 @@ export const zhHant = {
   'tray.addPet': '新增寵物',
   'tray.restartSystem': '重啟寵物系統',
   'tray.quit': '結束',
+  'quit.hold': '長按 ⌘Q 以關閉',
   'quit.message': '要結束桌寵嗎?',
   'quit.detail': '目前有 {n} 隻寵物在運作,結束後全部收工。想暫時離開的話,可以改讓寵物休息。',
   'quit.confirm': '結束',

@@ -44,6 +44,7 @@ export const en = {
   'tray.addPet': 'Add Pet',
   'tray.restartSystem': 'Restart Pet System',
   'tray.quit': 'Quit',
+  'quit.hold': 'Hold ⌘Q to quit',
   'quit.message': 'Quit the desktop pets?',
   'quit.detail': '{n} pet(s) are running and will all stop. To step away briefly, put them to rest instead.',
   'quit.confirm': 'Quit',

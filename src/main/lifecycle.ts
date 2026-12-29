@@ -1,4 +1,4 @@
-import { app } from 'electron';
+import { app, type BrowserWindow, type Input } from 'electron';
 import { spawn } from 'node:child_process';
 import { join } from 'node:path';
 import { t } from '../shared/i18n';
@@ -56,12 +56,62 @@ export function createLifecycle(deps: LifecycleDeps) {
     app.exit(0);
   }
 
-  /* ⌘Q 誤觸防護:Tray 與中控的「結束」走 app.exit(明確的點擊,不經這裡),
-   * before-quit 只會由 ⌘Q 與系統選單觸發——正好是會手滑的那條路,補一道確認。
-   * 用非同步 dialog:同步版會卡住 event loop,登出/關機時整台機器等在這裡。 */
+  // 只在應用程式的前景視窗攔截 ⌘Q，保留選單與系統結束流程。
+  const quitBindings = new Set<() => void>();
+  scope.add(() => quitBindings.forEach(unbind => unbind()));
+  function bindHoldToQuit(_event: Electron.Event, win: BrowserWindow): void {
+    const contents = win.webContents;
+    const holdMs = 1200;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    function cancel(): void {
+      if (!timer) return;
+      scope.clearTimeout(timer);
+      timer = undefined;
+      if (!contents.isDestroyed()) {
+        contents.setIgnoreMenuShortcuts(false);
+        contents.send('quit-hint', '', 0);
+      }
+    }
+    function handleKey(_event: Electron.Event, input: Input): void {
+      // 注音等輸入法可能回傳非拉丁字元；其他拉丁鍵盤配置仍依實際字母判斷。
+      const q = input.key.toLowerCase() === 'q' || (input.code === 'KeyQ' && !/^[a-z]$/i.test(input.key));
+      const shortcut = q && input.meta && !input.alt && !input.control && !input.shift;
+      if (input.type === 'keyUp') {
+        if (q || input.code === 'KeyQ' || !input.meta || input.key === 'Meta') cancel();
+        return;
+      }
+      if (!shortcut) { cancel(); return; }
+      if (timer || input.isAutoRepeat || quitPromptOpen || shuttingDown || !win.isFocused()) return;
+      // preventDefault 可能讓 Electron 略過配對的 keyUp，導致短按被當成長按。
+      contents.setIgnoreMenuShortcuts(true);
+      contents.send('quit-hint', t('quit.hold'), holdMs);
+      timer = scope.timeout(() => {
+        cancel();
+        if (win.isFocused() && !quitPromptOpen && !shuttingDown) quitApp();
+      }, holdMs);
+    }
+    contents.on('before-input-event', handleKey);
+    win.on('blur', cancel);
+    contents.on('did-start-loading', cancel);
+    function unbind(): void {
+      cancel();
+      win.off('blur', cancel);
+      contents.off('before-input-event', handleKey);
+      contents.off('did-start-loading', cancel);
+      contents.off('destroyed', unbind);
+      quitBindings.delete(unbind);
+    }
+    contents.once('destroyed', unbind);
+    quitBindings.add(unbind);
+  }
+
   let quitPromptOpen = false;
   function start() {
     if (!scope.start()) return;
+
+    if (process.platform === 'darwin') {
+      scope.listen(app, 'browser-window-created', bindHoldToQuit);
+    }
 
     if (process.platform !== 'win32') {
       // 開發啟動器要求重啟時先保存資料；Vite 結束後無法再載入離開確認視窗。
@@ -73,7 +123,7 @@ export function createLifecycle(deps: LifecycleDeps) {
     scope.listen(app, 'window-all-closed', () => { /* 常駐 */ });
 
     scope.listen(app, 'before-quit', (event: Electron.Event) => {
-      if (quitPromptOpen) { event.preventDefault(); return; } // 連按 ⌘Q 不疊開對話框
+      if (quitPromptOpen) { event.preventDefault(); return; }
       event.preventDefault();
       quitPromptOpen = true;
       app.focus({ steal: true }); // 背景 app(dock 隱藏)的 dialog 會被壓在其他視窗底下

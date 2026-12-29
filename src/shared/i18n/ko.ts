@@ -44,6 +44,7 @@ export const ko = {
   'tray.addPet': '펫 추가',
   'tray.restartSystem': '펫 시스템 재시작',
   'tray.quit': '종료',
+  'quit.hold': '⌘Q를 길게 눌러 종료',
   'quit.message': '데스크톱 펫을 종료할까요?',
   'quit.detail': '현재 {n}마리가 작동 중이며 종료하면 모두 멈춥니다. 잠시 자리를 비운다면 휴식으로 전환할 수도 있습니다.',
   'quit.confirm': '종료',

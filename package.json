@@ -86,7 +86,8 @@
       "deleteAppDataOnUninstall": false
     },
     "asarUnpack": [
-      "node_modules/better-sqlite3/**/*.node"
+      "node_modules/better-sqlite3/**/*.node",
+      "out/main/quitKeyUp.node"
     ]
   },
   "dependencies": {
