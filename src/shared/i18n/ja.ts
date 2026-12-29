@@ -143,7 +143,7 @@ export const ja = {
   'bubble.removeImages': '削除',
   'bubble.removeImagesTitle': '添付画像をすべて削除',
   'bubble.stop': '停止',
-  'bubble.resizeTitle': 'ドラッグで吹き出しの幅を調整(ダブルクリックで自動に戻す)',
+  'bubble.resizeTitle': 'ドラッグで吹き出しのサイズを調整（ダブルクリックで自動に戻す）',
   'bubble.queueHeader': 'キュー({n})',
   'bubble.refsHeader': '参考ファイル',
   'bubble.removeQueuedTitle': 'このメッセージをキューから削除',

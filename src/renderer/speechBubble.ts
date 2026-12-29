@@ -226,7 +226,9 @@ export function createSpeechBubble(options: SpeechBubbleOptions = {}): SpeechBub
   input.id = inputId;
   const autosize = (): void => {
     input.style.height = 'auto';
-    input.style.height = `${input.scrollHeight}px`; // CSS max-height 封頂,超過轉捲動
+    // scrollHeight 不含上下邊框，補回差額避免單行文字也出現捲軸。
+    const borders = input.offsetHeight - input.clientHeight;
+    input.style.height = `${input.scrollHeight + borders}px`;
   };
   input.addEventListener('input', autosize);
 
@@ -549,10 +551,34 @@ export function createSpeechBubble(options: SpeechBubbleOptions = {}): SpeechBub
 
   element.append(pinHotspot, activity, label, agentInfo, task, reply, past, approvalBox, statusRow, captureStatus, screenPreviewBox, imagesBox, queueBox, input, refsBox);
 
-  // 左右邊緣的寬度把手：拖曳＝手動設定這顆泡泡的寬度上限（內容少時照樣縮小、多時撐到這裡為止）；
-  // 雙擊還原純密度上限。只存記憶體，寵物重啟後回到自動。
+  // 手動尺寸只保留在這顆泡泡，雙擊把手分別還原寬度或高度。
   let resizing = false;
-  const makeResizeHandle = (side: 'left' | 'right'): HTMLDivElement => {
+  let finishResize: (() => void) | undefined;
+  const visibleReply = () => past.offsetHeight ? past : reply;
+  function resizeContent(total: number): void {
+    const output = visibleReply();
+    let replyHeight = output.offsetHeight;
+    let inputHeight = input.offsetHeight;
+    const delta = total - replyHeight - inputHeight;
+    if (!replyHeight) {
+      inputHeight = Math.max(42, total);
+    } else if (delta > 0) {
+      // 每次移動都重新量測，讓換行、串流回覆及歷史訊息的實際高度決定分配。
+      const forReply = Math.min(delta, Math.max(0, output.scrollHeight - output.clientHeight));
+      const forInput = Math.min(delta - forReply, Math.max(0, input.scrollHeight - input.clientHeight));
+      const shared = delta - forReply - forInput;
+      // 以總高度的奇偶分配餘數，慢速逐像素拖動時兩區也能輪流增長。
+      replyHeight += forReply + Math.ceil(total / 2) - Math.ceil((total - shared) / 2);
+      inputHeight = total - replyHeight;
+    } else {
+      replyHeight = Math.max(40, replyHeight + delta);
+      inputHeight = Math.max(42, total - replyHeight);
+    }
+    element.style.setProperty('--composer-height', `${inputHeight}px`);
+    if (replyHeight) element.style.setProperty('--reply-height', `${replyHeight}px`);
+  }
+  const makeResizeHandle = (side: 'left' | 'right' | 'top' | 'bottom'): HTMLDivElement => {
+    const vertical = side === 'top' || side === 'bottom';
     const handle = document.createElement('div');
     handle.className = `bubble-resize ${side}`;
     handle.title = t('bubble.resizeTitle');
@@ -563,11 +589,24 @@ export function createSpeechBubble(options: SpeechBubbleOptions = {}): SpeechBub
       resizing = true;
       // 先把目前寬度固定成 inline width、再清掉上次的手動 max-width——
       // max-width 永遠壓過 width,不清的話調窄後就再也拉不寬。
-      element.style.width = `${Math.round(startRect.width)}px`;
-      element.style.maxWidth = '';
+      const startReply = visibleReply().offsetHeight;
+      const startInput = input.offsetHeight;
+      if (!vertical) {
+        element.style.width = `${Math.round(startRect.width)}px`;
+        element.style.maxWidth = '';
+      }
       // move/up 掛 window,不用 setPointerCapture:實測疊層視窗(type: panel、不可聚焦)的
       // pointer capture 會靜默失敗(hasPointerCapture 為 false),游標一離開把手事件就斷。
       const onMove = (move: PointerEvent): void => {
+        if (move.pointerId !== event.pointerId) return;
+        if (vertical) {
+          const dy = (move.clientY - event.clientY) * (side === 'top' ? -1 : 1);
+          const room = window.innerHeight - 2 * VIEWPORT_MARGIN - startRect.height;
+          resizeContent(Math.round(startReply + startInput + Math.min(dy, room)));
+          const top = side === 'top' ? startRect.bottom - element.offsetHeight : startRect.top;
+          element.style.top = `${Math.max(VIEWPORT_MARGIN, Math.min(top, window.innerHeight - VIEWPORT_MARGIN - element.offsetHeight))}px`;
+          return;
+        }
         // 拖曳中固定對側邊緣、寬度直接跟著游標（CSS min/max-width 會夾限）；收手後才交還 showAt 重新定位。
         const width = side === 'right'
           ? move.clientX - startRect.left
@@ -581,23 +620,33 @@ export function createSpeechBubble(options: SpeechBubbleOptions = {}): SpeechBub
         window.removeEventListener('pointercancel', onUp);
         window.removeEventListener('blur', onUp);
         resizing = false;
+        finishResize = undefined;
+        if (vertical) {
+          showAt(lastAnchorX, lastAnchorY, lastAvoidRect);
+          return;
+        }
         // 夾限後的實際寬度轉成上限；包進 min() 讓密度上限(半屏/三分之一屏)仍然有效。
         element.style.maxWidth = `min(${element.offsetWidth}px, var(--bubble-max-width, calc(50vw - 24px)))`;
         element.style.width = '';
         showAt(lastAnchorX, lastAnchorY, lastAvoidRect);
       };
+      finishResize = onUp;
       window.addEventListener('pointermove', onMove);
       window.addEventListener('pointerup', onUp);
       window.addEventListener('pointercancel', onUp);
       window.addEventListener('blur', onUp);
     });
     handle.addEventListener('dblclick', () => {
-      element.style.maxWidth = '';
+      if (vertical) {
+        element.style.removeProperty('--composer-height');
+        element.style.removeProperty('--reply-height');
+        autosize();
+      } else element.style.maxWidth = '';
       showAt(lastAnchorX, lastAnchorY, lastAvoidRect);
     });
     return handle;
   };
-  element.append(makeResizeHandle('left'), makeResizeHandle('right'));
+  element.append(makeResizeHandle('left'), makeResizeHandle('right'), makeResizeHandle('top'), makeResizeHandle('bottom'));
   document.body.appendChild(element);
 
   let busy = false;
@@ -702,6 +751,12 @@ export function createSpeechBubble(options: SpeechBubbleOptions = {}): SpeechBub
     lastAnchorX = anchorX;
     lastAnchorY = anchorY;
     lastAvoidRect = avoidRect;
+    if (!resizing && element.style.getPropertyValue('--composer-height')) {
+      const excess = element.offsetHeight + 2 * VIEWPORT_MARGIN - window.innerHeight;
+      if (excess > 0) {
+        resizeContent(visibleReply().offsetHeight + input.offsetHeight - excess);
+      }
+    }
     const width = element.offsetWidth;
     const height = element.offsetHeight;
     const avoided = avoidRect ?? {
@@ -998,6 +1053,7 @@ export function createSpeechBubble(options: SpeechBubbleOptions = {}): SpeechBub
     destroy: () => {
       composerRevision++;
       setScreenPreview(null);
+      finishResize?.();
       resizeObserver.disconnect();
       if (activityReadTimer) clearTimeout(activityReadTimer);
       if (element.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();

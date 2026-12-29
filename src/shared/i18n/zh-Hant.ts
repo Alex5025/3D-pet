@@ -148,7 +148,7 @@ export const zhHant = {
   'bubble.removeImages': '移除',
   'bubble.removeImagesTitle': '移除所有圖片附件',
   'bubble.stop': '停止',
-  'bubble.resizeTitle': '拖曳調整泡泡寬度（雙擊還原自動）',
+  'bubble.resizeTitle': '拖曳調整泡泡大小（雙擊還原自動）',
   'bubble.queueHeader': '佇列({n})',
   'bubble.refsHeader': '參考檔案',
   'bubble.removeQueuedTitle': '從佇列移除這則訊息',

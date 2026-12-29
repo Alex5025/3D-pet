@@ -143,7 +143,7 @@ export const en = {
   'bubble.removeImages': 'Remove',
   'bubble.removeImagesTitle': 'Remove all attached images',
   'bubble.stop': 'Stop',
-  'bubble.resizeTitle': 'Drag to adjust bubble width (double-click to restore auto)',
+  'bubble.resizeTitle': 'Drag to resize the bubble (double-click to reset)',
   'bubble.queueHeader': 'Queue ({n})',
   'bubble.refsHeader': 'Reference files',
   'bubble.removeQueuedTitle': 'Remove this message from the queue',

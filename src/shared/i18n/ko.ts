@@ -143,7 +143,7 @@ export const ko = {
   'bubble.removeImages': '삭제',
   'bubble.removeImagesTitle': '첨부 이미지를 모두 삭제',
   'bubble.stop': '정지',
-  'bubble.resizeTitle': '드래그로 말풍선 너비 조절(더블클릭으로 자동 복원)',
+  'bubble.resizeTitle': '드래그로 말풍선 크기 조절(더블클릭으로 자동 복원)',
   'bubble.queueHeader': '대기열({n})',
   'bubble.refsHeader': '참고 파일',
   'bubble.removeQueuedTitle': '이 메시지를 큐에서 삭제',
