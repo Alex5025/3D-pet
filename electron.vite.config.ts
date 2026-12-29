@@ -1,5 +1,6 @@
 import { configureInstance } from './scripts/instance-config.mjs';
 import { resolve } from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { createReadStream, readFileSync } from 'node:fs';
 import { defineConfig } from 'electron-vite';
 import type { Plugin } from 'vite';
@@ -52,8 +53,26 @@ function defaultVrmPlugin(): Plugin {
   };
 }
 
+// 直接使用 Node-API 的穩定 ABI，開發與封裝共用同一份 macOS 模組。
+function quitKeyUpPlugin(): Plugin {
+  return {
+    name: 'mac-quit-key-up',
+    writeBundle({ dir }) {
+      if (!dir) throw new Error('缺少主程序輸出目錄');
+      const source = resolve(__dirname, 'src/main/quitKeyUp.m');
+      this.addWatchFile(source);
+      execFileSync('xcrun', [
+        'clang', '-bundle', '-fobjc-arc', '-undefined', 'dynamic_lookup', '-framework', 'Cocoa',
+        '-arch', 'arm64', '-arch', 'x86_64', '-I', resolve(process.execPath, '../../include/node'),
+        source, '-o', resolve(dir, 'quitKeyUp.node'),
+      ]);
+    },
+  };
+}
+
 export default defineConfig(({ command }) => ({
   main: {
+    plugins: process.platform === 'darwin' ? [quitKeyUpPlugin()] : [],
     build: {
       lib: { entry: resolve(__dirname, 'src/main/index.ts') },
       rollupOptions: { external: ['electron', 'better-sqlite3'] }

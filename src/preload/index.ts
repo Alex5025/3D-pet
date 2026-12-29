@@ -10,6 +10,40 @@ import type {
   ProjectSandboxSettingsResult,
 } from '../shared/sandboxSettings';
 
+// 在目前視窗顯示提示，不建立會搶走鍵盤焦點的新視窗。
+let quitHint: HTMLDivElement | undefined;
+ipcRenderer.on('quit-hint', (_event, message: string, duration: number) => {
+  if (!message) {
+    const previous = quitHint;
+    if (!previous) return;
+    previous.lastElementChild?.remove();
+    setTimeout(() => {
+      previous.remove();
+      if (quitHint === previous) quitHint = undefined;
+    }, 800);
+    return;
+  }
+  if (!document.body) return;
+  quitHint?.remove();
+  const hint = document.createElement('div');
+  hint.popover = 'manual';
+  hint.setAttribute('role', 'status');
+  hint.textContent = message;
+  hint.style.cssText = `
+    position: fixed; inset: 16% auto auto 50%; transform: translateX(-50%);
+    margin: 0; padding: 14px 22px; border: 1px solid #ffffff30; border-radius: 12px;
+    background: #232329f5; color: white; font: 600 15px system-ui;
+    box-shadow: 0 6px 24px #0004; pointer-events: none; overflow: hidden;
+  `;
+  const bar = document.createElement('div');
+  bar.style.cssText = 'position:absolute; inset:auto 0 0; height:3px; background:#afa3ff; transform-origin:left;';
+  hint.append(bar);
+  document.body.append(hint);
+  hint.showPopover();
+  bar.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration, fill: 'forwards' });
+  quitHint = hint;
+});
+
 export type { AgentBinding, AgentEvent, AgentKind };
 
 export interface AgentModelInfo {
@@ -310,9 +344,9 @@ const api = {
   onWardrobeList: (callback: (petId: string, list: WardrobeItem[]) => void) =>
     ipcRenderer.on('wardrobe-list-apply', (_event, petId, list) => callback(petId, list)),
 
-  sendAvatarIcons: (petId: string, icons: { front: string; side: string }) =>
+  sendAvatarIcons: (petId: string, icons: { top: string; side: string }) =>
     ipcRenderer.send('avatar-icons', petId, icons),
-  onAvatarIcons: (callback: (petId: string, icons: { front: string; side: string }) => void) =>
+  onAvatarIcons: (callback: (petId: string, icons: { top: string; side: string }) => void) =>
     ipcRenderer.on('avatar-icons-apply', (_event, petId, icons) => callback(petId, icons)),
 
   applyAppearance: (change: AppearanceChange): Promise<PetProfile | null> =>

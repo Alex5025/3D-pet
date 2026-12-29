@@ -20,9 +20,17 @@ export function agentTempDirectory(prefix: string, socket = false): string {
 export function installRuntimeLogging(): () => void {
   const { logs } = runtimeLayout();
   mkdirSync(logs, { recursive: true });
+  // 終端機或啟動器先關閉時，管線的 EPIPE 會非同步送達。只停用斷線的輸出。
+  const disconnected = new Set<NodeJS.WriteStream>();
+  function onStreamError(this: NodeJS.WriteStream, error: NodeJS.ErrnoException): void {
+    if (error.code === 'EPIPE') disconnected.add(this);
+    else if (this.listenerCount('error') === 1) throw error;
+  }
+  const streams = [process.stdout, process.stderr];
+  for (const stream of streams) stream.on('error', onStreamError);
   function write(level: string, message: string): void {
     try { appendFileSync(join(logs, `main-${new Date().toISOString().slice(0, 10)}.log`), `${new Date().toISOString()} [${level}] ${message}\n`, 'utf8'); }
-    catch { originals.error('LOG_WRITE_FAILED'); }
+    catch { if (!disconnected.has(process.stderr)) originals.error('LOG_WRITE_FAILED'); }
   }
   const originals = { log: console.log, warn: console.warn, error: console.error };
   for (const level of ['log', 'warn', 'error'] as const) {
@@ -30,7 +38,8 @@ export function installRuntimeLogging(): () => void {
       const summary = logSummary(level, args[0], args[1]);
       const trace = currentTrace();
       const message = summary + (trace ? ' trace=' + trace : '');
-      originals[level](`[${level}] ${message}`);
+      const stream = level === 'log' ? process.stdout : process.stderr;
+      if (!disconnected.has(stream)) originals[level](`[${level}] ${message}`);
       write(level, message);
     };
   }
@@ -41,5 +50,6 @@ export function installRuntimeLogging(): () => void {
     clearInterval(timer);
     write('metrics', requestSummary());
     Object.assign(console, originals);
+    for (const stream of streams) stream.off('error', onStreamError);
   };
 }

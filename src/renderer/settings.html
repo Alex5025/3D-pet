@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <title data-i18n="window.settings">桌寵設定</title>
     <link rel="stylesheet" href="./tokens.css" />
+    <link rel="stylesheet" href="./scrollbar.css" />
     <style>
       html, body {
         margin: 0;
@@ -27,7 +28,9 @@
         min-height: 0;
         overflow-y: auto;
         margin-inline: -16px;
-        padding: 0 16px 18px;
+        /* 捲軸使用右側留白的一半，展開卡片時維持左右各 16px。 */
+        scrollbar-gutter: stable;
+        padding: 0 8px 18px 16px;
       }
       #appearance { --preview-height: clamp(160px, round(down, 100vh - 476px, 4px), 448px); position: relative; }
       /* 操作提示和草稿按鈕共用同一列，切換時維持畫布及下方控制項的位置。 */
@@ -52,11 +55,24 @@
       #draft-message { flex: 1; max-height: 34px; overflow-y: auto; line-height: 17px; }
       #preview { position: relative; }
       #stop-preview { position: absolute; z-index: 1; right: 8px; top: 8px; }
+      #pose-quick { float: right; display: flex; align-items: center; gap: 8px; max-width: 65%; margin: 0; font-size: 12px; }
+      #model-actions {
+        display: flex;
+        flex: none;
+        gap: 12px;
+        justify-content: space-between;
+        min-width: 14.5em;
+      }
+      #persona-summary { float: right; width: var(--model-actions-width, 14.5em); text-align: left; }
+      .settings-section[open] #persona-summary { display: none; }
+      #persona-summary, #pose-selection { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text-2); font-weight: 400; }
+      #pose-summary { display: list-item; line-height: 34px; }
+      .settings-section[open] #pose-quick { display: none; }
       .pose-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
       #idle-motions button { flex: 1; text-align: left; overflow-wrap: anywhere; }
       #idle-motions button[aria-pressed=true], #stop-preview { background: var(--accent); color: var(--on-accent); }
-      #idle-motions button:hover, .pose-actions button:hover { box-shadow: inset 0 0 0 1px var(--accent); }
-      #draft-actions button, #wardrobe button, #idle-motions button, .pose-actions button, #preview #stop-preview {
+      #idle-motions button:hover { box-shadow: inset 0 0 0 1px var(--accent); }
+      #draft-actions button, #wardrobe button, #idle-motions button, #preview #stop-preview {
         font: inherit; border: 0; color: var(--text-1); cursor: pointer; border-radius: 8px;
         background: var(--bg-inset); padding: 6px 12px;
       }
@@ -133,21 +149,11 @@
         border-radius: 14px;
       }
       .card > h3:first-child { margin-top: 0; }
+      #ltype + .settings-section { margin-top: 10px; }
+      .settings-section > summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--text-1); }
+      .settings-section[open] > summary { margin-bottom: 6px; }
 
       h3 { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 10px 0 6px; font-size: 13px; color: var(--text-1); font-weight: 600; }
-      /* 區塊右上角的「還原預設」小字鈕:調壞了不用全部重來 */
-      .sec-reset {
-        padding: 1px 6px;
-        border: 0;
-        border-radius: 6px;
-        background: transparent;
-        color: var(--text-3);
-        font: inherit;
-        font-size: 11px;
-        font-weight: 400;
-        cursor: pointer;
-      }
-      .sec-reset:hover { background: var(--bg-hover); color: var(--text-1); }
       .row { margin-bottom: 10px; }
       fieldset.character-parameters { border: 0; padding: 0; margin: 0; min-width: 0; }
       fieldset.character-parameters:disabled { opacity: 0.55; }
@@ -157,17 +163,15 @@
       #pet-name { flex: 1; }
       #character-header #pet-enabled-toggle { width: auto; max-width: 60%; margin: 0; }
       #character-storage-error:empty { display: none; }
-      .character-details { margin-top: 10px; }
-      .character-details h3 { margin: 0 0 6px; }
       .character-details .text-input { display: block; width: 100%; user-select: text; }
       .character-details .text-input:focus { border-color: var(--accent); }
-      .character-model-header { display: flex; align-items: baseline; gap: 12px; margin-bottom: 8px; }
+      .character-model-header { display: flex; align-items: baseline; gap: 12px; margin-top: 6px; cursor: default; }
       .character-model-header strong { flex: 1; min-width: 0; font-size: 13px; line-height: 20px; overflow-wrap: anywhere; }
-      .character-model-header button.wide { flex: none; width: auto; margin: 0; padding: 6px 10px; font-size: 13px; line-height: 20px; }
+      .reset-heading { line-height: 34px; }
+      summary.reset-heading button { float: right; }
       #character-model-path { font-size: 11px; color: var(--text-3); cursor: text; }
       .character-error { color: #ff9a9a; overflow-wrap: anywhere; }
       .character-error:empty { display: none; }
-      .persona-heading { margin-top: 22px; }
       .persona-help { margin: 8px 0 0; color: var(--text-2); font-size: 12px; }
       .character-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
       .character-actions button.wide { flex: 1; min-width: 120px; margin: 0; }
@@ -258,6 +262,7 @@
       }
       .origin-side { transform: translate(-50%, -50%) scaleX(-1); }
       .origin img { width: 68px; display: block; }
+      #origin-xz img { width: 90px; }
       .dot {
         position: absolute;
         width: 12px;
@@ -296,6 +301,21 @@
         cursor: pointer;
       }
       button.wide:hover { background: var(--bg-hover); }
+      :is(.character-model-header, .reset-heading, .pose-actions, #agent-summary) button.wide {
+        flex: none;
+        width: auto;
+        margin: 0;
+        padding: 6px 10px;
+        font-size: 13px;
+        font-weight: 600;
+        line-height: 20px;
+        background: var(--bg-hover);
+        color: var(--text-1);
+      }
+      :is(.character-model-header, .reset-heading, .pose-actions, #agent-summary) button.wide:enabled:hover {
+        background: var(--bg-card);
+        color: var(--text-2);
+      }
 
       /* 工作設定 */
       .project-note { margin: 0 0 12px; color: var(--text-2); }
@@ -305,11 +325,8 @@
         border-radius: 14px;
         background: var(--bg-card);
       }
-      .workspace-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
-      .workspace-heading .workspace-label { margin: 0; }
-      .workspace-heading button.wide { flex: none; width: auto; margin: 0; padding: 5px 10px; font-size: 12px; }
+      .workspace-card.settings-section + .workspace-card { margin-top: 12px; }
       #open-workspace:disabled { opacity: 0.55; cursor: default; }
-      .workspace-label { margin-bottom: 5px; color: var(--text-2); font-size: 12px; }
       .field { display: block; margin-bottom: 11px; color: var(--text-2); }
       .field > span { display: block; margin-bottom: 4px; font-size: 12px; }
       .text-input { width: 100%; user-select: text; }
@@ -358,8 +375,58 @@
       #model-grid small { color: var(--text-2); }
       #library-file { margin: 0; }
 
+      #workspace-summary {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: 4px;
+        margin-top: 6px;
+        color: var(--text-2);
+        font-size: 12px;
+        font-weight: 400;
+        overflow-wrap: anywhere;
+      }
+      .settings-section[open] #workspace-summary { display: none; }
+      #agent-summary { display: flex; gap: 8px; margin-top: 10px; align-items: center; }
+      .settings-section[open] #agent-summary { display: none; }
+      #agent-summary #quick-session { margin-left: auto; padding-inline: 8px; white-space: nowrap; }
+      #agent-summary select, #agent-summary select::picker(select) { appearance: base-select; }
+      #agent-summary select {
+        field-sizing: content;
+        min-width: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--bg-hover);
+        color: var(--text-1);
+        padding: 6px 10px;
+        font: inherit; font-size: 12px; line-height: 20px;
+        cursor: pointer;
+      }
+      #agent-summary select:hover, #agent-summary select:open { background: var(--bg-card); }
+      #agent-summary select::picker-icon, #agent-summary option::checkmark { display: none; }
+      #agent-summary select::picker(select) {
+        min-width: 128px;
+        max-width: 90vw;
+        max-height: 45vh;
+        overflow: auto;
+        background: var(--bg-card);
+        color: var(--text-1);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 4px;
+        box-shadow: 0 6px 18px #0004;
+      }
+      #agent-summary option { padding: 4px 8px; border-radius: 6px; cursor: pointer; }
+      #agent-summary option:checked { color: var(--accent); font-weight: 600; }
+      #agent-summary option:hover, #agent-summary option:focus { background: var(--bg-hover); }
       #roles { margin-bottom: 12px; font-size: 13px; }
       #roles summary { font-weight: 600; cursor: pointer; }
+      #roles:not([open]) #roles-active:not(:empty) {
+        display: block; margin-top: 6px; color: var(--text-2); font-weight: 400; overflow-wrap: anywhere;
+      }
+      #roles-active { display: none; }
       #roles p, #roles small { color: var(--text-2); }
       #roles fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
       #roles button { margin: 5px 2px; padding: 4px 8px; }
@@ -403,18 +470,6 @@
           <input class="text-input" id="pet-name" type="text" maxlength="40" data-i18n-placeholder="settings.petNamePlaceholder" placeholder="例如：小粉" />
           <button class="wide" id="pet-enabled-toggle"></button>
         </div>
-
-        <div class="character-details">
-          <div>
-            <h3><label for="character-model-path" data-i18n="settings.characterModel">角色模型（VRM）</label></h3>
-            <div class="character-model-header">
-              <strong id="character-model-name"></strong>
-              <button class="wide" id="open-models" data-i18n="library.title">模型庫</button>
-              <button class="wide" id="choose-vrm" data-i18n="tray.chooseVrm">選擇 VRM 檔…</button>
-            </div>
-            <input class="text-input" id="character-model-path" type="text" readonly />
-          </div>
-        </div>
         <p id="character-load-error" class="character-error" role="alert"></p>
         <p id="character-storage-error" role="alert" style="color:#ff9a9a;overflow-wrap:anywhere"></p>
         <button class="wide" id="character-retry" data-i18n="settings.retryStorage" hidden>重試儲存</button>
@@ -436,13 +491,17 @@
       <div class="tab active" id="tab-light">
         <fieldset class="character-parameters">
         <div class="card">
-        <h3><span data-i18n="settings.lightType">光源類型</span><button class="sec-reset" id="reset-light" data-i18n="settings.resetSection">還原預設</button></h3>
+        <h3 class="reset-heading">
+          <span data-i18n="settings.lightType">光源類型</span>
+          <button class="wide" id="reset-light" data-i18n="settings.resetSection">還原預設</button>
+        </h3>
         <div id="ltype">
           <button data-t="directional" class="active" data-i18n="settings.lightDirectional">平行光(太陽)</button>
           <button data-t="point" data-i18n="settings.lightPoint">點光源(燈泡)</button>
         </div>
 
-        <h3 data-i18n="settings.lightIntensity">光源強度</h3>
+        <details class="settings-section">
+        <summary data-i18n="settings.lightIntensity">光源強度</summary>
         <div class="row">
           <label><span data-i18n="settings.ambient">環境光</span> <span class="val" id="ambient-val"></span></label>
           <input type="range" id="ambient" min="0" max="6.2832" step="0.02" />
@@ -459,18 +518,22 @@
           <label><span data-i18n="settings.temperature">色溫</span> <span class="val" id="temperature-val"></span></label>
           <input type="range" id="temperature" class="temp-range" min="1800" max="12000" step="50" />
         </div>
+        </details>
         </div>
 
-        <div class="card">
-        <h3><span data-i18n="settings.lightPosition">光源位置(相對角色)</span><button class="sec-reset" id="reset-light-pos" data-i18n="settings.resetSection">還原預設</button></h3>
+        <details class="card settings-section">
+        <summary class="reset-heading">
+          <span data-i18n="settings.lightPosition">光源位置(相對角色)</span>
+          <button class="wide" id="reset-light-pos" data-i18n="settings.resetSection">還原預設</button>
+        </summary>
         <div class="pads">
           <div class="pad-box">
-            <div class="cap"><span><b class="ax-x">X</b><b class="ax-y">Y</b><span data-i18n="settings.capFront">(正面)</span></span></div>
-            <div class="pad hx vy" id="light-xy">
-              <span class="pad-val" id="lxy-val"></span>
-              <span class="hint t" data-i18n="settings.hintUp">上</span><span class="hint b" data-i18n="settings.hintDown">下</span>
+            <div class="cap"><span><b class="ax-x">X</b><b class="ax-z">Z</b><span data-i18n="settings.capTopLight">(俯視)</span></span></div>
+            <div class="pad hx vz" id="light-xz">
+              <span class="pad-val" id="lxz-val"></span>
+              <span class="hint t" data-i18n="settings.hintBack">身後</span><span class="hint b" data-i18n="settings.hintFront">朝你</span>
               <span class="hint l" data-i18n="settings.hintLeft">左</span><span class="hint r" data-i18n="settings.hintRight">右</span>
-              <span class="origin" id="origin-xz">🧍‍♀️</span><div class="dot"></div>
+              <span class="origin" id="origin-xz">▼</span><div class="dot"></div>
             </div>
           </div>
           <div class="pad-box">
@@ -483,44 +546,63 @@
             </div>
           </div>
         </div>
-        </div>
+        </details>
         </fieldset>
       </div>
 
       <!-- ── 角色 ── -->
       <div class="tab" id="tab-char">
-        <div class="card">
-        <h3 class="persona-heading"><label for="pet-persona" data-i18n="settings.persona">角色設定（個性）</label></h3>
-        <textarea class="text-input" id="pet-persona" data-i18n-placeholder="settings.personaPlaceholder" rows="6" maxlength="4000" aria-describedby="persona-help"
-          style="width: 100%; resize: vertical; min-height: 144px; line-height: 1.6;"
-          placeholder="例如：活潑的貓娘工程師，說話簡短俏皮，回報問題時一針見血。"></textarea>
-        <p class="persona-help" id="persona-help" data-i18n="settings.personaHelp">定義角色的個性與說話風格。編輯後自動儲存。</p>
+        <details class="card settings-section character-details">
+          <summary>
+            <span id="character-model-heading" data-i18n="settings.characterModel">角色模型（VRM）</span>
+            <span class="character-model-header">
+              <strong id="character-model-name"></strong>
+              <span id="model-actions">
+                <button class="wide" id="open-models" data-i18n="library.title">模型庫</button>
+                <button class="wide" id="choose-vrm" data-i18n="tray.chooseVrm">選擇 VRM 檔…</button>
+              </span>
+            </span>
+          </summary>
+          <input class="text-input" id="character-model-path" aria-labelledby="character-model-heading" type="text" readonly />
+        </details>
 
-        </div>
+        <details class="card settings-section">
+          <summary>
+            <span id="persona-heading" data-i18n="settings.persona">角色設定（個性）</span>
+            <span id="persona-summary"></span>
+          </summary>
+          <textarea class="text-input" id="pet-persona" aria-labelledby="persona-heading" data-i18n-placeholder="settings.personaPlaceholder" rows="6" maxlength="4000" aria-describedby="persona-help"
+            style="width: 100%; resize: vertical; min-height: 144px; line-height: 1.6;"
+            placeholder="例如：活潑的貓娘工程師，說話簡短俏皮，回報問題時一針見血。"></textarea>
+          <p class="persona-help" id="persona-help" data-i18n="settings.personaHelp">定義角色的個性與說話風格。編輯後自動儲存。</p>
+        </details>
 
-        <div class="card">
-        <h3><span data-i18n="settings.charPosition">角色位置</span><button class="sec-reset" id="reset-pet-pos" data-i18n="settings.resetSection">還原預設</button></h3>
-        <div class="pads">
-          <div class="pad-box">
-            <div class="cap"><span><b class="ax-x">X</b><b class="ax-y">Y</b><span data-i18n="settings.capFront">(正面)</span></span></div>
-            <div class="pad hx vy" id="pet-xy">
-              <span class="pad-val" id="pxy-val"></span>
-              <span class="hint t" data-i18n="settings.hintUp">上</span><span class="hint b" data-i18n="settings.hintDown">下</span>
-              <span class="hint l" data-i18n="settings.hintLeft">左</span><span class="hint r" data-i18n="settings.hintRight">右</span>
-              <div class="dot"></div>
+        <details class="card settings-section">
+          <summary class="reset-heading">
+            <span data-i18n="settings.charPosition">角色位置</span>
+            <button class="wide" id="reset-pet-pos" data-i18n="settings.resetSection">還原預設</button>
+          </summary>
+          <div class="pads">
+            <div class="pad-box">
+              <div class="cap"><span><b class="ax-x">X</b><b class="ax-y">Y</b><span data-i18n="settings.capFront">(正面)</span></span></div>
+              <div class="pad hx vy" id="pet-xy">
+                <span class="pad-val" id="pxy-val"></span>
+                <span class="hint t" data-i18n="settings.hintUp">上</span><span class="hint b" data-i18n="settings.hintDown">下</span>
+                <span class="hint l" data-i18n="settings.hintLeft">左</span><span class="hint r" data-i18n="settings.hintRight">右</span>
+                <div class="dot"></div>
+              </div>
+            </div>
+            <div class="pad-box">
+              <div class="cap"><span><b class="ax-z">Z</b><b class="ax-y">Y</b><span data-i18n="settings.capSideChar">(側面)</span></span></div>
+              <div class="pad hz vy" id="pet-zy">
+                <span class="pad-val" id="pzy-val"></span>
+                <span class="hint t" data-i18n="settings.hintUp">上</span><span class="hint b" data-i18n="settings.hintDown">下</span>
+                <span class="hint l" data-i18n="settings.hintBack">身後</span><span class="hint r" data-i18n="settings.hintFront">朝你</span>
+                <div class="dot"></div>
+              </div>
             </div>
           </div>
-          <div class="pad-box">
-            <div class="cap"><span><b class="ax-z">Z</b><b class="ax-y">Y</b><span data-i18n="settings.capSideChar">(側面)</span></span></div>
-            <div class="pad hz vy" id="pet-zy">
-              <span class="pad-val" id="pzy-val"></span>
-              <span class="hint t" data-i18n="settings.hintUp">上</span><span class="hint b" data-i18n="settings.hintDown">下</span>
-              <span class="hint l" data-i18n="settings.hintBack">身後</span><span class="hint r" data-i18n="settings.hintFront">朝你</span>
-              <div class="dot"></div>
-            </div>
-          </div>
-        </div>
-        </div>
+        </details>
         <div class="character-actions">
           <button class="wide" id="character-import" data-i18n="settings.importCharacter">匯入角色設定…</button>
           <button class="wide" id="character-export" data-i18n="settings.exportCharacter">匯出角色設定…</button>
@@ -530,13 +612,19 @@
       <!-- ── 外觀 ── -->
       <div class="tab" id="tab-appearance">
         <fieldset class="character-parameters">
-        <div class="card">
-        <h3><span data-i18n="settings.wardrobe">服裝顯示</span><button class="sec-reset" id="reset-wardrobe" data-i18n="settings.resetSection">還原預設</button></h3>
+        <details class="card settings-section">
+        <summary class="reset-heading">
+          <span data-i18n="settings.wardrobe">服裝顯示</span>
+          <button class="wide" id="reset-wardrobe" data-i18n="settings.resetSection">還原預設</button>
+        </summary>
         <div id="wardrobe"><span class="empty" data-i18n="common.loading">載入中…</span></div>
-        </div>
+        </details>
 
-        <div class="card">
-        <h3><span data-i18n="settings.sway">晃動強度(1 = 模型原廠)</span><button class="sec-reset" id="reset-sway" data-i18n="settings.resetSection">還原預設</button></h3>
+        <details class="card settings-section">
+        <summary class="reset-heading">
+          <span data-i18n="settings.sway">晃動強度(1 = 模型原廠)</span>
+          <button class="wide" id="reset-sway" data-i18n="settings.resetSection">還原預設</button>
+        </summary>
         <div class="row">
           <label><span data-i18n="settings.hair">頭髮</span> <span class="val" id="hair-val"></span></label>
           <input type="range" id="hair" min="0" max="2" step="0.02" />
@@ -554,21 +642,27 @@
           <input type="range" id="tail" min="0" max="2" step="0.02" />
         </div>
 
-        </div>
+        </details>
         </fieldset>
       </div>
 
       <!-- ── 動作設定 ── -->
       <div class="tab" id="tab-motion">
         <fieldset class="character-parameters">
-        <div class="card">
-        <h3 data-i18n="settings.defaultPose">預設姿勢</h3>
-        <select class="text-input" id="default-pose" style="width: 100%;"></select>
-        <div class="pose-actions">
-          <button id="preview-pose" data-i18n="settings.tryMotion">試播</button>
-          <button id="save-pose" data-i18n="settings.savePose">設為預設</button>
-        </div>
-        </div>
+        <details class="card settings-section">
+          <summary id="pose-summary">
+            <span id="pose-heading" data-i18n="settings.defaultPose">預設姿勢</span>
+            <span class="pose-actions" id="pose-quick">
+              <span id="pose-selection"></span>
+              <button type="button" class="wide" id="preview-pose-quick" data-i18n="settings.tryMotion">試播</button>
+            </span>
+          </summary>
+          <select class="text-input" id="default-pose" aria-labelledby="pose-heading" style="width: 100%;"></select>
+          <div class="pose-actions">
+            <button class="wide" id="preview-pose" data-i18n="settings.tryMotion">試播</button>
+            <button class="wide" id="save-pose" data-i18n="settings.savePose">設為預設</button>
+          </div>
+        </details>
 
         <div class="card">
         <h3 data-i18n="settings.idleMotions">待機動作（勾選後隨機播放）</h3>
@@ -582,7 +676,10 @@
         <h3 data-i18n="settings.work">工作設定</h3>
         <p class="project-note" data-i18n="settings.workNote">每隻寵物可分別連結工作目錄與 AI 助手（Codex / Claude Code）。切換寵物不會自動開啟瀏覽視窗。</p>
         <details id="roles" class="workspace-card" hidden>
-          <summary data-i18n="roles.title"></summary>
+          <summary>
+            <span data-i18n="roles.title"></span>
+            <span id="roles-active"></span>
+          </summary>
           <p data-i18n="roles.limit"></p>
           <p data-i18n="roles.paths"></p>
           <fieldset disabled>
@@ -602,17 +699,26 @@
           <span role="status"></span>
           <pre hidden></pre>
         </details>
-        <div class="workspace-card">
-          <label class="field">
-            <span data-i18n="settings.agentKind">AI 助手</span>
-            <select class="text-input" id="agent-kind">
+        <details class="workspace-card settings-section">
+          <summary>
+            <span id="agent-heading" data-i18n="settings.agentKind">AI 助手</span>
+            <span id="agent-summary">
+              <select data-field="agent-kind" data-i18n-aria-label="settings.agentKind"></select>
+              <select data-field="agent-model" data-i18n-aria-label="settings.model"></select>
+              <select data-field="agent-effort" data-i18n-aria-label="settings.effort"></select>
+              <select data-field="agent-permission" data-i18n-aria-label="settings.permission"></select>
+              <button class="wide" type="button" id="quick-session" data-i18n="control.newSession" data-i18n-title="control.newSessionTitle">新對話</button>
+            </span>
+          </summary>
+          <div class="field">
+            <select class="text-input" id="agent-kind" aria-labelledby="agent-heading">
               <option value="codex">Codex</option>
               <option value="claude">Claude Code</option>
               <option value="agy">Antigravity</option>
               <option value="openai-api">OpenAI API</option>
               <option value="claude-api">Claude API</option>
             </select>
-          </label>
+          </div>
           <label class="field">
             <span data-i18n="settings.model">模型</span>
             <select class="text-input" id="agent-model"></select>
@@ -634,18 +740,26 @@
             <span data-i18n="settings.sessionId">Session ID（對話後自動回存；手動填寫為進階用途）</span>
             <input class="text-input" id="agent-session-id" type="text" maxlength="160" data-i18n-placeholder="settings.sessionPlaceholder" placeholder="例如：019f…" spellcheck="false" />
           </label>
-          <button class="wide" id="new-session" style="margin: 0 0 12px;" data-i18n="settings.newSession">開新對話（清空上下文）</button>
-          <div class="workspace-heading">
-            <div class="workspace-label" data-i18n="settings.workspace">工作目錄</div>
-            <button class="wide" id="open-workspace" data-i18n="settings.openProjectFolder" type="button" disabled>開啟資料夾</button>
-          </div>
-          <code id="workspace-path" class="empty" data-i18n="settings.noWorkspace">尚未選擇工作目錄</code>
+          <button class="wide" id="new-session" style="margin: 0;" data-i18n="settings.newSession">開新對話（清空上下文）</button>
+        </details>
+        <details class="workspace-card settings-section">
+          <summary>
+            <span data-i18n="settings.workspace">寵物運行資料夾</span>
+            <span id="workspace-summary">
+              <span><span data-i18n="settings.workspace">寵物運行資料夾</span>：</span>
+              <span id="workspace-folder-name"></span>
+              <span><span data-i18n="roles.project">專案</span>：</span>
+              <span id="project-folder-name"></span>
+            </span>
+          </summary>
+          <code id="workspace-path" class="empty" data-i18n="settings.noWorkspace">尚未選擇寵物運行資料夾</code>
+          <button class="wide" id="open-workspace" data-i18n="settings.openProjectFolder" type="button" disabled>開啟資料夾</button>
           <label class="field project-field" for="project-select">
             <span data-i18n="settings.currentProject">目前專案</span>
             <select id="project-select" class="text-input" data-i18n-aria-label="settings.currentProject" aria-label="目前專案"></select>
           </label>
           <button class="wide" id="change-workspace" data-i18n="settings.addProject">新增負責專案…</button>
-        </div>
+        </details>
 
       </div>
 

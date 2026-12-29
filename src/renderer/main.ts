@@ -194,8 +194,8 @@ function sendAvatarIcons(runtime: PetRuntime): void {
     if (runtimes.get(runtime.profile.id) !== runtime) return;
     try {
       window.pet.sendAvatarIcons(runtime.profile.id, {
-        front: runtime.viewer.snapshot(false),
-        side: runtime.viewer.snapshot(true)
+        top: runtime.viewer.snapshot('top'),
+        side: runtime.viewer.snapshot('side')
       });
     } catch (error) {
       console.log('[overlay] snapshot failed', error);
@@ -801,7 +801,7 @@ addEventListener('mouseup', (event) => {
         // 標頭大頭照:右鍵當下即時截一張;截不到(模型載入中等)退回狀態點
         let avatar: string | undefined;
         try {
-          avatar = runtime.viewer.snapshot(false);
+          avatar = runtime.viewer.snapshot('front');
         } catch (error) {
           console.log('[overlay] menu avatar snapshot failed', error);
         }

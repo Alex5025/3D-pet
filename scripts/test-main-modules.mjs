@@ -96,6 +96,7 @@ try {
   const terminal = [];
   const original = { log: console.log, warn: console.warn, error: console.error };
   for (const level of Object.keys(original)) console[level] = (...args) => terminal.push(args.join(' '));
+  const errorListeners = [process.stdout, process.stderr].map(stream => stream.listenerCount('error'));
   const restoreLogging = api.installRuntimeLogging();
   try {
     console.error('[main] private-prompt', 'test-token');
@@ -105,13 +106,22 @@ try {
     console.log('[power] 功率檔位 → eco(battery=true thermal=fair screenOff=false)');
     console.error('[storage] 清理失敗', Object.assign(new Error('test-token'), { code: 'EACCES' }));
     api.traceRequest(() => console.error('[history]', 'HISTORY_TURN_CONFLICT'));
+    const beforeDisconnect = terminal.length;
+    process.stderr.emit('error', Object.assign(new Error('測試管線已關閉'), { code: 'EPIPE' }));
     console.warn('[agent]', 'SHUTDOWN_FAILED');
+    assert.equal(terminal.length, beforeDisconnect);
+    console.log('[main]', 'MAIN_EVENT');
+    assert.equal(terminal.length, beforeDisconnect + 1);
+    process.stdout.emit('error', Object.assign(new Error('測試管線已關閉'), { code: 'EPIPE' }));
+    console.log('[main]', 'MAIN_EVENT');
+    assert.equal(terminal.length, beforeDisconnect + 1);
     api.recordRequest(performance.now() - 100, true);
     api.recordRequest(performance.now() - 20, false);
   } finally {
     restoreLogging();
     Object.assign(console, original);
   }
+  assert.deepEqual([process.stdout, process.stderr].map(stream => stream.listenerCount('error')), errorListeners);
   const log = await readFile(join(api.runtimeLayout().logs, `main-${new Date().toISOString().slice(0, 10)}.log`), 'utf8');
   for (const output of [log, terminal.join('\n')]) {
     assert.match(output, /\[error\] \[main\] source=main line=\d+/);
@@ -619,12 +629,51 @@ try {
   }
 
   const order = [];
+  let exitRequests = 0;
   const lifecycle = api.createLifecycle({
+    confirmExit() { exitRequests++; },
     pets: new Map(), stopBackground() { order.push('background'); throw new Error('預期測試錯誤'); },
     stopAgents() { order.push('agents'); }, persistConfigSync() { order.push('save'); },
     closeWindows() { order.push('windows'); },
   });
   lifecycle.start(); lifecycle.start();
+  if (process.platform === 'darwin') {
+    const win = new api.BrowserWindow({});
+    win.isFocused = () => true;
+    let ignored = false;
+    win.webContents.isDestroyed = () => false;
+    win.webContents.setIgnoreMenuShortcuts = value => { ignored = value; };
+    api.app.emit('browser-window-created', {}, win);
+    const key = (type, overrides = {}) => win.webContents.emit('before-input-event', {}, {
+      type, key: 'q', meta: true, ...overrides,
+    });
+    key('keyDown', { code: 'KeyQ', key: 'ㄆ' });
+    assert.equal(ignored, true);
+    key('keyUp', { code: 'KeyQ', key: 'ㄆ' });
+    assert.equal(ignored, false);
+    key('keyDown', { shift: true });
+    assert.equal(ignored, false);
+    for (const cancel of [
+      () => key('keyUp'), () => key('keyUp', { key: 'Meta', meta: false }), () => win.emit('blur'),
+    ]) {
+      key('keyDown');
+      assert.equal(ignored, true);
+      cancel();
+      assert.equal(ignored, false);
+      key('keyDown', { isAutoRepeat: true });
+      assert.equal(ignored, false);
+    }
+    key('keyDown');
+    const [channel, message, duration] = win.sent.at(-1);
+    assert.equal(channel, 'quit-hint');
+    assert.match(message, /⌘Q/);
+    key('keyDown', { isAutoRepeat: true });
+    await new Promise(resolve => setTimeout(resolve, duration + 50));
+    assert.equal(exitRequests, 1);
+    assert.equal(ignored, false);
+    win.webContents.emit('destroyed');
+    assert.equal(win.webContents.listenerCount('before-input-event'), 0);
+  }
   const cleanupErrors = [];
   try {
     console.error = (...args) => cleanupErrors.push(args);

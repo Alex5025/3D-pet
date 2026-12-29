@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import { app } from 'electron';
 import { t } from '../shared/i18n';
 import { agentKindLabels, isAgentKind } from '../shared/agentEvents';
@@ -276,7 +277,10 @@ app.whenReady().then(async () => {
     app.exit(pass ? 0 : 1);
     return;
   }
-  if (process.platform === 'darwin') app.dock?.hide();
+  if (process.platform === 'darwin') {
+    require(join(__dirname, 'quitKeyUp.node'));
+    app.dock?.hide();
+  }
   try {
     paths.start();
     characters.prepareStore();

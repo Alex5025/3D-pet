@@ -232,22 +232,53 @@ async function savePersona(): Promise<void> {
   if (!profile?.enabled || !profile.characterReady || (profile.persona ?? '') === personaEl.value) return;
   await window.pet.updatePetMeta(profile.id, { persona: personaEl.value }, profile.characterId);
 }
-personaEl.addEventListener('input', () => void savePersona());
+// 語系或字型變更時，讓摘要左緣跟著模型庫按鈕移動。
+new ResizeObserver(([entry]) => {
+  if (entry.contentRect.width) {
+    el('persona-summary').style.setProperty('--model-actions-width', `${entry.contentRect.width}px`);
+  }
+}).observe(el('model-actions'));
+
+const personaCharacters = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+
+function renderPersonaSummary(): void {
+  const firstLine = personaEl.value.split('\n', 1)[0] ?? '';
+  let count = 0;
+  let summary = '';
+  for (const { segment } of personaCharacters.segment(firstLine)) {
+    summary += segment;
+    if (++count === 14) break;
+  }
+  el('persona-summary').textContent = summary;
+}
+
+personaEl.addEventListener('input', () => {
+  renderPersonaSummary();
+  void savePersona();
+});
 personaEl.addEventListener('blur', () => void savePersona());
 window.addEventListener('blur', () => void savePersona());
 
 /** 下拉選擇只試播，按下「設為預設」才更新桌寵。 */
 let motionList: string[] | null = null;
 
+const poseSelect = el('default-pose') as HTMLSelectElement;
+
+function showPoseSelection(): void {
+  const label = el('pose-selection');
+  label.textContent = poseSelect.selectedOptions[0]?.text ?? t('common.none');
+  label.title = label.textContent;
+}
+
 async function renderDefaultPose(): Promise<void> {
-  const select = el('default-pose') as HTMLSelectElement;
   motionList ??= await window.pet.getMotionList();
   const current = selectedProfile()?.defaultPose ?? '';
-  select.innerHTML = '';
-  select.append(new Option(t('common.none'), ''));
-  for (const file of motionList) select.append(new Option(file.replace(/\.vrma$/i, ''), file));
-  if (current && !motionList.includes(current)) select.append(new Option(t('settings.fileMissing', { name: current }), current));
-  select.value = current;
+  poseSelect.innerHTML = '';
+  poseSelect.append(new Option(t('common.none'), ''));
+  for (const file of motionList) poseSelect.append(new Option(file.replace(/\.vrma$/i, ''), file));
+  if (current && !motionList.includes(current)) poseSelect.append(new Option(t('settings.fileMissing', { name: current }), current));
+  poseSelect.value = current;
+  showPoseSelection();
 }
 
 /** 待機動作勾選清單(動作分頁):勾選的動作由 main 以隨機間隔播放;逐寵儲存。 */
@@ -289,14 +320,18 @@ async function renderIdleMotions(): Promise<void> {
 }
 
 function previewPose(): void {
-  void preview.play((el('default-pose') as HTMLSelectElement).value, true);
+  void preview.play(poseSelect.value, true);
 }
-el('default-pose').addEventListener('change', previewPose);
+poseSelect.addEventListener('change', () => {
+  showPoseSelection();
+  previewPose();
+});
 el('preview-pose').addEventListener('click', previewPose);
+el('preview-pose-quick').addEventListener('click', previewPose);
 el('save-pose').addEventListener('click', () => {
   const profile = selectedProfile();
   if (!profile) return;
-  window.pet.setDefaultPose(profile.id, (el('default-pose') as HTMLSelectElement).value || null);
+  window.pet.setDefaultPose(profile.id, poseSelect.value || null);
 });
 
 /** agy 不支援 ask(headless 無互動審批):選 agy 時禁用該選項,已選中則退回唯讀。 */
@@ -306,6 +341,46 @@ function syncPermissionOptions(): void {
   const isAgy = selectedKind() === 'agy';
   if (askOption) askOption.disabled = isAgy;
   if (isAgy && permissionSelect.value === 'ask') permissionSelect.value = 'readonly';
+}
+
+const quickFields = Array.from(document.querySelectorAll<HTMLSelectElement>('#agent-summary select'), quick => {
+  const field = el(quick.dataset['field']!) as HTMLSelectElement;
+  quick.addEventListener('change', () => {
+    field.value = quick.value;
+    field.dispatchEvent(new Event('change'));
+    quick.value = field.value;
+  });
+  if (field.id === 'agent-model') {
+    quick.addEventListener('pointerdown', refreshAgentModels);
+    quick.addEventListener('keydown', event => {
+      if (!quick.matches(':open') && ['Enter', ' ', 'ArrowDown', 'ArrowUp'].includes(event.key)) refreshAgentModels();
+    });
+  }
+  return { quick, field };
+});
+
+function renderAgentSummary(): void {
+  const permissions = new Map([
+    ['readonly', t('bubble.permReadonly')], ['plan', t('bubble.permPlan')],
+    ['ask', t('bubble.permAsk')], ['auto', t('bubble.permAuto')],
+  ]);
+  for (const { quick, field } of quickFields) {
+    // 更新清單時保留已開啟選單的鍵盤焦點。
+    Array.from(field.options).forEach((option, index) => {
+      let label = option.text;
+      if (field.id === 'agent-permission') label = permissions.get(option.value) ?? label;
+      if (field.id === 'agent-model' && !option.value) label = t('bubble.modelDefault');
+      if (field.id === 'agent-effort' && !option.value) label = t('bubble.effortDefault');
+      const item = quick.options[index] ?? new Option();
+      item.value = option.value;
+      item.text = label;
+      item.disabled = option.disabled;
+      if (!item.parentElement) quick.add(item);
+    });
+    quick.length = field.length;
+    quick.value = field.value;
+    quick.title = quick.selectedOptions[0]?.text ?? '';
+  }
 }
 
 function renderWorkSettings(): void {
@@ -330,13 +405,20 @@ function renderWorkSettings(): void {
     const option = document.createElement('option'); option.value = project.workspacePath; option.textContent = project.workspacePath;
     option.selected = project.workspacePath === profile?.workspacePath; return option;
   }));
+  const folderName = (value?: string) => value?.split(/[\\/]/).filter(Boolean).pop() || value || t('common.none');
+  el('project-folder-name').textContent = folderName(projects.value);
+  el('workspace-folder-name').textContent = folderName(profile?.workspacePath);
 }
 
 async function loadSelectedPet(notifyMain = true): Promise<void> {
   const profile = selectedProfile();
   if (!profile || notifyMain) preview.update({ profile: null, sway, lighting, wardrobe: wardrobeStates, highlight: null });
   if (!profile) return;
-  if (notifyMain) await window.pet.selectPet(profile.id);
+  if (notifyMain) {
+    el('origin-xz').textContent = '▼';
+    el('origin-yz').textContent = '🚶‍♀️';
+    await window.pet.selectPet(profile.id);
+  }
   if (selectedPetId !== profile.id || selectedProfile()?.characterId !== profile.characterId
     || selectedProfile()?.characterRevision !== profile.characterRevision) return;
   const switched = base?.id !== profile.id || base.characterId !== profile.characterId
@@ -361,6 +443,7 @@ async function loadSelectedPet(notifyMain = true): Promise<void> {
   if (displayedPet !== profile.id || displayedCharacter !== (profile.characterId ?? '') || displayedRevision !== (profile.characterRevision ?? 0)) {
     personaEl.value = profile.persona ?? '';
   } else if (document.activeElement !== personaEl) personaEl.value = profile.persona ?? '';
+  renderPersonaSummary();
   displayedPet = profile.id;
   displayedCharacter = profile.characterId ?? '';
   displayedRevision = profile.characterRevision ?? 0;
@@ -368,10 +451,6 @@ async function loadSelectedPet(notifyMain = true): Promise<void> {
   void renderDefaultPose();
   void renderIdleMotions();
   render();
-  const front = el('origin-xz');
-  const side = el('origin-yz');
-  front.textContent = '🧍‍♀️';
-  side.textContent = '🚶‍♀️';
   const [savedState, wardrobe] = await Promise.all([
     window.pet.getState(profile.id),
     window.pet.getWardrobe(profile.id)
@@ -473,6 +552,7 @@ async function renderAgentModelOptions(keepModel: string, keepEffort: string, fe
     }
     modelSelect.value = keepModel;
     rebuildEffortOptions(keepEffort);
+    renderAgentSummary();
   };
   fill(modelLists[kind] ?? []);
   if (!fetchList) {
@@ -496,6 +576,7 @@ async function renderAgentModelOptions(keepModel: string, keepEffort: string, fe
 }
 
 async function submitAgentBinding(): Promise<void> {
+  renderAgentSummary();
   const profile = selectedProfile();
   if (!profile) return;
   const kind = selectedKind();
@@ -528,10 +609,11 @@ el('agent-kind').addEventListener('change', async () => {
   await renderAgentModelOptions('', '');
   await submitAgentBinding();
 });
-el('agent-model').addEventListener('focus', () => {
+function refreshAgentModels(): void {
   void renderAgentModelOptions((el('agent-model') as HTMLSelectElement).value,
     (el('agent-effort') as HTMLSelectElement).value);
-});
+}
+el('agent-model').addEventListener('focus', refreshAgentModels);
 el('agent-model').addEventListener('change', () => {
   rebuildEffortOptions((el('agent-effort') as HTMLSelectElement).value);
   void submitAgentBinding();
@@ -541,16 +623,18 @@ el('agent-permission').addEventListener('change', () => void submitAgentBinding(
 input('agent-session-id').addEventListener('change', () => void submitAgentBinding());
 
 /** 開新對話:與泡泡上的「新對話」鈕走同一條 main 端 IPC(清 sessionId + 關 bridge 舊 session)。 */
+const quickSession = el('quick-session') as HTMLButtonElement;
+quickSession.addEventListener('click', () => el('new-session').click());
 el('new-session').addEventListener('click', () => {
   const profile = selectedProfile();
   const button = el('new-session') as HTMLButtonElement;
   if (!profile?.agent?.sessionId) return; // 本來就是新的,不用做事
   window.pet.newSession(profile.id);
   input('agent-session-id').value = '';
-  button.disabled = true;
+  quickSession.disabled = button.disabled = true;
   button.textContent = t('settings.newSessionDone');
   setTimeout(() => {
-    button.disabled = false;
+    quickSession.disabled = button.disabled = false;
     button.textContent = t('settings.newSession');
   }, 1600);
 });
@@ -732,10 +816,10 @@ function makePad(spec: PadSpec): void {
 }
 
 makePad({
-  element: el('light-xy'), horizontalRange: [-100, 100], verticalRange: [-100, 100],
-  getHorizontal: () => lighting.x, getVertical: () => lighting.y,
+  element: el('light-xz'), horizontalRange: [-100, 100], verticalRange: [-100, 100],
+  getHorizontal: () => lighting.x, getVertical: () => -lighting.z,
   set: (horizontal, vertical) => {
-    lighting.x = horizontal; lighting.y = vertical;
+    lighting.x = horizontal; lighting.z = -vertical;
   }
 });
 makePad({
@@ -837,9 +921,9 @@ window.pet.onWardrobeList((petId, list) => {
   savedMaterials = list;
   if (!candidate) renderWardrobe(list);
 });
-window.pet.onAvatarIcons((petId, { front, side }) => {
+window.pet.onAvatarIcons((petId, { top, side }) => {
   if (petId !== selectedPetId) return;
-  el('origin-xz').innerHTML = `<img src="${front}" alt="">`;
+  el('origin-xz').innerHTML = `<img src="${top}" alt="">`;
   const sideOrigin = el('origin-yz');
   sideOrigin.classList.remove('origin-side');
   sideOrigin.innerHTML = `<img src="${side}" alt="">`;
@@ -893,7 +977,7 @@ function renderNow(): void {
     dot.style.left = `${Math.min(100, Math.max(0, horizontal * 100))}%`;
     dot.style.top = `${Math.min(100, Math.max(0, vertical * 100))}%`;
   }
-  el('lxy-val').textContent = `${lighting.x.toFixed(1)}, ${lighting.y.toFixed(1)}`;
+  el('lxz-val').textContent = `${lighting.x.toFixed(1)}, ${lighting.z.toFixed(1)}`;
   el('lyz-val').textContent = `${lighting.y.toFixed(1)}, ${lighting.z.toFixed(1)}`;
   el('pxy-val').textContent = `${petState.x.toFixed(1)}, ${petState.y.toFixed(1)}`;
   el('pzy-val').textContent = `${petState.z.toFixed(1)}, ${petState.y.toFixed(1)}`;
