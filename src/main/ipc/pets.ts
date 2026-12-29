@@ -23,7 +23,7 @@ export interface IpcPetsDeps {
   readonly removePet: (id: string) => boolean;
   readonly selectPet: (id: string) => PetProfile | null;
   readonly sendPetProfiles: () => void;
-  readonly avatarIcons: Map<string, { front: string; side: string; }>;
+  readonly avatarIcons: Map<string, { top: string; side: string; }>;
   readonly wardrobeLists: Map<string, { key: string; label: string; }[]>;
   readonly motionsDir: () => string;
   readonly defaultVrmPath: () => string;

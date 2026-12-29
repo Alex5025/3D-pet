@@ -344,9 +344,9 @@ const api = {
   onWardrobeList: (callback: (petId: string, list: WardrobeItem[]) => void) =>
     ipcRenderer.on('wardrobe-list-apply', (_event, petId, list) => callback(petId, list)),
 
-  sendAvatarIcons: (petId: string, icons: { front: string; side: string }) =>
+  sendAvatarIcons: (petId: string, icons: { top: string; side: string }) =>
     ipcRenderer.send('avatar-icons', petId, icons),
-  onAvatarIcons: (callback: (petId: string, icons: { front: string; side: string }) => void) =>
+  onAvatarIcons: (callback: (petId: string, icons: { top: string; side: string }) => void) =>
     ipcRenderer.on('avatar-icons-apply', (_event, petId, icons) => callback(petId, icons)),
 
   applyAppearance: (change: AppearanceChange): Promise<PetProfile | null> =>

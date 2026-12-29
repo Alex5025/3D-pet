@@ -48,7 +48,7 @@ export function createCharacters(deps: CharactersDeps) {
 
   const pets = new Map<string, PetProfile>();
 
-  const avatarIcons = new Map<string, { front: string; side: string; }>();
+  const avatarIcons = new Map<string, { top: string; side: string; }>();
 
   const wardrobeLists = new Map<string, { key: string; label: string; }[]>();
 

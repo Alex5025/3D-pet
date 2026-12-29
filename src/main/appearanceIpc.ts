@@ -28,7 +28,7 @@ export interface AppearanceIpcDeps<TProfile> {
   updatePet: (id: string, patch: Partial<TProfile>, model?: { path: string; hash: string }) => TProfile | null;
   hasPet: (id: string) => boolean;
   /** 各寵的頭像小圖(renderer 拍好回報,設定面板顯示);記憶體暫存不落盤。 */
-  avatarIcons: Map<string, { front: string; side: string }>;
+  avatarIcons: Map<string, { top: string; side: string }>;
   /** 各寵的服裝材質清單(renderer 解析模型後回報)。 */
   wardrobeLists: Map<string, { key: string; label: string }[]>;
   /** 共用動作目錄；與動作選單、手動播放使用同一路徑。 */
@@ -61,7 +61,7 @@ export function registerAppearanceIpc<
     overlay()?.webContents.send('apply-state', id, state);
   });
 
-  ipcMain.on('avatar-icons', (event, id: string, icons: { front: string; side: string }) => {
+  ipcMain.on('avatar-icons', (event, id: string, icons: { top: string; side: string }) => {
     const win = overlay();
     if (!win || event.sender !== win.webContents || !hasPet(id)) return;
     avatarIcons.set(id, icons);

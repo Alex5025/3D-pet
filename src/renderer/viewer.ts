@@ -34,8 +34,8 @@ export interface Viewer {
   setSway: (s: Partial<Sway>) => void;
   /** 使用稍微落後角色的物理中心，讓拖曳整隻角色時產生受控的慣性晃動。 */
   enableRootMotionSway: () => void;
-  /** 拍一張目前角色的小照片(透明背景 PNG dataURL)。side=true 從側面拍(臉朝右) */
-  snapshot: (side: boolean) => string;
+  /** 拍一張目前角色的小照片(透明背景 PNG dataURL)。俯視時角色朝畫面下方 */
+  snapshot: (view: 'front' | 'side' | 'top') => string;
   /** 像素級命中探針:設定要檢測的螢幕座標(CSS px),負值 = 關閉 */
   setHitProbe: (x: number, y: number) => void;
   /** 上一幀探針位置的 alpha 是否非透明(= 游標壓在看得到的角色上) */
@@ -711,15 +711,19 @@ export function createViewer(opts: { transparent: boolean; background?: number; 
   if (opts.container) observer?.observe(opts.container);
   window.addEventListener('resize', onWindowResize);
 
-  /** 設定面板的原點小人用:以角色為中心拍正面/側面小圖(側面 = 從 -X 拍,臉朝畫面右)。
+  /** 設定面板的原點小人用:以角色為中心拍正面、側面或俯視小圖(側面 = 從 -X 拍,臉朝畫面右)。
    *  ⚠️ 一定要用「主渲染器 + 離屏 RenderTarget」拍——另開第二個 WebGLRenderer 會與
    *  主 context 共用材質並污染著色狀態(實測:拍完後 body 不再回應光的方向)。 */
   const SNAP_W = 120;
   const SNAP_H = 160;
-  function snapshot(side: boolean): string {
+  const snapshot: Viewer['snapshot'] = (view) => {
     const cam = new THREE.PerspectiveCamera(25, SNAP_W / SNAP_H, 0.1, 20);
     const p = root.position;
-    if (side) cam.position.set(p.x - 3.9, p.y + 0.85, p.z);
+    if (view === 'top') {
+      // 從 +Y 往下看，畫面向右為 +X，向下為 +Z。
+      cam.up.set(0, 0, -1);
+      cam.position.set(p.x, p.y + 6.6, p.z);
+    } else if (view === 'side') cam.position.set(p.x - 3.9, p.y + 0.85, p.z);
     else cam.position.set(p.x, p.y + 0.85, p.z + 3.9);
     cam.lookAt(p.x, p.y + 0.85, p.z);
 
@@ -759,7 +763,7 @@ export function createViewer(opts: { transparent: boolean; background?: number; 
     }
     ctx.putImageData(img, 0, 0);
     return cv.toDataURL('image/png');
-  }
+  };
 
   let disposal: Promise<void> | undefined;
   function dispose(): Promise<void> {

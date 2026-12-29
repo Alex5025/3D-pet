@@ -4,6 +4,7 @@ import { t } from '../shared/i18n';
 import { appDialog } from './appDialog';
 
 const panel = document.querySelector<HTMLDetailsElement>('#roles')!;
+const activeRoles = panel.querySelector('#roles-active')!;
 const field = panel.querySelector('fieldset')!;
 const status = panel.querySelector('[role=status]')!;
 const preview = panel.querySelector('pre')!;
@@ -136,6 +137,10 @@ async function request(action: RoleRequest['action']): Promise<boolean> {
     return true;
   }
   saved = result;
+  activeRoles.textContent = result.selection.enabled
+    ? result.roles.filter(role => Object.hasOwn(result.selection.rules, role.name))
+      .map(role => role.name).join(' · ')
+    : '';
   restore();
   if (action === 'save') {
     status.textContent = t('roles.saved');
@@ -187,6 +192,7 @@ export const rolePanel = {
     saveFailed = false;
     target = !panel.hidden && profile && workspace ? { id: profile.id, workspace } : undefined;
     saved = undefined;
+    activeRoles.textContent = '';
     notify();
     list.replaceChildren();
     enabled.checked = false;
