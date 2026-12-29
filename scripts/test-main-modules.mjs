@@ -96,6 +96,7 @@ try {
   const terminal = [];
   const original = { log: console.log, warn: console.warn, error: console.error };
   for (const level of Object.keys(original)) console[level] = (...args) => terminal.push(args.join(' '));
+  const errorListeners = [process.stdout, process.stderr].map(stream => stream.listenerCount('error'));
   const restoreLogging = api.installRuntimeLogging();
   try {
     console.error('[main] private-prompt', 'test-token');
@@ -105,13 +106,22 @@ try {
     console.log('[power] 功率檔位 → eco(battery=true thermal=fair screenOff=false)');
     console.error('[storage] 清理失敗', Object.assign(new Error('test-token'), { code: 'EACCES' }));
     api.traceRequest(() => console.error('[history]', 'HISTORY_TURN_CONFLICT'));
+    const beforeDisconnect = terminal.length;
+    process.stderr.emit('error', Object.assign(new Error('測試管線已關閉'), { code: 'EPIPE' }));
     console.warn('[agent]', 'SHUTDOWN_FAILED');
+    assert.equal(terminal.length, beforeDisconnect);
+    console.log('[main]', 'MAIN_EVENT');
+    assert.equal(terminal.length, beforeDisconnect + 1);
+    process.stdout.emit('error', Object.assign(new Error('測試管線已關閉'), { code: 'EPIPE' }));
+    console.log('[main]', 'MAIN_EVENT');
+    assert.equal(terminal.length, beforeDisconnect + 1);
     api.recordRequest(performance.now() - 100, true);
     api.recordRequest(performance.now() - 20, false);
   } finally {
     restoreLogging();
     Object.assign(console, original);
   }
+  assert.deepEqual([process.stdout, process.stderr].map(stream => stream.listenerCount('error')), errorListeners);
   const log = await readFile(join(api.runtimeLayout().logs, `main-${new Date().toISOString().slice(0, 10)}.log`), 'utf8');
   for (const output of [log, terminal.join('\n')]) {
     assert.match(output, /\[error\] \[main\] source=main line=\d+/);
