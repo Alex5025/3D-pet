@@ -1,5 +1,5 @@
 {
-  "source": "6ea0baa017b780caabb5684ef5aca6b19a6ea25faccab09e74951608d0b85fad",
+  "source": "43f05f9256650bc9533bb61faa3a0b0aa0a455c9de46ce028ab02817de896567",
   "assets": [
     {
       "id": "1f_side_parasol_set",
@@ -1135,10 +1135,10 @@
       "baseline": {
         "1f_tokonoma": "97cf24175e3c81a63723ef086f3396c17a49174f844be6a327416aaaa30a5f85",
         "1f_tokonoma_flowers": "6972b614caf9b546f413135e30523f620528d3b343ca9423ac795eca64d06874",
-        "1f_tokonoma_scroll": "4dc511e3267eca6db7d870d79e9e5d87fe8fba352a6340f74ffacbc9c3f68669",
+        "1f_tokonoma_scroll": "32c7c2e65ccd6b515aaac0638ab6413370c76d0195dac7b488650ffe056a28b9",
         "1f_tokonoma_vase": "3edda339076a08abd9429a6679d00adf1f4e73f8b9da7aea4c068dd0caf9c40f"
       },
-      "sha256": "6a6949f7dc352a0eeb5a185c0006a104d585f4190de7508670d6bb18d40a9b06"
+      "sha256": "fd016ab4a2cae80d6f3b4f2da0d113a6fb1516a842496c5519c389a7885ef2c1"
     },
     {
       "id": "1f_tea_cabinet_set",
@@ -1466,7 +1466,7 @@
       "baseline": {
         "1f_vinyl_shelf": "6ce94f9d4e6ed8cd34826427e63931b4147ba179b662cf44e033e3e829326df8",
         "1f_vinyl_shelf_arm": "48fef8fd9beee249884064c7f580b382844378bcc85b0aa8dbbfb66811933b3d",
-        "1f_vinyl_shelf_art": "01811e3d6d0908bee842b6b10e1611f92303e267be64ef4adbf037429109bc33",
+        "1f_vinyl_shelf_art": "c1888bc3889e9b0db772a9a867b1cbd755ac61397da6ee360ec6b4e269b1b1bb",
         "1f_vinyl_shelf_player": "0154a422094a4aedba040b57592f433c95405967198ce3cde81b0c70863cae5e",
         "1f_vinyl_shelf_record": "8cb8cd721c3821d5de855aa67eaf1d0f61ea944d082693e743cc32fe9bdc6889",
         "1f_vinyl_shelf_sleeve_1_01": "bba03d359f7488c7dfbb67acc6834a2473eaf907e9e657ede32f2263b042d1e0",
@@ -1518,7 +1518,7 @@
         "1f_vinyl_shelf_sleeve_2_24": "4eff4440c076bd8d4480d090dd3bcbc5efad4e087d750efef6735db4a632216d",
         "1f_vinyl_shelf_sleeve_2_25": "5075f1afa5779bb4fadea6c4727bd8e52de375914c661c02084b88a8522add99"
       },
-      "sha256": "78c80698c94ce02e6345377e7db6f7cfc4ba79d22d553a24c492e29e0b560b8b"
+      "sha256": "6be8453046d6b307fd43cdc9e062a0da71957c6073ef46978a825158cf9bfc7a"
     },
     {
       "id": "1f_vinyl_shelf_player_set",
@@ -2143,9 +2143,9 @@
       ],
       "baseline": {
         "2f_easel": "35fddff4052b4310bffff27001f5b8e4edfec92bf4c365ac60937b2d33959bbd",
-        "2f_easel_canvas": "4c674a36e2ba7ab8079ecbd74b9db1ab5b805c8ab5aff98a1c165abdf797fd9a"
+        "2f_easel_canvas": "da1fbbb285e6f4745d940238ec28f54fe7c5483e4f0f0bf7a54d09f7e874bd55"
       },
-      "sha256": "83a60534f7847c5aee4cf83603779ad20f622cd2696603f0412dc233d6497f63"
+      "sha256": "67acf49661fe176cafea609e22a5f6cd1f852556d44a57dee9b617a5fce6b32e"
     },
     {
       "id": "2f_bookshelf_set",
@@ -4730,14 +4730,14 @@
       "file": "單件/起居與寢室/1f_tokonoma_scroll.blend",
       "image": "previews/1f_tokonoma_scroll.png",
       "size": [
-        0.109,
+        0.044,
         0.837,
         1.81
       ],
       "baseline": {
-        "1f_tokonoma_scroll": "4dc511e3267eca6db7d870d79e9e5d87fe8fba352a6340f74ffacbc9c3f68669"
+        "1f_tokonoma_scroll": "32c7c2e65ccd6b515aaac0638ab6413370c76d0195dac7b488650ffe056a28b9"
       },
-      "sha256": "7e85de632fd0c9627d646e0d28730884615f6f4b2a41b6fa25aceac91336cc6e"
+      "sha256": "55f86a329e0bb583e868fca83528871ee7bc990b50a89d51442307040c28e9da"
     },
     {
       "id": "1f_tokonoma_vase",
@@ -7761,13 +7761,13 @@
       "image": "previews/1f_vinyl_shelf_art.png",
       "size": [
         0.95,
-        0.1,
+        0.038,
         1.24
       ],
       "baseline": {
-        "1f_vinyl_shelf_art": "01811e3d6d0908bee842b6b10e1611f92303e267be64ef4adbf037429109bc33"
+        "1f_vinyl_shelf_art": "c1888bc3889e9b0db772a9a867b1cbd755ac61397da6ee360ec6b4e269b1b1bb"
       },
-      "sha256": "91dcb5f874ebea4b589ba525fff528849ec10768b6767e048cd0f223f0b64297"
+      "sha256": "db1c7ebfc584400bb89a3f6accc90fcc22a5d439e22fa7f7de7946bb0d4478d9"
     },
     {
       "id": "1f_music_tatami_mat_02",
@@ -19578,13 +19578,13 @@
       "image": "previews/2f_easel_canvas.png",
       "size": [
         0.804,
-        0.1,
-        0.969
+        0.1466,
+        0.9651
       ],
       "baseline": {
-        "2f_easel_canvas": "4c674a36e2ba7ab8079ecbd74b9db1ab5b805c8ab5aff98a1c165abdf797fd9a"
+        "2f_easel_canvas": "da1fbbb285e6f4745d940238ec28f54fe7c5483e4f0f0bf7a54d09f7e874bd55"
       },
-      "sha256": "7881ad4d7ac7f2fe69794f043039aa4693ddab9ab64ae0bacec4ed91dd78904e"
+      "sha256": "08f5269f0c854c3c38cc33a1427e2fdf160526881e4b2482a050ea62f470ec13"
     },
     {
       "id": "2f_bedroom",
