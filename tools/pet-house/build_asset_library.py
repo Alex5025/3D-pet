@@ -18,6 +18,7 @@ import garden_walk
 import house_assets_a
 import house_assets_b
 import koi
+import onsen_maple
 import wind_chime
 from pet_house_asset_sync import signature
 
@@ -400,6 +401,8 @@ def create(entry, source, output, catalog):
     end = scene.frame_end
     if school:
         scene.frame_end = koi.PERIOD
+    elif any(name in onsen_maple.LEAVES for name in entry['members']):
+        scene.frame_end = onsen_maple.PERIOD
     elif entry['id'].startswith('1f_wind_chime'):
         scene.frame_end = wind_chime.PERIOD
     bpy.ops.wm.save_as_mainfile(filepath=str(path), copy=True, compress=True)

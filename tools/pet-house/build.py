@@ -27,6 +27,7 @@ import junctions_b
 import koi_leaves
 import laptop_display
 import milk_fridge
+import onsen_maple
 import parasol
 import pet_house_asset_sync
 import poster_prints
@@ -627,6 +628,7 @@ def setup():
         for x in ([1,3,6.8,11.8,15.5,18.55] if z==L else [6,10.6,14.9]):
             point(x,2.75,z+1.98,57 if z==L else 39,.68,(1,.72,.46),upper if z==U else lower)
     scene.camera = camera('定案視角',(10.1,-6.17,3.44),(-.36,-1,.324),25.4)
+    scene.display.shading.color_type = 'TEXTURE'
     for screen_data in bpy.data.screens:
         for area in screen_data.areas:
             for space in area.spaces:
@@ -4482,6 +4484,7 @@ side_bonsai.refine(scene)
 stone_lantern.refine(scene)
 bamboo_stream.refine(scene, spout_tip, stream_offset, water_level)
 water_surfaces.refine(scene, spout_tip, stream_offset, water_level)
+onsen_maple.animate(scene)
 
 # 重新建屋時也套用本機素材，但不蓋過生成器同時改動的造型。
 asset_folder = ROOT / 'models/pet-house/asset-library'
@@ -4507,6 +4510,7 @@ def export():
     bpy.ops.wm.save_as_mainfile(filepath=str(out/'pet-house.blend'),compress=True)
     koi.prepare_export(scene)
     wind_chime.prepare_export(scene)
+    onsen_maple.prepare_export(scene)
     garden_walk.export_action(scene)
     stone_lantern.export_actions(scene)
     study_desk.export_lamp_action(desk_lamp)

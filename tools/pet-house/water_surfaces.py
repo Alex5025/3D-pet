@@ -43,7 +43,12 @@ def _paint(pond, size):
         distance = np.minimum(np.hypot(u/1.95, v/1.425), np.hypot((u+.89)/.985, (v-1.319)/.855))
     else:
         distance = np.hypot(2*x, 2*y)
+        # 只拉開湯池貼圖的紋路間距，保留原本的深淺漸層及水面運動。
+        u, v = .73*u, .73*v
     wide, band, gleam = _light(u, v)
+    if not pond:
+        band *= .80
+        gleam *= .80
     # 近岸與落水處留白，讓細水輪、葉緣和浮盆仍然清晰。
     gleam *= np.clip((1.06-distance)*3, .25, 1)
     depth = 1-np.clip((distance-.21)/.87, 0, 1)**1.8

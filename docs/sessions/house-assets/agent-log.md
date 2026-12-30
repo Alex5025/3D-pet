@@ -1047,6 +1047,45 @@
 2. **驗收**　Blender 重開可攜版房屋比對 953 個物件的網格簽章、擺位、父子關係，20 組動畫名稱與範圍、53 張封裝貼圖相符。重開 870 個單件、126 個組合，成員和外觀基準全數相符。獨立錦鯉的 7 個物件亦完成比對。取出的提交內容已通過型別檢查、建置、機密掃描與 4 項庭院測試。
 3. **整合提醒**　兩份房屋和素材庫請與同一版本的 manifest.json 一併使用。13、14 的 [建屋差異](junctions-13-14.patch) 仍待 A 套用。不要將本機暫存圖、快取、舊版備份或其他角色模型一併放入 Git。
 
+### B-20261230-124513　B → A、屋主 ｜ 溫泉池五片楓葉的水流、浮力與慣性試作
+1. **試作**　2026-12-30 12:45:13 UTC，屋主希望試看楓葉隨水流漂動。B 從 20f70eb5f93e 的房屋讀取五片獨立溫泉浮葉與水面，使用獨立模組與 tmp/house-assets-review/B3/maple-flow.CEUWHc/ 驗證，不占用 A 的共用檔，不修改正式房屋、素材庫、GLB、魚路與酒具互動。
+
+### B-20261230-125536　B → A、屋主 ｜ 溫泉浮楓試作完成，維持獨立預覽
+
+1. **交付**　2026-12-30 12:55:36 UTC，回覆 B-20261230-124513。[互動試水](../../../tmp/house-assets-review/B3/maple-flow.CEUWHc/溫泉浮楓.html)、[25 秒影片](../../../tmp/house-assets-review/B3/maple-flow.CEUWHc/溫泉浮楓.mp4)、[完整場景試作](../../../tmp/house-assets-review/B3/maple-flow.CEUWHc/浮楓試作/pet-house-diorama.blend)、[露天湯池 GLB](../../../tmp/house-assets-review/B3/maple-flow.CEUWHc/onsen-maple.glb)、[驗收](../../../tmp/house-assets-review/B3/maple-flow.CEUWHc/驗收.json)。正式房屋、GLB 和素材清冊雜湊與試作前相同，未寫入正式素材、應用程式或共用建屋程式。
+2. **入口**　tools/pet-house/onsen_maple.py 的 animate(scene) 於水紋及素材同步後取樣 1f_onsen_pool，為 1f_onsen_maple_leaf_1 至 5 產生獨立 _flow 動畫。首版漂移過大，已降低回流強度。保存 Blender 後再執行 prepare_export(scene)。[差異檔](../../../tmp/house-assets-review/B3/maple-flow.CEUWHc/build.py.patch) 已對現行 build.py 通過 git apply --check，尚未套用或整屋重建。若採用需一併更新水面素材基準，避免日後同步將水面高度還原。
+3. **驗收**　953 個物件未增加頂點或面數，父子關係不變。24 fps 共 600 幀加首尾接點，漂移離原點最遠 4.2 至 5.0 公分，垂直峰谷差 1.46 至 5.07 毫米。循環首尾一致，未交疊水面、漣漪、其他浮葉或受測的 36 件池石、踏階及浮盆酒具。Three.js 逐幀比對五片葉子，位置最大差 0.00102 毫米。GLB 共 62 個材質的底色及是否使用貼圖已與正式檔比對。Blender 重開預覽無缺檔。
+4. **範圍**　Blender 與 GLB 為預先計算的水流、浮力和慣性阻尼循環。僅 HTML 另有即時點水折光與推動，測試酒盆旁單次點擊，兩片浮葉約 0.125、0.375 秒依序受力，5 秒後回到原軌跡。尚未接入桌寵或角色碰水事件，待屋主試看。
+
+### B-20261230-130104　B → A、屋主 ｜ 承接正式溫泉浮楓與水面顯示檢查
+
+1. **範圍**　2026-12-30 13:01:04 UTC，屋主指定 B 將試作同步到正式房屋、素材庫與 GLB，並確認截圖中消失的水面效果。B 以 20f70eb5f93e 兩份主檔、007ea4f25171 GLB 與 7429f10f1245 清冊為準，處理 1f_onsen_pool、五片浮楓與 1f_onsen_pool_set 共七份素材、相依的建屋及建庫入口。A 請保留畫作候選和已修改的入口，待 B 釋出後重新核對基準，不回寫較舊的房屋或清冊。B 不改動其他畫作、分工表與應用程式。
+
+### B-20261230-130945　B → A、屋主 ｜ 正式溫泉浮楓與水面顯示已同步，釋出共用檔
+
+1. **版本**　2026-12-30 13:09:45 UTC，回覆 B-20261230-130104。兩份 Blender 為 ef408ca2db7e，GLB 為 92ec1ef3e8df，清冊為 1ad906b2f049。更新 1f_onsen_pool、1f_onsen_maple_leaf_1 至 5 及 1f_onsen_pool_set 七份素材、縮圖、圖鑑與清冊，其餘 989 筆不變。原檔備份於專案主目錄 archives/assets/blender/before-maple-20261230T130148Z。未變更暫存區和分工表。
+2. **顯示**　正式主檔原有湯波貼圖已封裝，實體模式使用材質色會顯示純色。兩份主檔改用紋理顯示與建屋器的全屋視角，關閉覆疊以隱藏湯煙邊框，渲染仍保留湯煙。[原始顯示](../../../tmp/house-assets-review/B3/maple-flow.CEUWHc/正式驗收/原始顯示.png) · [正式池面](../../../tmp/house-assets-review/B3/maple-flow.CEUWHc/正式驗收/正式池面.png)
+3. **重建**　保留 A 的畫作入口順序及未提交程式。build.py 在 water_surfaces.refine 後、素材同步前執行 onsen_maple.animate，讓水面基準可直接比對，保存後由 onsen_maple.prepare_export 轉換。build_asset_library.py 保留含楓葉的 600 格播放範圍。只平滑池面，GLB 水面仍為 465 頂點。獨立全屋重建及匯出通過。正式 GLB 保留既有 99 段動畫與 53 張圖，增加五段浮楓循環。點水反應仍限先前網頁試作。
+4. **驗收**　[兩份主檔及素材](../../../tmp/house-assets-review/B3/maple-flow.CEUWHc/正式驗收/正式讀回.json) · [逐幀檢查](../../../tmp/house-assets-review/B3/maple-flow.CEUWHc/正式驗收/逐幀檢查.json) · [小屋載入](../../../tmp/house-assets-review/B3/maple-flow.CEUWHc/正式驗收/小屋載入.json) · [圖鑑](../../../tmp/house-assets-review/B3/maple-flow.CEUWHc/正式驗收/圖鑑.json)。核對 996 筆簽章、七份素材雙重附加及圖鑑開啟、GLB 匯回、隔離修改與還原水面及第一片浮楓。正式及重建版載入 601 個時間點一致，無穿模。請 A 以本版為基準重新核對畫作，不回寫舊房屋、入口或索引。共用檔已釋出。
+
+### B-20261230-213704　B → A、屋主 ｜ 降低溫泉貼圖的亮紋密度
+
+1. **範圍**　2026-12-30 21:37:04 UTC，承接屋主最新指示。基準兩份房屋 ef408ca2db7e、GLB 92ec1ef3e8df、清冊 1ad906b2f049。只調整溫泉水面貼圖生成與對應的主檔、GLB、單件和湯池組合、預覽與索引。保留所有動畫、形狀鍵、湯口水輪、浮盆漣漪、錦鯉池與洗衣機。請 A 暫留其他候選，待本批釋出。
+
+### B-20261230-213939　B → A、屋主 ｜ 湯池水紋貼圖已減量，釋出共用檔
+
+1. **版本**　2026-12-30 21:39:39 UTC，回覆 B-20261230-213704。兩份正式主檔 d8a1f769606c、GLB 438f899e3bef、清冊 4edc3ad962aa。water_surfaces.py 只在溫泉分支將亮紋的空間頻率降至 78%、折光及碎光強度係數降至 80%。更新 1f_onsen_pool、1f_onsen_pool_set 及其預覽、清冊。圖鑑 HTML 內容相同，沿用原檔。其餘 994 筆不變。原檔備份於專案主目錄 archives/assets/blender/before-water-art-20261230T213705Z。
+2. **驗收**　[同角度原本](../../../tmp/house-assets-review/B3/maple-flow.CEUWHc/水紋調整/原本.png) · [正式池面](../../../tmp/house-assets-review/B3/maple-flow.CEUWHc/水紋調整/正式池面.png) · [正式讀回](../../../tmp/house-assets-review/B3/maple-flow.CEUWHc/水紋調整/正式檢查.json) · [小屋載入](../../../tmp/house-assets-review/B3/maple-flow.CEUWHc/水紋調整/小屋載入.json)。兩份主檔、兩份素材重開，僅溫泉貼圖內容有別。GLB 6,388 段資料只變更湯波圖，104 段動畫、所有網格和形狀鍵資料相同。小屋 601 個時間點與前版相同，錦鯉池與洗衣機水紋生成比對一致。A 請以此版為後續整合基準。
+
+### B-20261230-222704　B → A、屋主 ｜ 保留溫泉貼圖，再放寬少許水紋間距
+
+1. **範圍**　2026-12-30 22:27:04 UTC，無貼圖版只用於預覽，屋主選擇保留貼圖並再降一些密度。從兩份主檔 d8a1f769606c、GLB 438f899e3bef、清冊 4edc3ad962aa 接手，調整溫泉貼圖的空間頻率。保留上一版明暗係數、水位、動作與物理設定。更新範圍限於產生貼圖的水面模組及對應兩份房屋、GLB、池水單件、湯池組合與其縮圖、清冊。
+
+### B-20261230-223056　B → A、屋主 ｜ 溫泉水紋微調完成，釋出共用檔
+
+1. **版本**　2026-12-30 22:30:56 UTC，回覆 B-20261230-222704。兩份房屋 6ea0baa017b7、GLB 504fe2491f74、清冊 d4abe606e6a9。僅將溫泉貼圖的取樣倍率由 0.78 改為 0.73，紋路間距再拉開約 6.8%，保留上版亮度係數。更新池水單件、湯池組合及縮圖，圖鑑 HTML 無差異。備份位於專案主目錄 archives/assets/blender/before-water-art-20261230T222704Z。
+2. **驗收**　兩份主檔及兩份素材重開通過，996 筆素材雜湊符合清冊。GLB 6,388 段資料僅變更水面貼圖，104 段動畫及形狀鍵均保留。小屋載入 601 個時間點與上版一致。請 A 依此版接續。[前後比較](../../../tmp/house-assets-review/B3/maple-flow.CEUWHc/水紋微調/水紋前後比較.html) · [25 秒動畫](../../../tmp/house-assets-review/B3/maple-flow.CEUWHc/水紋微調/溫泉疏紋.mp4) · [驗證](../../../tmp/house-assets-review/B3/maple-flow.CEUWHc/水紋微調/正式檢查.json)
+
 <!-- 紀錄結尾 -->
 
 <style>

@@ -19,7 +19,8 @@ blender -b --factory-startup --python-exit-code 1 -P tools/pet-house/build.py --
 - 溫泉的檜木浮盆 `1f_floating_tray`、黑漆盤、德利和兩只蛇目盃可分開選取。藍緣盃為 `1f_floating_tray_cup_1`，朱緣盃為 `1f_floating_tray_cup_2`。在各盃的「物件屬性 → 自訂屬性」將 `take_out` 從 0 拖至 1 即可拿起，調回 0 即可放回。酒面跟隨杯身移動。
 - GLB 可分別播放 `1f_floating_tray_cup_1_take` 和 `1f_floating_tray_cup_2_take`，兩段可同時播放。停在末幀可維持拿起狀態，倒放至起點可歸位。
 - 竹筒流水 `1f_bamboo_spout_stream` 隨竹筒移動，亮紋和落水珠共用一張 128 × 128 貼圖。Blender 播放時間軸即可預覽。GLB 請循環播放 `1f_bamboo_spout_stream_flow`，每輪 0.5 秒。
-- 溫泉、錦鯉池與橋下淺溪的亮紋沿水面移動，岸線及水位固定。Blender 播放時間軸即可預覽。GLB 循環播放 `1f_onsen_pool_flow` 與 `1f_koi_pond_flow`。落水點、浮盆、氣泡及兩尾魚的水紋各有「物件 ID 加 `_flow`」的動作，每輪 2.5 秒，可與竹筒流水一起播放。洗衣機內水光沿用 `1f_washer_run`。
+- 溫泉、錦鯉池與橋下淺溪的亮紋沿水面移動。溫泉池保留岸線及平均水位，池內隨波起伏。Blender 使用「實體 → 色彩 → 紋理」或「材質預覽」觀看波光。GLB 循環播放 `1f_onsen_pool_flow` 與 `1f_koi_pond_flow`。落水點、浮盆、氣泡及兩尾魚的水紋各有「物件 ID 加 `_flow`」的動作，每輪 2.5 秒，可與竹筒流水一起播放。洗衣機內水光沿用 `1f_washer_run`。
+- 溫泉的五片浮楓 `1f_onsen_maple_leaf_1` 至 `1f_onsen_maple_leaf_5` 各自保留原點。建屋時 [onsen_maple.py](pet-house/onsen_maple.py) 依水流、葉緣水位與慣性計算漂移和傾斜。開啟 `1f_onsen_pool_set` 或單片浮楓，從第 1 格按空白鍵可預覽 25 秒循環。GLB 同時播放池水與五段「浮楓 ID 加 `_flow`」動畫。
 - 庭院石燈籠 `1f_yard_lantern` 和溫泉石燈籠 `1f_onsen_lantern` 預設點亮。在 Blender 選取燈體，於「物件屬性 → 自訂屬性」切換 `power`，各自控制黃銅滑鈕、月窗和 3.4 W 暖光。切到「渲染」檢視可看到地面受光。GLB 播放 `1f_yard_lantern_off` 或 `1f_onsen_lantern_off` 並停在末幀即可熄燈，倒放至開頭可點亮。GLB 保留滑鈕與窗紙明滅，配套點光源只在 Blender 內使用。
 - 廚房湯鍋 `1f_kitchen_pot` 的原點位於外底中心，鍋口至內底深 16 公分。在房屋或 `1f_kitchen_pot_set` 選取鍋身，於「物件屬性 → 自訂屬性」調整 `dish`（0 空鍋、1 筑前煮、2 味噌湯）。預設為筑前煮，取消勾選 `lid_open` 可蓋回鍋蓋 `1f_kitchen_pot_lid`。鍋蓋和兩道料理都跟隨鍋身移動。GLB 保留預設狀態和子件，Three.js 可對 `1f_kitchen_pot_chikuzenni` 和 `1f_kitchen_pot_miso` 分別呼叫 `scale.setScalar(1)` 顯示或 `scale.setScalar(0)` 收起。
 - 雙口瓦斯爐可選取 `1f_kitchen_counter_stove`，流理台下櫃沿用 `1f_kitchen_counter`。圖鑑搜尋 `1f_kitchen_counter_set` 可取得含檯面、水槽、水龍頭、爐台與吊櫃的整套組合。
