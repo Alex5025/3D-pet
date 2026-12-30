@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>側庭散步 ・ 日式箱庭</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--ink:#263f34;--muted:#667366;--paper:#fffcf5;--rust:#b84932;--line:#dfdfcf}
+body{margin:0;background:#f3f0e5;color:var(--ink);font-family:"PingFang TC","Noto Sans TC",sans-serif}
+main{min-height:100svh;display:grid;grid-template-columns:1fr clamp(320px,29vw,410px)}
+#stage{position:relative;min-width:0;min-height:490px;isolation:isolate;background:radial-gradient(ellipse at 49% 43%,#fffdf3 10%,#ecebde 95%)}
+canvas{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:manipulation}
+button{font:inherit;font-weight:500;letter-spacing:.045em;background:none;color:var(--ink);cursor:pointer;border:1px solid var(--line);border-radius:11px;display:inline-flex;align-items:center;justify-content:center;gap:.5em;min-height:46px;padding:0 .8em;transition:background .16s,color .16s,transform .16s}
+button:disabled{opacity:.55;cursor:wait}
+button:focus-visible{outline:3px solid #c57f42;outline-offset:3px}
+@media(hover:hover){button:hover:not(:disabled){background:#eff1e5;transform:translateY(-2px)}}
+button:active{transform:translateY(1px)}
+svg{width:1.35em;height:1.35em;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+#reset{position:absolute;right:22px;top:21px;font-size:14px;border-radius:24px;padding:0 16px;min-height:39px;background:#fffcf5da}
+#help{position:absolute;bottom:4%;width:100%;text-align:center;font-size:14px;letter-spacing:.08em;color:var(--muted);pointer-events:none}
+#hint{position:absolute;pointer-events:none;font-size:14px;color:white;background:#213a30ea;padding:.45em .85em;border-radius:20px;transform:translate(-50%,-135%)}
+aside{background:var(--paper);border-left:1px solid var(--line);display:flex;align-items:center;padding:34px clamp(25px,2.7vw,45px)}
+section{width:100%;max-width:410px;margin:auto}
+header{display:flex;align-items:center;gap:14px}
+.seal{width:42px;height:42px;border-radius:14px 11px 13px 10px;display:grid;place-items:center;color:#fff8e9;background:var(--rust);transform:rotate(-6deg)}
+.seal svg{width:30px;height:30px;fill:currentColor;stroke:none}
+h1{margin:0;font:600 clamp(31px,3vw,41px)/1.25 "Songti TC","Noto Serif TC",serif;letter-spacing:.1em}
+p{margin:0}
+#status{display:flex;align-items:center;gap:10px;margin:18px 0 24px;line-height:1.6;color:#48644f}
+#status:before{content:"";border-radius:50%;width:8px;height:8px;background:#799567;box-shadow:0 0 0 4px #edf0de;margin-left:4px}
+#trip,#trip:hover{background:#27513e;color:#fffced;min-height:54px;border:none;width:100%;font-size:17px;box-shadow:0 4px 8px #29433016}
+#trip:hover{background:#38664f}
+#trip svg{margin-left:auto}
+#trip{padding:0 1.1em}
+.group{margin-top:26px;border-top:1px solid var(--line);padding-top:22px}
+h2{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size:15px;letter-spacing:.12em;font-weight:600}
+h2 span{margin-left:auto;font-size:13px;letter-spacing:.04em;color:var(--muted);font-weight:400}
+.row{display:flex;gap:10px}
+.row button{flex:1}
+#stones{display:flex;justify-content:space-between;position:relative;isolation:isolate;margin:0 0 14px}
+#stones:before{content:"";position:absolute;top:50%;left:15px;right:15px;width:calc(100% - 30px);border-top:1px dashed #b9bda5;z-index:-1}
+#stones button{padding:0;width:14.7%;min-height:0;aspect-ratio:1;background:var(--paper);border-radius:50%;font:500 17px Georgia,serif}
+#stones button[aria-pressed=true]{background:var(--rust);color:white;border-color:var(--rust)}
+#stones button[data-next]{border:2px solid var(--rust);color:var(--rust)}
+#brush{width:100%}
+@media(max-width:780px) and (orientation:portrait), (max-width:630px) {
+  main{display:flex;flex-direction:column}
+  aside{border:0;border-top:1px solid var(--line);padding:20px 24px 24px}
+  section{max-width:500px}
+  #stage{flex:1;min-height:max(44svh,310px)}
+  #help{font-size:12px;bottom:9px}
+  #reset{right:12px;top:12px;min-height:34px;padding:0 11px;font-size:13px}
+  header{gap:9px} h1{font-size:26px} .seal{width:31px;height:31px;border-radius:9px}
+  .seal svg{width:24px;height:24px}
+  #status{font-size:14px;margin:10px 0 14px}
+  #trip,#trip:hover{min-height:45px;font-size:16px}
+  .group{margin-top:14px;padding-top:13px}
+  h2{font-size:14px;margin-bottom:10px}
+  #stones{margin-bottom:10px}#stones button{max-width:42px}
+  button{min-height:40px;font-size:15px}
+}
+@media(prefers-reduced-motion:reduce){button{transition:none}}
+</style>
+</head>
+<body>
+<main>
+  <div id="stage">
+    <canvas aria-label="側庭立體模型，點選踏石、草叢、木台或遮陽傘，也可使用旁邊的按鈕"></canvas>
+    <button id="reset" aria-label="回到起點並重設遮陽傘"><svg viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/></svg>重來</button>
+    <p id="help">點選庭院裡的踏石、草叢、木台或傘</p>
+    <span hidden id="hint"></span>
+  </div>
+  <aside>
+    <section>
+      <header>
+        <div class="seal"><svg viewBox="0 0 32 32"><ellipse cx="6" cy="13" rx="3" ry="4" transform="rotate(-24 6 13)"/><ellipse cx="12" cy="7" rx="3" ry="4"/><ellipse cx="20" cy="7" rx="3" ry="4"/><ellipse cx="26" cy="13" rx="3" ry="4" transform="rotate(24 26 13)"/><path d="M6 23Q6 20 11 16Q16 10 21 16Q26 20 26 23Q26 29 20 27Q16 25 12 27Q6 29 6 23"/></svg></div>
+        <h1>側庭散步</h1>
+      </header>
+      <p id="status" role="status">正在準備庭院…</p>
+      <button id="trip"><span>去傘下休息</span><svg viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button>
+      <div class="group">
+        <h2>踏步石<span>選一個落腳點</span></h2>
+        <div id="stones"></div>
+        <button id="brush"><svg viewBox="0 0 24 24"><path d="M12 21Q8 10 2 8q2 12 10 13c8-2 9-9 10-14q-8 4-10 14m-2-11 2-7 2 7"/></svg>去草叢探一探</button>
+      </div>
+      <div class="group">
+        <h2><svg viewBox="0 0 24 24"><path d="M2 12a10 9 0 0 1 20 0H2Zm10-11v21m-5 0h10M7 12q1-6 5-9 4 3 5 9"/></svg>遮陽傘<span id="shadeStatus">已撐開</span></h2>
+        <div class="row"><button id="fold">原地收合</button><button id="detach">收進傘筒</button></div>
+      </div>
+    </section>
+  </aside>
+</main>
+<script id="asset" type="application/octet-stream"><!-- MODEL --></script>
+<script>/* LICENSE */
+/* SCRIPT */</script>
+</body>
+</html>

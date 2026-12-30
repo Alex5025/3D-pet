@@ -88,8 +88,8 @@
 <text x="161.28" y="209.68" text-anchor="middle" font-size="10.5" font-weight="600" fill="#2d2014">竹編衣籃</text>
 <rect x="182.88" y="50.400000000000006" width="8.64" height="74.4" rx="3" fill="#f6efe2" stroke="#7b532f" stroke-width="1.2"/>
 <text x="187.2" y="91.60000000000001" text-anchor="middle" font-size="10.5" font-weight="600" fill="#4a311a">更衣室和紙障子拉門（乾區）</text>
-<ellipse cx="218.39999999999998" cy="26.400000000000002" rx="12" ry="12" fill="#f7d26a" stroke="#9b7421" stroke-width="1.2"/>
-<text x="218.39999999999998" y="30.400000000000002" text-anchor="middle" font-size="10.5" font-weight="600" fill="#3b2809">廊道行燈</text>
+<rect x="199.2" y="12.96" width="38.4" height="26.88" rx="3" fill="#f4f6f8" stroke="#8c96a0" stroke-width="1.2"/>
+<text x="218.39999999999998" y="30.400000000000002" text-anchor="middle" font-size="10.5" font-weight="600" fill="#24292f">牛奶冰箱</text>
 <rect x="202.56" y="103.19999999999999" width="31.68" height="79.19999999999999" rx="3" fill="#b8824e" stroke="#6c4623" stroke-width="1.2"/>
 <text x="218.39999999999998" y="146.79999999999998" text-anchor="middle" font-size="10.5" font-weight="600" fill="#fffaf3">緩衝歇腳長凳</text>
 <rect x="244.79999999999998" y="170.39999999999998" width="9.600000000000001" height="74.4" rx="3" fill="#f6efe2" stroke="#7b532f" stroke-width="1.2"/>
@@ -186,8 +186,8 @@
 <text x="720" y="24.4" text-anchor="middle" font-size="10.5" font-weight="600" fill="#ffffff">靛藍暖簾入口</text>
 <ellipse cx="727.2" cy="124.80000000000001" rx="12" ry="12" fill="#f7d26a" stroke="#9b7421" stroke-width="1.2"/>
 <text x="727.2" y="128.8" text-anchor="middle" font-size="10.5" font-weight="600" fill="#3b2809">玄關提燈</text>
-<rect x="771.8399999999999" y="100.80000000000001" width="29.759999999999998" height="115.19999999999999" rx="3" fill="#8a582f" stroke="#4d2f16" stroke-width="1.2"/>
-<text x="786.7199999999998" y="162.39999999999998" text-anchor="middle" font-size="10.5" font-weight="600" fill="#fffaf3">木製鞋櫃</text>
+<rect x="777.6" y="8.64" width="24" height="63.36" rx="3" fill="#8a582f" stroke="#4d2f16" stroke-width="1.2"/>
+<text x="789.6" y="44.32" transform="rotate(-90 789.6 40.32)" text-anchor="middle" font-size="10.5" font-weight="600" fill="#fffaf3">木製鞋櫃</text>
 <rect x="816.96" y="10.56" width="103.19999999999999" height="35.519999999999996" rx="3" fill="#8a582f" stroke="#4d2f16" stroke-width="1.2"/>
 <text x="868.56" y="32.32" text-anchor="middle" font-size="10.5" font-weight="600" fill="#fffaf3">黑膠唱片櫃＋唱機</text>
 <ellipse cx="943.1999999999999" cy="28.320000000000004" rx="12.96" ry="12.96" fill="#f7d26a" stroke="#9b7421" stroke-width="1.2"/>
