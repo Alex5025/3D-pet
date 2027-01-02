@@ -1,0 +1,12 @@
+{
+  "samples": 3593,
+  "frames": 108000,
+  "validQueries": 54000,
+  "wallSec": 3600.016,
+  "meanFootMiB": 879.7507100157044,
+  "sumCPUcheck": 33.78998965335977,
+  "metalMsCheck": 105.18686344295116,
+  "stablePIDs": true,
+  "hidden": true,
+  "framesMatch": 190
+}
