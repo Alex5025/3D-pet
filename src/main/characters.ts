@@ -175,6 +175,11 @@ export function createCharacters(deps: CharactersDeps) {
       settings.save({
         initialized: true, selectedPetId: registry.selectedPetId,
         defaultWorkspaceRoot: registry.defaultWorkspaceRoot, locale: registry.locale,
+        houseQuality: registry.houseQuality,
+        houseSize: registry.houseSize,
+        housePosition: registry.housePosition,
+        houseDisplayId: registry.houseDisplayId,
+        houseProfiles: registry.houseProfiles,
         pets: [...pets.values()].map(localPet),
       }, characters, reset);
     } catch (error) {
@@ -235,7 +240,12 @@ export function createCharacters(deps: CharactersDeps) {
     }
     registry = {
       schemaVersion: 2, selectedPetId: boot.selectedPetId ?? boot.pets[0]?.id ?? '', petIds: boot.pets.map((p) => p.id),
-      defaultWorkspaceRoot: boot.defaultWorkspaceRoot, locale: boot.locale as Locale | undefined
+      defaultWorkspaceRoot: boot.defaultWorkspaceRoot, locale: boot.locale as Locale | undefined,
+      houseQuality: boot.houseQuality,
+      houseSize: boot.houseSize,
+      housePosition: boot.housePosition,
+      houseDisplayId: boot.houseDisplayId,
+      houseProfiles: boot.houseProfiles,
     };
     settingsReady = true;
     rememberCommitted();

@@ -1,4 +1,5 @@
 import type { PetProject } from '../shared/projects';
+import type { HouseSettings } from '../shared/houseDisplay';
 import type { AgentBinding } from '../shared/agentEvents';
 
 export interface PetState {
@@ -55,7 +56,7 @@ export interface PetProfile {
   idleMotions?: string[];
 }
 
-export interface AppRegistry {
+export interface AppRegistry extends HouseSettings {
   schemaVersion: 2;
   selectedPetId: string;
   petIds: string[];

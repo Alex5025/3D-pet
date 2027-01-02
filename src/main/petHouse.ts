@@ -3,21 +3,58 @@ import { app, BrowserWindow, screen } from 'electron';
 import { join } from 'node:path';
 import { createResourceScope } from './resourceScope';
 import type { PetProfile } from './runtimeTypes';
+import { activeHouseDisplay } from './houseDisplay';
+import type { HouseSettings } from '../shared/houseDisplay';
+import type { HouseQuality } from '../shared/houseQuality';
+import { houseScreenRatio } from '../shared/houseSize';
+import type { HousePosition } from '../shared/housePosition';
+import { sameHouseView, type HouseView } from '../shared/houseView';
 
 interface HouseDeps {
+  readonly settings: HouseSettings;
   readonly pets: Map<string, PetProfile>;
   appearance(id: string): { path: string; wardrobe: Record<string, boolean> } | null;
   defaultVrmPath(): string;
+}
+
+function offset(space: number, margin: number, percent: number): number {
+  const inset = Math.min(margin, Math.floor(space / 2));
+  return inset + Math.round((space - 2 * inset) * percent / 100);
 }
 
 export function createPetHouse(deps: HouseDeps, platform = process.platform) {
   const scope = createResourceScope();
   let house: BrowserWindow | null = null;
   let previous = '';
-  function locate(): void {
-    const { x, y, width, height } = screen.getPrimaryDisplay().workArea;
-    const w = Math.min(460, width), h = Math.min(360, height);
-    house?.setBounds({ x: x + Math.max(0, width - w - 12), y: y + Math.max(0, height - h - 8), width: w, height: h });
+  let appliedQuality: HouseQuality | undefined;
+  let appliedView: HouseView | undefined;
+  function houseBounds(size?: number, preview?: HousePosition): Electron.Rectangle {
+    const { display, profile } = activeHouseDisplay(deps.settings);
+    const { bounds, workArea: { x, y, width, height } } = display;
+    const position = preview ?? profile.position;
+    // Electron 的螢幕與視窗座標已使用相同單位。僅在渲染畫布套用 Retina 倍率。
+    const ratio = houseScreenRatio(size ?? profile.size);
+    const w = Math.max(1, Math.min(width, Math.floor(bounds.width * ratio)));
+    const h = Math.max(1, Math.min(height, Math.floor(bounds.height * ratio)));
+    return { x: x + offset(width - w, 12, position.x), y: y + offset(height - h, 8, position.y), width: w, height: h };
+  }
+  function applySize(size?: number): void {
+    house?.setBounds(houseBounds(size));
+  }
+  function applyPosition(position?: HousePosition): void {
+    house?.setBounds(houseBounds(undefined, position));
+  }
+  function applyQuality(): void {
+    const { quality } = activeHouseDisplay(deps.settings).profile;
+    if (appliedQuality === quality || !house) return;
+    appliedQuality = quality;
+    house.webContents.send('house-quality-apply', quality);
+  }
+  function applyView(preview?: HouseView): void {
+    const view = preview ?? activeHouseDisplay(deps.settings).profile.view;
+    if (!house || (appliedView && sameHouseView(appliedView, view))) return;
+    appliedView = view;
+    house.webContents.send('house-view-apply', view);
   }
   function sync(): void {
     if (!house) return;
@@ -39,6 +76,7 @@ export function createPetHouse(deps: HouseDeps, platform = process.platform) {
       return { bytes: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), wardrobe: saved?.wardrobe ?? pet.wardrobe ?? {} };
     });
     house = new BrowserWindow({
+      ...houseBounds(),
       // Windows 使用一般非置頂視窗，避免遮住前景應用程式。
       ...(platform === 'darwin' ? { type: 'desktop' } : { minimizable: false }),
       title: 'VRM Pet House', show: false, transparent: true, frame: false,
@@ -51,20 +89,27 @@ export function createPetHouse(deps: HouseDeps, platform = process.platform) {
     house.webContents.on('will-navigate', event => event.preventDefault());
     scope.ipc.on('pet-house-roster-ready', rosterReady);
     house.once('ready-to-show', () => house?.showInactive());
-    locate();
     house.once('closed', () => {
       house = null;
       scope.dispose();
     });
     for (const event of ['display-added', 'display-removed', 'display-metrics-changed']) {
-      scope.listen(screen, event, locate);
+      scope.listen(screen, event, () => {
+        applySize();
+        if (appliedView) applyView();
+        if (appliedQuality !== undefined) applyQuality();
+      });
     }
     const dev = !app.isPackaged && process.env['ELECTRON_RENDERER_URL'];
     const loading = dev ? house.loadURL(`${dev}/petHouse.html`) : house.loadFile(join(__dirname, '../renderer/petHouse.html'));
     void loading.catch(error => console.error('[pet-house]', error));
   }
   function rosterReady(event: Electron.IpcMainEvent): void {
-    if (event.sender !== house?.webContents) return;
+    if (!event.senderFrame || event.senderFrame !== event.sender.mainFrame || event.sender !== house?.webContents) return;
+    appliedQuality = undefined;
+    applyQuality();
+    appliedView = undefined;
+    applyView();
     previous = '';
     sync();
   }
@@ -73,5 +118,5 @@ export function createPetHouse(deps: HouseDeps, platform = process.platform) {
     house?.destroy();
     house = null;
   }
-  return { start, dispose, sync };
+  return { start, dispose, sync, applyQuality, applySize, applyPosition, applyView };
 }
