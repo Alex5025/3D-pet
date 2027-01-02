@@ -1,0 +1,11 @@
+{
+  "title": "沖洗間",
+  "catalog": "../../catalog.json",
+  "files": [
+    "../../shared/basic.blend",
+    "../../shared/basic/stand.vrma",
+    "bath.blend",
+    "bath-A.vrma",
+    "bath-B.vrma"
+  ]
+}

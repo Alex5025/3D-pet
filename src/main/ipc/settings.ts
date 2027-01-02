@@ -1,7 +1,13 @@
 import { roleSettings } from '../subagents';
 import type { RoleRequest } from '../../shared/subagents';
 import { isAgentKind } from '../../shared/agentEvents';
-import { BrowserWindow, Tray, app, dialog, shell } from 'electron';
+import { isHouseQuality } from '../../shared/houseQuality';
+import { isHouseSize } from '../../shared/houseSize';
+import { isHousePosition, type HousePosition } from '../../shared/housePosition';
+import { isHouseView, sameHouseView, type HouseView } from '../../shared/houseView';
+import { isHouseDisplayId, type HouseDisplays, type HouseProfile } from '../../shared/houseDisplay';
+import { activeHouseDisplay } from '../houseDisplay';
+import { BrowserWindow, Tray, app, dialog, screen, shell } from 'electron';
 import { readFile, stat } from 'node:fs/promises';
 import { parseCharacterExport, type CharacterFileResult } from '../../shared/character';
 import { LOCALES, getLocale, resolveLocale, setLocale, t, type Locale } from '../../shared/i18n';
@@ -20,7 +26,11 @@ export interface IpcSettingsDeps {
   readonly controlWin: BrowserWindow | null;
   readonly refreshTray: () => void;
   readonly tray: Tray | null;
-  readonly persistConfigSync: () => void;
+  readonly persistConfigSync: () => boolean;
+  readonly applyHouseQuality: () => void;
+  readonly applyHouseSize: (preview?: number) => void;
+  readonly applyHousePosition: (preview?: HousePosition) => void;
+  readonly applyHouseView: (preview?: HouseView) => void;
   readonly storageError: string;
   readonly pets: Map<string, PetProfile>;
   readonly serializeCharacter: <T>(operation: () => Promise<T>) => Promise<T>;
@@ -47,6 +57,30 @@ export function createIpcSettings(deps: IpcSettingsDeps) {
   function allowed(event: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent, ...windows: (BrowserWindow | null)[]): boolean {
     return !!event.senderFrame && event.senderFrame === event.sender.mainFrame &&
       windows.some(win => !!win && event.sender === win.webContents);
+  }
+
+  function houseDisplays(): HouseDisplays {
+    const primaryId = screen.getPrimaryDisplay().id;
+    const { display, profile } = activeHouseDisplay(deps.registry);
+    return {
+      selectedId: deps.registry.houseDisplayId ?? null,
+      activeId: display.id,
+      profile,
+      displays: screen.getAllDisplays().filter(display => isHouseDisplayId(display.id))
+        .map(({ id, label, bounds }) => ({ id, label, primary: id === primaryId, width: bounds.width, height: bounds.height })),
+    };
+  }
+
+  // 拖曳途中切換或拔除螢幕時，延遲送達的預覽與儲存不得修改另一台螢幕。
+  function currentProfile(expectedId: unknown) {
+    const { display, profile } = activeHouseDisplay(deps.registry);
+    if (!isHouseDisplayId(display.id) || (expectedId !== undefined && display.id !== expectedId)) return null;
+    return { id: display.id, profile };
+  }
+
+  function saveProfile(id: number, profile: HouseProfile): boolean {
+    deps.registry.houseProfiles = { ...deps.registry.houseProfiles, [id]: profile };
+    return deps.persistConfigSync();
   }
 
   /** 集中套用:main 自己換語言 → 廣播三視窗 → Tray/標題/tooltip 重建 → 清模型清單快取(label 含翻譯)。 */
@@ -217,6 +251,91 @@ export function createIpcSettings(deps: IpcSettingsDeps) {
       deps.scheduleConfigFlush();
       deps.controlWin?.webContents.send('workspace-root-apply', path);
       return path;
+    });
+
+    scope.ipc.handle('house-size-get', event =>
+      allowed(event, deps.controlWin) ? activeHouseDisplay(deps.registry).profile.size : null);
+    // 拖曳期間只調整視窗，放開滑桿時才儲存，不逐幀寫入資料庫。
+    scope.ipc.on('house-size-preview', (event, value: unknown, expectedId: unknown) => {
+      if (!allowed(event, deps.controlWin) || !currentProfile(expectedId)) return;
+      if (value === null) deps.applyHouseSize();
+      else if (isHouseSize(value)) deps.applyHouseSize(value);
+    });
+    scope.ipc.handle('house-size-set', (event, value: unknown, expectedId: unknown) => {
+      if (!allowed(event, deps.controlWin) || !isHouseSize(value)) return null;
+      const current = currentProfile(expectedId);
+      if (!current) return null;
+      const saved = current.profile.size === value || saveProfile(current.id, { ...current.profile, size: value });
+      deps.applyHouseSize();
+      return saved ? value : null;
+    });
+
+    scope.ipc.handle('house-display-get', event =>
+      allowed(event, deps.controlWin) ? houseDisplays() : null);
+    scope.ipc.handle('house-display-set', (event, value: unknown) => {
+      if (!allowed(event, deps.controlWin)) return null;
+      if (value !== null && (!isHouseDisplayId(value) || !screen.getAllDisplays().some(d => d.id === value))) return null;
+      const next = value ?? undefined;
+      if (next !== deps.registry.houseDisplayId) {
+        deps.registry.houseDisplayId = next;
+        if (!deps.persistConfigSync()) return null;
+      }
+      deps.applyHousePosition();
+      deps.applyHouseQuality();
+      deps.applyHouseView();
+      return houseDisplays();
+    });
+    for (const event of ['display-added', 'display-removed', 'display-metrics-changed']) {
+      scope.listen(screen, event, () => {
+        const win = deps.controlWin;
+        if (win && !win.isDestroyed()) win.webContents.send('house-displays-changed', houseDisplays());
+      });
+    }
+
+    scope.ipc.handle('house-position-get', event =>
+      allowed(event, deps.controlWin) ? activeHouseDisplay(deps.registry).profile.position : null);
+    scope.ipc.on('house-position-preview', (event, value: unknown, expectedId: unknown) => {
+      if (!allowed(event, deps.controlWin) || !currentProfile(expectedId)) return;
+      if (value === null) deps.applyHousePosition();
+      else if (isHousePosition(value)) deps.applyHousePosition(value);
+    });
+    scope.ipc.handle('house-position-set', (event, value: unknown, expectedId: unknown) => {
+      if (!allowed(event, deps.controlWin) || !isHousePosition(value)) return null;
+      const current = currentProfile(expectedId);
+      if (!current) return null;
+      const { position } = current.profile;
+      const saved = (value.x === position.x && value.y === position.y)
+        || saveProfile(current.id, { ...current.profile, position: value });
+      deps.applyHousePosition();
+      return saved ? value : null;
+    });
+
+    // 兩個角度一起套用，預覽期間不寫入螢幕設定。
+    scope.ipc.on('house-view-preview', (event, value: unknown, expectedId: unknown) => {
+      if (!allowed(event, deps.controlWin) || !isHouseDisplayId(expectedId) || !currentProfile(expectedId)) return;
+      if (value === null) deps.applyHouseView();
+      else if (isHouseView(value)) deps.applyHouseView(value);
+    });
+    scope.ipc.handle('house-view-set', (event, value: unknown, expectedId: unknown) => {
+      if (!allowed(event, deps.controlWin) || !isHouseDisplayId(expectedId) || !isHouseView(value)) return null;
+      const current = currentProfile(expectedId);
+      if (!current) return null;
+      const saved = sameHouseView(current.profile.view, value)
+        || saveProfile(current.id, { ...current.profile, view: value });
+      deps.applyHouseView();
+      return saved ? value : null;
+    });
+
+    scope.ipc.handle('house-quality-get', event =>
+      allowed(event, deps.controlWin) ? activeHouseDisplay(deps.registry).profile.quality : null);
+    scope.ipc.handle('house-quality-set', (event, value: unknown, expectedId: unknown) => {
+      if (!allowed(event, deps.controlWin) || !isHouseQuality(value)) return null;
+      const current = currentProfile(expectedId);
+      if (!current) return null;
+      if (value === current.profile.quality) return value;
+      if (!saveProfile(current.id, { ...current.profile, quality: value })) return null;
+      deps.applyHouseQuality();
+      return value;
     });
 
     /* ── 全域:介面語言(i18n)── */

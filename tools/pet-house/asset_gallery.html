@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>日式箱庭 · Blender 素材庫</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--ink:#282f2b;--mute:#686b60;--green:#224c40;--paper:#f8f7f2;--line:#deded4}
+body{margin:0 auto;max-width:1680px;padding:0 clamp(18px,4vw,72px);background:var(--paper);color:var(--ink);font:15px/1.5 -apple-system,"PingFang TC","Microsoft JhengHei",sans-serif}
+button,input,select,a{font:inherit;color:inherit}button,select,a{cursor:pointer}button{border:0;background:none;padding:0}
+:focus-visible{outline:3px solid #b65d3f;outline-offset:3px}
+header,.row,nav,.tools,.caption,.actions{display:flex;align-items:center;gap:12px}
+header{justify-content:space-between;padding:32px 0 23px}
+.brand{display:flex;align-items:center;gap:16px}
+.seal{display:grid;place-items:center;color:#fffaf2;background:#a3442b;width:50px;height:50px;border-radius:13px;transform:rotate(-4deg)}
+h1,h2,p{margin:0}
+h1{font:600 clamp(26px,3vw,38px)/1.3 "Songti TC","Noto Serif TC",serif;letter-spacing:.09em}
+small,.muted{font-size:13px;color:var(--mute)}.brand small{letter-spacing:.13em}
+label{display:flex;align-items:center;gap:10px;padding:12px 16px;background:white;border:1px solid var(--line);border-radius:12px;width:min(35vw,396px);color:var(--mute)}
+label:focus-within{border-color:var(--green)}input{background:transparent;width:100%;min-width:0;color:var(--ink);border:0}
+input:focus-visible{outline:0}
+nav{justify-content:space-between;padding:12px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);flex-wrap:wrap;position:sticky;top:0;background:var(--paper);z-index:2}
+.row{gap:5px}nav button,select{padding:8px 15px;font-size:14px;border-radius:22px}
+nav button:hover,.related button:hover{background:#e8e9de}
+nav button[aria-pressed=true],.primary{background:var(--green);color:#fff}
+nav button span{margin-left:.55em;font-size:12px;font-variant-numeric:tabular-nums;opacity:.82}
+select{background:transparent;border:1px solid #cccfc5;padding-right:10px}
+#help{padding:8px;color:var(--green)}.caption{justify-content:space-between;padding:20px 0 14px;color:var(--mute);font-size:13px}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(214px,1fr));gap:20px 16px;padding-bottom:56px}
+.card{display:block;border:1px solid var(--line);border-radius:14px;background:#fff;overflow:hidden;text-align:left;min-width:0;transition:box-shadow .18s,border-color .18s}
+.card:hover{border-color:#82988a;box-shadow:0 6px 18px #2340300c}
+.thumb{display:grid;place-items:center;position:relative;background:radial-gradient(ellipse at 48% 40%,#faf9f5,#ecebe3);aspect-ratio:1.18;overflow:hidden}
+.thumb img{display:block;position:absolute;height:86%;width:89%;object-fit:contain;filter:drop-shadow(0 8px 6px #3224151a);transition:transform .2s}
+.card:hover img{transform:scale(1.05)}.badge{font-size:11px;position:absolute;left:10px;top:10px;background:#fbfaf2ed;color:var(--green);border-radius:5px;padding:3px 8px;font-weight:600;letter-spacing:.03em}
+.info{display:block;padding:13px 15px 14px}
+.info b,.info code{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.info b{font-size:15px;font-weight:600}code{font:12px/1.5 ui-monospace,monospace;color:var(--mute);overflow-wrap:anywhere}
+.info code{margin-top:4px;font-size:11.5px}
+#empty{padding:12vh 0;text-align:center}
+dialog{border:1px solid var(--line);border-radius:20px;padding:26px;background:var(--paper);color:var(--ink);max-width:min(500px,92vw);width:100%;max-height:90dvh}
+dialog::backdrop{background:#15211982;backdrop-filter:blur(5px)}
+dialog .thumb{height:min(34vh,284px);width:100%;border-radius:12px;aspect-ratio:auto;margin:14px 0 20px}
+dialog h2{font-size:23px;letter-spacing:.04em;margin-bottom:5px}
+dialog .row{justify-content:space-between}
+.close{font-size:26px;line-height:1;width:32px;height:32px}
+.actions{margin:20px 0}.actions>*{flex:1;text-align:center;border-radius:10px;padding:11px;border:1px solid var(--green);font-size:14px;text-decoration:none}
+.related{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+.related button{background:#eeeee7;border-radius:6px;font-size:13px;padding:5px 10px}
+#details p{margin:10px 0 0}#helpBox p{margin:15px 0}#helpBox code{font-size:13px}#path{font-size:12px;margin-top:14px;color:var(--mute);overflow-wrap:anywhere}
+@media(max-width:740px){header{align-items:stretch;flex-direction:column;padding:22px 0 16px}label{width:100%}.tools{justify-content:space-between;width:100%;gap:4px}nav{gap:8px}nav button,select{padding:7px 10px;font-size:13px}.caption{padding:14px 0}.caption span:last-child{display:none}#grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.info{padding:11px}.info b{font-size:14px}.badge{font-size:10px;left:6px;top:6px}.thumb img{height:78%}.thumb{aspect-ratio:1}dialog{padding:18px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<header>
+<div class="brand">
+<div class="seal"><svg width="38" height="38" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 18 20 6l16 12H4Zm5 1v14h22V19M6 33h28M15 33V22h10v11M20 22v11M15 27h10M13 14h14"/></svg></div>
+<div><small>3D-PET　／　BLENDER</small><h1>日式箱庭素材庫</h1></div>
+</div>
+<label><svg viewBox="0 0 24 24" width="21" height="21" stroke="currentColor" stroke-width="1.8" fill="none"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+<input id="search" type="search" aria-label="搜尋素材" placeholder="搜尋名稱、空間或物件 ID"></label>
+</header>
+<nav><div class="row" id="tabs"></div>
+<div class="tools"><select id="category" aria-label="分類"></select>
+<select id="floor" aria-label="樓層"><option value="">所有樓層</option><option value="1f_">一樓</option><option value="2f_">二樓</option></select>
+<button id="help">使用說明</button></div></nav>
+<div class="caption"><span id="total" aria-live="polite"></span><span>選取縮圖查看尺寸、零件與 Blender 檔案</span></div>
+<main id="grid"></main>
+<p id="empty" hidden>找不到符合的素材。<button id="clear">清除篩選</button></p>
+<dialog id="details">
+<div class="row"><small id="section"></small><button class="close" aria-label="關閉">×</button></div>
+<div class="thumb"><img id="focusImage" alt=""></div>
+<h2 id="name"></h2><code id="ident"></code><p id="size" class="muted"></p><p id="guide"></p>
+<div class="actions"><a id="file" class="primary">取得 .blend</a><button id="copy">複製檔案路徑</button></div>
+<div id="relatedTitle" class="muted"></div><div class="related" id="related"></div><div id="path"></div>
+</dialog>
+<dialog id="helpBox">
+<div class="row"><h2>使用素材</h2><button class="close" aria-label="關閉">×</button></div>
+<p>1. 選取素材，複製檔案路徑。在 Blender 按 ⌘ O，使用 ⌘ ⇧ G 貼上路徑，或直接在 Finder 開啟對應的 .blend 檔。</p>
+<p>2. 想把素材加入其他場景，可在 Blender「資產瀏覽器」選取「3D-pet 日式箱庭」，將縮圖拖入 3D 視窗。若要編輯各個零件，在拖入時取消「實例化集合」。</p>
+<p>3. 「單件」保留單個物件的造型與材質。「組合」保留零件相對位置和跨物件控制。互動道具可在物件屬性的自訂屬性中調整。</p>
+<p>4. 啟用「3D-pet 日式箱庭素材同步」後，請在素材庫原路徑儲存 .blend，並保留物件名稱。房屋會在物件模式下更新造型與材質。確認後儲存房屋，即可把變更寫入主檔。</p>
+<p class="muted">請用「複製檔案路徑」開啟原件。下載到其他位置的副本不參與同步。圖鑑顯示建庫時的縮圖與尺寸。</p>
+</dialog>
+<script>
+const items=/*ASSETS*/;
+const $=id=>document.getElementById(id);
+const byId=new Map(items.map(i=>[i.id,i]));
+const isSet=i=>i.members.length>1;
+const group=i=>i.category.split('/')[1];
+const floorOf=i=>i.id.match(/^[12]f_/)?.[0] || (/^0[34] ・/.test(i.room)?'2f_':'1f_');
+const text=(id,v)=>{$(id).textContent=v};
+const info={
+  '1f_wind_chime':'播放時間軸，玻璃罩以天花板吊點為中心輕擺。',
+  '1f_wind_chime_strip':'播放時間軸，短冊與中空玻璃管輕擺，偶爾隨風轉側。',
+  '1f_wind_chime_set':'短冊平時小幅擺動，第 6 秒與第 18 秒附近各有一陣風。每 25 秒循環。',
+  '1f_side_parasol_base':'側庭野點傘與露台紅白和傘共用。二樓的物件名為 2f_wagasa_base。',
+  '2f_wagasa_set':'傘與底座可分別移動，黃銅插口與石座也用於一樓的梅紋野點傘。',
+  '1f_vinyl_shelf_player_set':'選取唱片，沿自身 Z 軸旋轉。拾音臂可繞支座的 Z 軸轉動，0° 為播放位置，19° 為停放位置。旋鈕與按鍵為固定裝飾。',
+  '1f_vinyl_shelf_set':'移動黑膠唱機底座時，唱片和拾音臂會一起移動。兩者也可各自繞 Z 軸旋轉。',
+  '1f_kitchen_pot_set':'選取鍋身，在自訂屬性調整 dish。0 空鍋，1 筑前煮，2 味噌湯。取消勾選 lid_open 可蓋回鍋蓋。',
+  '1f_basket_set':'選取籃身，勾選 empty_basket 可清空衣籃，取消勾選可放回整疊衣物。',
+  '1f_washer_set':'選取洗衣機調整 door_angle，關門後勾選 running 並播放時間軸。',
+  '1f_side_parasol_set':'選取傘調整 open 控制開度。將 detach 調至 1，傘會收進竹牆邊的木筒，木台可繼續使用。',
+  '1f_side_parasol_holder':'側庭野點傘收納用。放在竹牆遠離音樂室的一端，和木台上的黃銅插口分開。',
+  '1f_buffer_fridge_set':'選取櫃體調整 door_angle。選取飲料瓶調整 take_out 可取放飲料。',
+  '1f_floating_tray_set':'選取任一酒盃，調整 take_out 可拿起或放回。',
+  '1f_koi_pond_set':'這組只有水面與池岸造景。需要魚時，請在相同位置附加「錦鯉群」。',
+  '1f_koi_school_set':'五尾錦鯉可各自移動。播放時間軸可看擺尾，第 2、4 尾的水紋會隨魚移動。與錦鯉池附加到同一位置即可對齊。',
+};
+for(const n of [1,2]){
+ info['2f_beanbag_'+n]='選取懶人沙發，在「物件資料 → 形狀鍵」調整 sit。0 是蓬鬆的空椅，1 是入座後的深窩，可連續調整下陷程度。';
+}
+for(const n of [1,2,3]){
+ for(const suffix of ['quilt','set','sleep_set']){
+  info['2f_futon_'+n+'_'+suffix]='選取掛布團（quilt），在「物件資料 → 形狀鍵」調整 sleep。0 是平鋪，1 是睡眠，中間值可調整鼓起高度。';
+ }
+}
+let mode='',current;
+function button(label,fn){
+ const b=document.createElement('button');b.textContent=label;b.onclick=fn;return b;
+}
+function categories(){
+ const old=$('category').value;
+ const groups=new Set(items.filter(i=>i.category.startsWith(mode)).map(group));
+ $('category').replaceChildren(new Option('所有分類',''),...[...groups].map(v=>new Option(v,v)));
+ if(groups.has(old))$('category').value=old;
+}
+for(const title of ['','組合','單件']){
+ const b=button(title||'全部',()=>{mode=title;categories();render()});
+ b.dataset.mode=title;
+ const count=document.createElement('span');
+ count.textContent=items.filter(i=>i.category.startsWith(title)).length;
+ b.append(count);$('tabs').append(b);
+}
+function detail(item){
+ current=item;
+ $('focusImage').src=item.image;
+ text('section',item.category.replace('/','　／　')+'　·　'+item.room);
+ text('name',item.title);text('ident',item.id);
+ text('size','寬 × 深 × 高　'+item.size.map(d=>Number((d*100).toFixed(1))).join(' × ')+' 公分');
+ text('guide',info[item.id]||(isSet(item)&&group(item)==='拉門與窗'?'選取門框調整 slide 即可推拉門扇。':''));
+ $('file').href=item.file;
+ text('copy','複製檔案路徑');text('path',item.file);
+ const links=isSet(item)?item.members.map(n=>byId.get(n)):items.filter(i=>isSet(i)&&i.members.includes(item.id));
+ text('relatedTitle',links.length?(isSet(item)?'包含 '+links.length+' 個單件':'所屬組合'):'');
+ $('related').replaceChildren(...links.map(i=>button(i.title,()=>detail(i))));
+ if(!$('details').open)$('details').showModal();
+ $('details').scrollTop=0;
+}
+function render(){
+ const terms=$('search').value.trim().toLowerCase().split(/\s+/);
+ const result=items.filter(i=>{
+  if(!i.category.startsWith(mode)||$('category').value&&group(i)!==$('category').value)return false;
+  const floor=$('floor').value;
+  if(floor&&floorOf(i)!==floor&&!i.instances?.some(n=>n.startsWith(floor)))return false;
+  const aliases=i.id==='1f_side_parasol_base'?['和傘圓座','紅白和傘','空中茶座露台']:[];
+  const hay=[i.title,i.room,i.category,i.id,...aliases,...(i.instances||[]),...i.members,...i.members.map(n=>byId.get(n).title)].join(' ').toLowerCase();
+  return terms.every(t=>hay.includes(t));
+ });
+ const grid=$('grid');
+ grid.replaceChildren(...result.map(item=>{
+  const b=button('',()=>detail(item));b.className='card';
+  b.innerHTML='<span class="thumb"><img alt="" loading="lazy"></span><span class="info"><b></b><code></code></span>';
+  b.querySelector('img').src=item.image;
+  b.querySelector('b').textContent=item.title;
+  b.querySelector('code').textContent=item.id;
+  if(isSet(item)){
+   const tag=document.createElement('span');tag.className='badge';
+   tag.textContent='組合 · '+item.members.length;b.firstChild.append(tag);
+  }
+  return b;
+ }));
+ for(const b of $('tabs').children)b.setAttribute('aria-pressed',b.dataset.mode===mode);
+ text('total','顯示 '+result.length+' 項素材');$('empty').hidden=result.length>0;
+ window.scrollTo(0,0);
+}
+$('clear').onclick=()=>{mode='';$('search').value=$('category').value=$('floor').value='';categories();render()};
+$('search').oninput=$('category').onchange=$('floor').onchange=render;
+$('help').onclick=()=>$('helpBox').showModal();
+for(const d of document.querySelectorAll('dialog')){
+ d.querySelector('.close').onclick=()=>d.close();d.onclick=e=>{if(e.target===d)d.close()};
+}
+$('copy').onclick=async()=>{
+ const full=decodeURIComponent(new URL(current.file,location.href).pathname);
+ try{await navigator.clipboard.writeText(full);text('copy','已複製')}
+ catch{window.prompt('請複製檔案路徑',full)}
+};
+categories();render();
+</script></html>

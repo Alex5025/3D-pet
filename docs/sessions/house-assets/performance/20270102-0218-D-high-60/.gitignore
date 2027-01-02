@@ -1,0 +1,5 @@
+# 只排除這次已壓縮並可還原的原始檔。
+/evidence/raw/high60.*
+/evidence/session/
+/evidence/一小時測試報告.html
+/evidence/逐秒紀錄.csv

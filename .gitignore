@@ -6,6 +6,43 @@ config.json
 /runtime-data/
 models/*
 !models/AvatarSample_A.vrm
+
+# 日式箱庭追蹤房屋、建模來源、正式素材庫與獨立骨架庫，其他本機輸出維持忽略。
+!/models/pet-house/
+/models/pet-house/*
+!/models/pet-house/pet-house.blend
+!/models/pet-house/pet-house.glb
+!/models/pet-house/pet-house-koi.blend
+!/models/pet-house/pet-house-koi.glb
+!/models/pet-house/sources/
+/models/pet-house/sources/*
+!/models/pet-house/sources/sleeping-curled-cat.glb
+# 小屋骨架庫只收離線素材，與執行期角色、桌寵動作分開。
+!/models/pet-house/rig-library/
+/models/pet-house/rig-library/**
+!/models/pet-house/rig-library/**/
+!/models/pet-house/rig-library/**/*.vrma
+!/models/pet-house/rig-library/**/*.blend
+!/models/pet-house/rig-library/**/*.json
+!/models/pet-house/rig-library/**/*.webp
+!/models/pet-house/rig-library/index.html
+!/models/pet-house/rig-library/viewer.js
+!/models/pet-house/rig-library/previews/motion.js
+!/models/pet-house/rig-library/previews/catalog.js
+!/models/pet-house/rig-library/style.css
+!/models/pet-house/asset-library/
+/models/pet-house/asset-library/**
+!/models/pet-house/asset-library/**/
+!/models/pet-house/asset-library/blender_assets.cats.txt
+!/models/pet-house/asset-library/index.html
+!/models/pet-house/asset-library/manifest.json
+!/models/pet-house/asset-library/previews/*.png
+!/models/pet-house/asset-library/單件/**/*.blend
+!/models/pet-house/asset-library/組合/**/*.blend
+/tools/pet-house/**/__pycache__/
+/tools/pet-house/**/*.py[cod]
+/docs/design/*.blend[0-9]*
+
 motions/
 /.codex/config.toml
 

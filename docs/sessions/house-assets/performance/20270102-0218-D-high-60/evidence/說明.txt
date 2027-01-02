@@ -1,0 +1,7 @@
+3D-pet｜D 版高畫質空屋測試封存
+1. 可直接打開「一小時測試報告.html」。逐秒紀錄保留載入、預熱和結束的原始分段。正式一小時的資料標為 steady。各欄位單位以表頭為準。圖表使用獨立座標。
+2. raw/ 保存 Electron 程序、實體記憶體與常駐記憶體、Metal 與系統計數、每幀時間、熱狀態事件與收尾計時。preflight/ 保存原版逐幀雜湊、貼圖解碼與 WebGL 重建比對結果。session/ 是隔離試作組裝與量測程式。執行期快取和使用者資料未納入。
+3. 保留同層 20261231-1013/session/ 的 D 版試作 GLB、long.js、app.cjs、meter.py 及 20270102-0207-D-high/ 的 region.js、連續畫面.csv。session/inputs.json 內有原始檔 SHA-256。原程式與 GLB 保持不變。重算統計與驗證無需以上外部來源。
+4. 在本封存目錄依序使用 python3 -B offline.py、python3 -B verify.py、python3 -B report.py 可離線重算統計、驗證、輸出報告。只讀完整性檢查使用 shasum -a 256 -c SHA256SUMS.txt。上一層可使用 python3 -B catalog.py --search '一小時穩定性測試' --verify 查找。
+5. 實際取樣週期約 1.002 秒，首筆沒有前一個同階段時間點，CPU、GPU 時間差自第二筆計。未補值。每 10 秒記錄每幀間距與間隔一次的 GPU 查詢，跨區間查詢以發出幀序對齊。P10、P95、P99 採最近秩，P50 採中位數。趨勢按每分鐘中位數做線性迴歸。所有時間為 UTC。
+6. 測試中沒有強制回收記憶體。WebGL 恢復在獨立預檢程序驗證。原始標準錯誤有 Electron console-message 介面淘汰提示，未影響計時。

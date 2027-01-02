@@ -59,6 +59,7 @@ const windows: Windows = createWindows({
   get registry() { return characters.registry; },
 });
 const petHouse = createPetHouse({
+  get settings() { return characters.registry; },
   get pets() { return characters.pets; },
   appearance: (id) => characters.characters.readRestingAppearance(id),
   get defaultVrmPath() { return paths.defaultVrmPath; },
@@ -208,6 +209,10 @@ const ipcChat: IpcChat = createIpcChat({
   get markLedgerRemoved() { return control.markLedgerRemoved; },
 });
 const ipcSettings: IpcSettings = createIpcSettings({
+  applyHouseQuality: () => petHouse.applyQuality(),
+  applyHouseSize: size => petHouse.applySize(size),
+  applyHousePosition: position => petHouse.applyPosition(position),
+  applyHouseView: view => petHouse.applyView(view),
   get win() { return windows.win; },
   get settingsWin() { return windows.settingsWin; },
   get controlWin() { return windows.controlWin; },

@@ -294,6 +294,207 @@ developer_instructions = "Test"`);
   } finally { connection.close(); }
 }
 
+async function verifyHouseSettings(overlay, initial, changes, initialSize, nextSize, initialDisplayId = null) {
+  await overlay('window.pet.openControlPanel()');
+  const deadline = Date.now() + 25000;
+  const connections = [];
+  async function page(name) {
+    while (Date.now() < deadline) {
+      const targets = await (await fetch(`http://127.0.0.1:${debugPort}/json`)).json();
+      const target = targets.find(t => t.url.includes(name + '.html'));
+      if (!target) { await sleep(80); continue; }
+      const connection = new WebSocket(target.webSocketDebuggerUrl);
+      connections.push(connection);
+      const evaluate = await connectPage(connection, deadline);
+      if (name === 'petHouse') {
+        // 桌面層被遮住時 Chromium 會暫停更新外框座標，僅在隔離驗證中保持此頁繪製。
+        connection.send(JSON.stringify({ id: 0, method: 'Emulation.setFocusEmulationEnabled', params: { enabled: true } }));
+      }
+      return evaluate;
+    }
+    throw Error(name + ' 視窗未開啟');
+  }
+  async function wait(evaluate, condition) {
+    while (!await evaluate(condition)) {
+      if (Date.now() >= deadline) throw Error('小屋設定驗證逾時 ' + condition);
+      await sleep(80);
+    }
+  }
+  try {
+    const control = await page('control');
+    const house = await page('petHouse');
+    await wait(control, '!!document.querySelector("#house-quality:enabled input:checked")');
+    await wait(control, '!!document.querySelector("#house-size:enabled")');
+    await wait(control, '!!document.querySelector("#house-presets:enabled")');
+    await wait(control, '!!document.querySelector("#house-display:enabled option")');
+    await wait(control, '!!document.querySelector("#house-view:enabled")');
+    await control('document.querySelector("[data-tab=global]").click()');
+    assert.equal(await house('window.pet.setHouseQuality("high")'), null);
+    assert.equal(await house('window.pet.setHouseSize(100)'), null);
+    assert.equal(await house('window.pet.setHousePosition({x:0,y:0})'), null);
+    assert.equal(await house('window.pet.getHouseDisplays()'), null);
+    assert.equal(await house('window.pet.setHouseDisplay(null)'), null);
+    assert.equal(await control('window.pet.setHouseDisplay(-1)'), null);
+    assert.equal(await control('window.pet.setHousePosition({x:0,y:-1})'), null);
+    assert.equal(await control('window.pet.setHouseSize(101)'), null);
+    assert.equal(await control('window.pet.setHouseQuality("invalid")'), null);
+    const sizes = { high: 1, medium: 0.75, low: 0.5 };
+    const room = existsSync(resolve('models/pet-house/pet-house.glb')) ? 'diorama' : 'simple';
+    await wait(house, `!!document.querySelector('canvas[data-room=${room}]')`);
+    await house('window.houseCanvas = document.querySelector("canvas"); true');
+    await house('window.pet.onHouseView(view => { window.receivedView = view; }); true');
+    const originalView = { yaw: -20, tilt: 17 };
+    const customView = { yaw: 12, tilt: 21 };
+    const gardenView = { yaw: 0, tilt: 30 };
+    const displayId = await control('window.pet.getHouseDisplays().then(state => state.activeId)');
+    assert.equal(await house(`window.pet.setHouseView({yaw:10, tilt:20}, ${displayId})`), null);
+    assert.equal(await control(`window.pet.setHouseView({yaw:31, tilt:17}, ${displayId})`), null);
+    await control(`window.yawSlider = document.querySelector('#house-yaw');
+      window.tiltSlider = document.querySelector('#house-tilt');
+      window.angles = document.querySelectorAll('#house-view-presets button'); true`);
+    assert.deepEqual(await control('[yawSlider.min, yawSlider.max, tiltSlider.min, tiltSlider.max, angles.length]'),
+      ['-30', '30', '10', '30', 6]);
+    const readView = () => control('window.pet.getHouseDisplays().then(state => state.profile.view)');
+    async function checkView({ yaw, tilt }) {
+      await wait(control, `yawSlider.valueAsNumber === ${yaw} && tiltSlider.valueAsNumber === ${tilt}`);
+      await wait(house, `window.receivedView?.yaw === ${yaw} && window.receivedView?.tilt === ${tilt}`);
+      assert.deepEqual(await readView(), { yaw, tilt });
+    }
+    if (initialDisplayId === null) {
+      assert.deepEqual(await readView(), originalView);
+      const originalBounds = await house('[screenX, screenY, outerWidth, outerHeight, houseCanvas.width, houseCanvas.height]');
+      for (const [index, yaw, tilt] of [[1, 0, 17], [2, -5, 17], [3, -25, 15], [4, 25, 15], [5, 0, 30], [0, -20, 17]]) {
+        await control(`angles[${index}].click()`);
+        await checkView({ yaw, tilt });
+        assert.equal(await control(`angles[${index}].getAttribute('aria-pressed')`), 'true');
+      }
+      await control('yawSlider.value = "-30"; yawSlider.dispatchEvent(new Event("input"))');
+      await wait(house, 'window.receivedView?.yaw === -30');
+      assert.deepEqual(await readView(), originalView);
+      await control('yawSlider.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }))');
+      await checkView(originalView);
+      await control('yawSlider.value = "12"; yawSlider.dispatchEvent(new Event("input")); yawSlider.dispatchEvent(new Event("change"))');
+      await checkView({ yaw: 12, tilt: 17 });
+      await control('tiltSlider.value = "21"; tiltSlider.dispatchEvent(new Event("input")); tiltSlider.dispatchEvent(new Event("change"))');
+      await checkView(customView);
+      assert.equal(await control('document.querySelectorAll("#house-view-presets [aria-pressed=true]").length'), 0);
+      assert.deepEqual(await house('[screenX, screenY, outerWidth, outerHeight, houseCanvas.width, houseCanvas.height]'), originalBounds);
+    } else {
+      assert.deepEqual(await readView(), customView);
+      assert.deepEqual(await control('[yawSlider.valueAsNumber, tiltSlider.valueAsNumber]'), [12, 21]);
+    }
+    const checkBounds = async size => {
+      await wait(house, `Math.abs(outerWidth - Math.min(screen.availWidth, Math.floor(screen.width * (${size} / 100 * Math.sqrt(0.65))))) <= 1 &&
+        Math.abs(outerHeight - Math.min(screen.availHeight, Math.floor(screen.height * (${size} / 100 * Math.sqrt(0.65))))) <= 1`);
+      assert.equal(await house('outerWidth * outerHeight * 100 <= screen.width * screen.height * 65'), true);
+    };
+    await control('window.sizeSlider = document.getElementById("house-size"); true');
+    assert.equal(await control('sizeSlider.valueAsNumber'), initialSize);
+    await checkBounds(initialSize);
+    async function checkPosition(x, y) {
+      await wait(control, `!!document.querySelector('#house-presets:enabled button[data-x="${x}"][data-y="${y}"][aria-pressed="true"]')`);
+      assert.deepEqual(await control('window.pet.getHousePosition()'), { x, y });
+      await wait(house, `Math.abs(screenX - screen.availLeft - 12 - (screen.availWidth - outerWidth - 24) * ${x} / 100) <= 1
+        && Math.abs(screenY - screen.availTop - 8 - (screen.availHeight - outerHeight - 16) * ${y} / 100) <= 1`);
+    }
+    if (initialSize === 40) {
+      await checkPosition(100, 100);
+      await control('document.querySelector(\'#house-presets button[data-x="0"][data-y="0"]\').click()');
+      await checkPosition(0, 0);
+      await control('document.querySelector(\'#house-presets button[data-x="50"][data-y="50"]\').click()');
+    }
+    await checkPosition(50, 50);
+    const { displays, selectedId } = await control('window.pet.getHouseDisplays()');
+    assert.equal(selectedId, initialDisplayId, '重新啟動後應保留指定的螢幕');
+    await control('window.displaySelect = document.getElementById("house-display"); true');
+    assert.equal(await control('displaySelect.value'), String(initialDisplayId ?? ''));
+    const primary = displays.find(d => d.primary);
+    const current = displays.find(d => d.id === initialDisplayId) ?? primary;
+    await wait(house, `screen.width === ${current.width} && screen.height === ${current.height}`);
+    async function switchDisplay(id, target) {
+      const selectValue = JSON.stringify(String(id ?? ''));
+      await control(`displaySelect.value = ${selectValue}; displaySelect.dispatchEvent(new Event("change"))`);
+      await wait(control, `!displaySelect.disabled && displaySelect.value === ${selectValue}`);
+      const state = await control('window.pet.getHouseDisplays()');
+      assert.equal(state.selectedId, id);
+      assert.equal(state.activeId, target.id);
+      await wait(house, `screen.width === ${target.width} && screen.height === ${target.height}`);
+      return state.profile;
+    }
+    const external = displays.find(d => !d.primary);
+    if (external) {
+      const profile = await switchDisplay(external.id, external);
+      if (initialDisplayId === null) {
+        assert.deepEqual(profile, { size: 40, quality: 'medium', position: { x: 100, y: 100 }, view: originalView });
+        await checkView(originalView);
+        await control('angles[5].click()');
+        await checkPosition(100, 100);
+        await control('document.querySelector(\'#house-presets button[data-x="0"][data-y="0"]\').click()');
+        await control('sizeSlider.valueAsNumber = 60; sizeSlider.dispatchEvent(new Event("change"))');
+        await control('document.querySelector("#house-quality input[value=high]").click()');
+      } else {
+        assert.deepEqual(profile, { size: 60, quality: 'high', position: { x: 0, y: 0 }, view: gardenView });
+      }
+      await checkView(gardenView);
+      await wait(control, 'sizeSlider.valueAsNumber === 60 && !!document.querySelector("#house-quality:enabled input[value=high]:checked")');
+      await checkBounds(60);
+      await checkPosition(0, 0);
+      await wait(house, 'houseCanvas.width === Math.floor(innerWidth * Math.min(2, devicePixelRatio, 2786 / innerWidth, 1800 / innerHeight))');
+    }
+    const nextDisplayId = initialDisplayId === null ? primary.id : null;
+    assert.deepEqual(await switchDisplay(nextDisplayId, primary), {
+      size: initialSize, quality: initial, position: { x: 50, y: 50 }, view: customView,
+    });
+    if (external) await checkView(customView);
+    assert.equal(await control('sizeSlider.valueAsNumber'), initialSize);
+    await checkBounds(initialSize);
+    await checkPosition(50, 50);
+    const original = await house('[innerWidth, innerHeight]');
+    for (const [i, key] of [initial, ...changes].entries()) {
+      if (i) await control(`document.querySelector('#house-quality input[value=${key}]').click()`);
+      await wait(control, `!!document.querySelector('#house-quality:enabled input[value=${key}]:checked')`);
+      assert.equal(await control('window.pet.getHouseQuality()'), key);
+      await wait(house, `(() => {
+        const ratio = Math.min(2, devicePixelRatio, 2786 / innerWidth, 1800 / innerHeight) * ${sizes[key]};
+        return houseCanvas.width === Math.floor(innerWidth * ratio) && houseCanvas.height === Math.floor(innerHeight * ratio);
+      })()`);
+      assert.deepEqual(await house('[innerWidth, innerHeight]'), original);
+      assert.equal(await house(`houseCanvas === document.querySelector('canvas[data-room=${room}]') &&
+        houseCanvas.clientWidth === innerWidth && houseCanvas.clientHeight === innerHeight`), true);
+    }
+    if (nextSize === 40) {
+      await control('document.getElementById("house-size-reset").click()');
+    } else {
+      await control(`sizeSlider.valueAsNumber = ${nextSize}; sizeSlider.dispatchEvent(new Event("input"))`);
+      await checkBounds(nextSize);
+      assert.equal(await control('window.pet.getHouseSize()'), initialSize, '拖曳預覽不應寫入設定');
+      await control('sizeSlider.dispatchEvent(new Event("change"))');
+    }
+    await wait(control, `window.pet.getHouseSize().then(size => size === ${nextSize} && sizeSlider.valueAsNumber === size)`);
+    await checkBounds(nextSize);
+    if (nextSize === 100) {
+      for (const id of ['house-size-value', 'house-size-note']) {
+        assert.match(await control(`document.getElementById("${id}").textContent`), /\b65%/);
+      }
+      const sides = await control('[document.getElementById("house-marker").style.width, document.getElementById("house-marker").style.height]');
+      for (const side of sides) {
+        assert.ok(side.endsWith('%') && Math.abs(parseFloat(side) - Math.sqrt(0.65) * 100) < 0.001);
+      }
+    }
+    await checkPosition(50, 50);
+    if (nextSize === 40) {
+      await control('document.getElementById("house-view-reset").click()');
+      await checkView(originalView);
+      await checkPosition(50, 50);
+      await control('document.getElementById("house-position-reset").click()');
+      await checkPosition(100, 100);
+    }
+    assert.equal(await control('window.pet.getHouseQuality()'), changes.at(-1));
+    assert.equal(await house('houseCanvas === document.querySelector("canvas")'), true);
+    console.log('通過：小屋六組視角、拖曳與取消、分螢幕記憶、重啟還原、畫質、定位及大小上限', initial, ...changes, initialSize, nextSize);
+    return nextDisplayId;
+  } finally { for (const connection of connections) connection.close(); }
+}
 async function verifyPetHouse(overlay) {
   const deadline = Date.now() + 25000;
   let target;
@@ -389,6 +590,8 @@ try {
   assert.equal(await evaluate('window.pet.getChatTranscript("storage-test", "unbound", 1)'), null);
   await evaluate('(async () => { const p = (await window.pet.getPetCollection()).pets[0]; return window.pet.updatePetMeta(p.id, { agent: { ...p.agent, effort: "high" } }); })()');
   await verifyRoles(evaluate);
+  const testHouse = ['darwin', 'win32'].includes(process.platform);
+  const savedDisplayId = testHouse ? await verifyHouseSettings(evaluate, 'medium', ['high', 'low'], 40, 100) : null;
   await quit(evaluate);
   const logs = join(root, '3D-pet/instances/logs');
   const startupLog = readdirSync(logs).filter(name => /^main-.*\.log$/.test(name))
@@ -403,6 +606,7 @@ try {
   // 快取刪除後，設定與 SQLite 仍完整；第二次啟動不重複覆蓋原設定。
   rmSync(join(root, '3D-pet/instances/Cache'), { recursive: true, force: true });
   evaluate = await launch();
+  if (testHouse) await verifyHouseSettings(evaluate, 'low', ['medium'], 100, 40, savedDisplayId);
   assert.equal((await evaluate('window.pet.getChatTranscript("storage-test")')).reply, transcript.reply);
   assert.equal((await evaluate(previous)).user, '遷移前問題');
   assert.equal((await evaluate('window.pet.getPetCollection()')).pets[0].agent.effort, 'high');

@@ -1,5 +1,9 @@
 import type { AppDialogOptions } from '../renderer/appDialog';
 import type { PetProject } from '../shared/projects';
+import type { HouseQuality } from '../shared/houseQuality';
+import type { HousePosition } from '../shared/housePosition';
+import type { HouseDisplays } from '../shared/houseDisplay';
+import type { HouseView } from '../shared/houseView';
 import type { CharacterFileResult } from '../shared/character';
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import type { AgentBinding, AgentEvent, AgentKind } from '../shared/agentEvents';
@@ -176,6 +180,29 @@ const api = {
   onHouseRoster: (callback: (ids: string[]) => void) =>
     ipcRenderer.on('pet-house-roster', (_event, ids: string[]) => callback(ids)),
   requestHouseRoster: () => ipcRenderer.send('pet-house-roster-ready'),
+  getHouseSize: (): Promise<number | null> => ipcRenderer.invoke('house-size-get'),
+  previewHouseSize: (value: number | null, displayId: number) => ipcRenderer.send('house-size-preview', value, displayId),
+  setHouseSize: (value: number, displayId: number): Promise<number | null> => ipcRenderer.invoke('house-size-set', value, displayId),
+  getHouseDisplays: (): Promise<HouseDisplays | null> => ipcRenderer.invoke('house-display-get'),
+  setHouseDisplay: (id: number | null): Promise<HouseDisplays | null> => ipcRenderer.invoke('house-display-set', id),
+  onHouseDisplays: (callback: (state: HouseDisplays) => void) => {
+    ipcRenderer.on('house-displays-changed', (_event, state: HouseDisplays) => callback(state));
+  },
+  getHousePosition: (): Promise<HousePosition | null> => ipcRenderer.invoke('house-position-get'),
+  previewHousePosition: (value: HousePosition | null, displayId: number) => ipcRenderer.send('house-position-preview', value, displayId),
+  setHousePosition: (value: HousePosition, displayId: number): Promise<HousePosition | null> =>
+    ipcRenderer.invoke('house-position-set', value, displayId),
+  getHouseQuality: (): Promise<HouseQuality | null> => ipcRenderer.invoke('house-quality-get'),
+  previewHouseView: (value: HouseView | null, displayId: number) => ipcRenderer.send('house-view-preview', value, displayId),
+  setHouseView: (value: HouseView, displayId: number): Promise<HouseView | null> =>
+    ipcRenderer.invoke('house-view-set', value, displayId),
+  onHouseView: (callback: (view: HouseView) => void) => {
+    ipcRenderer.on('house-view-apply', (_event, view: HouseView) => callback(view));
+  },
+  setHouseQuality: (value: HouseQuality, displayId: number): Promise<HouseQuality | null> =>
+    ipcRenderer.invoke('house-quality-set', value, displayId),
+  onHouseQuality: (callback: (quality: HouseQuality) => void) =>
+    ipcRenderer.on('house-quality-apply', (_event, quality: HouseQuality) => callback(quality)),
   getHouseModel: (id: string): Promise<{ bytes: ArrayBuffer; wardrobe: Record<string, boolean> } | null> =>
     ipcRenderer.invoke('get-pet-house-model', id),
   onPetRestart: (callback: (petId: string) => void) =>

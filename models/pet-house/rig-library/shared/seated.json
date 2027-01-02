@@ -1,0 +1,134 @@
+[
+  {
+    "id": "chair-01",
+    "file": "shared/seated/chair-01.vrma",
+    "title": "雙手招呼",
+    "note": "掌心向前、十指打開，雙腿輕放向外。",
+    "seat": 0.432,
+    "hips": [
+      0,
+      0.538,
+      0
+    ]
+  },
+  {
+    "id": "chair-02",
+    "file": "shared/seated/chair-02.vrma",
+    "title": "側頭交談",
+    "note": "膝蓋靠近，左腳向外，右手攤開，左手靠肩。",
+    "seat": 0.432,
+    "hips": [
+      0,
+      0.538,
+      0
+    ]
+  },
+  {
+    "id": "chair-03",
+    "file": "shared/seated/chair-03.vrma",
+    "title": "斜坐比劃",
+    "note": "軀幹微轉，兩手一高一低，右小腿斜伸。",
+    "seat": 0.432,
+    "hips": [
+      0,
+      0.538,
+      0
+    ]
+  },
+  {
+    "id": "chair-04",
+    "file": "shared/seated/chair-04.vrma",
+    "title": "雙手扶膝",
+    "note": "手掌放在大腿前端，右腳略往前伸。",
+    "seat": 0.432,
+    "hips": [
+      0,
+      0.538,
+      0
+    ]
+  },
+  {
+    "id": "chair-05",
+    "file": "shared/seated/chair-05.vrma",
+    "title": "雙手靠臉",
+    "note": "一手張開、一手貼近臉頰，雙膝併攏。",
+    "seat": 0.432,
+    "hips": [
+      0,
+      0.538,
+      0
+    ]
+  },
+  {
+    "id": "chair-06",
+    "file": "shared/seated/chair-06.vrma",
+    "title": "前傾托腮",
+    "note": "左手托腮，右手扶膝，腿部向前舒展。",
+    "seat": 0.432,
+    "hips": [
+      0,
+      0.538,
+      0
+    ]
+  },
+  {
+    "id": "chair-07",
+    "file": "shared/seated/chair-07.vrma",
+    "title": "後靠抱臂",
+    "note": "上身後靠，雙臂上下交疊，膝與腳踝自然分開。",
+    "seat": 0.432,
+    "hips": [
+      0,
+      0.538,
+      0
+    ]
+  },
+  {
+    "id": "chair-08",
+    "file": "shared/seated/chair-08.vrma",
+    "title": "左腿交疊",
+    "note": "角色左腿在上，雙手輕扶，視線落向膝頭。",
+    "seat": 0.432,
+    "hips": [
+      0,
+      0.538,
+      0
+    ]
+  },
+  {
+    "id": "chair-09",
+    "file": "shared/seated/chair-09.vrma",
+    "title": "右腿交疊",
+    "note": "角色右腿在上，雙手分置膝側，身體較直。",
+    "seat": 0.432,
+    "hips": [
+      0,
+      0.538,
+      0
+    ]
+  },
+  {
+    "id": "chair-10",
+    "file": "shared/seated/chair-10.vrma",
+    "title": "雙手撐椅",
+    "note": "手掌支撐座面兩側，靠攏雙膝，腳尖稍微外轉。",
+    "seat": 0.432,
+    "hips": [
+      0,
+      0.538,
+      0
+    ]
+  },
+  {
+    "id": "chair-11",
+    "file": "shared/seated/chair-11.vrma",
+    "title": "轉身伸臂",
+    "note": "寬坐轉身，左臂高舉側展，右手經身前作引導。",
+    "seat": 0.432,
+    "hips": [
+      0,
+      0.538,
+      0
+    ]
+  }
+]

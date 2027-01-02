@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>日式箱庭 · 小屋骨架庫</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="previews/catalog.js"></script>
+<script defer src="viewer.js"></script>
+</head>
+<body>
+<header>
+  <p class="kicker">日式箱庭　／　離線素材</p>
+  <h1>小屋骨架庫</h1>
+  <p>11 個椅坐姿勢　·　6 個基礎動作　·　21 組情境互動（含變體共 27 段）</p>
+  <a href="catalog.json">全庫清冊</a>　<a href="#guide">使用說明</a>
+</header>
+<main>
+  <nav aria-label="依區域查找">
+    <label for="room">房間與區域</label>
+    <select id="room"></select>
+    <div class="links" id="areas"></div>
+  </nav>
+  <article>
+    <section id="heading"></section>
+    <section id="pairs"></section>
+    <section id="basic"></section>
+    <section id="chairs">
+      <div class="row"><h2>共用椅坐</h2><a href="shared/chairs.blend">開啟 11 個坐姿 ↗</a></div>
+      <p>依參考圖順序排列，左右以角色自身為準。座高 43.2 公分。低座、布團與懶骨頭需另調高度。</p>
+      <div class="row controls" aria-label="坐姿視角">
+        <button data-view="front" aria-pressed="true">正面</button>
+        <button data-view="angle" aria-pressed="false">斜側</button>
+        <button data-view="side" aria-pressed="false">側面</button>
+      </div>
+      <div id="grid"></div>
+    </section>
+    <section id="guide">
+      <h2>使用說明</h2>
+      <ol>
+        <li>這裡只收小屋用的離線人形骨架。正在運行的小屋、桌寵喚醒和角色動作仍沿用原本的來源。合併分支後，需另外接入才會在小屋播放。</li>
+        <li>共用姿勢放在 <code>shared/</code>，各房間的 <code>rooms/房間/index.json</code> 指向相對路徑。跨區動作保留同一組檔案。角色的皮膚、服裝、道具與小屋場景仍由各自的素材管理。</li>
+        <li>下載或直接用 Blender 開啟 .blend。共用椅坐每個姿勢一副可編輯骨架，椅子輪廓僅供定位。切換姿勢模式編輯，動作也已標為素材。多人檔可按空白鍵同步播放，角色依原本距離移至場景中心附近。</li>
+        <li>每個 .vrma 可獨立載入。使用 VRM 1.0 正規化骨架，以公尺為單位，Y 朝上，Z 朝前。椅坐是固定姿勢，沒有入座過程。共用基礎動作取自小屋動作邏輯，固定起始相位，步行採原地踏步。</li>
+        <li>情境動作從小屋互動試作每秒取樣 15 次。木台出牌、木台野餐、緣側西瓜各有三套姿勢，角色 A 和 B 各自都有跪坐、左側坐和右側坐。各角色同步開始播放，清冊中的 <code>origin + scale × hips</code> 可還原原始骨架的世界位置，朝向已寫入髖骨。更換角色比例時仍要校正手部、腳底與椅面接觸。</li>
+        <li>圖鑑中的人物是專案範例角色。骨架播放器僅顯示關節軌跡，情境模式省略個別指節。衣物物理、家具開關、道具、表情和碰撞不包含在骨架檔中。</li>
+      </ol>
+      <a href="shared/humanoid.json">骨架定義</a>　<a href="shared/seat-specs.json">坐姿參數</a>
+    </section>
+  </article>
+</main>
+<dialog id="player">
+  <div class="row"><h2 id="now"></h2><button id="close">關閉</button></div>
+  <canvas width="1100" height="700" aria-label="拖曳旋轉骨架"></canvas>
+  <div class="row transport"><button id="play">播放</button><input id="time" aria-label="播放進度" type="range" min="0" max="1" step="0.001" value="0"><output></output></div>
+  <div class="row"><span id="legend"></span><button id="reset">回到初始角度</button></div>
+</dialog>
+</body>
+</html>

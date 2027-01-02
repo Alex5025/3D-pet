@@ -88,8 +88,8 @@
 <text x="161.28" y="209.68" text-anchor="middle" font-size="10.5" font-weight="600" fill="#2d2014">竹編衣籃</text>
 <rect x="182.88" y="50.400000000000006" width="8.64" height="74.4" rx="3" fill="#f6efe2" stroke="#7b532f" stroke-width="1.2"/>
 <text x="187.2" y="91.60000000000001" text-anchor="middle" font-size="10.5" font-weight="600" fill="#4a311a">更衣室和紙障子拉門（乾區）</text>
-<ellipse cx="218.39999999999998" cy="26.400000000000002" rx="12" ry="12" fill="#f7d26a" stroke="#9b7421" stroke-width="1.2"/>
-<text x="218.39999999999998" y="30.400000000000002" text-anchor="middle" font-size="10.5" font-weight="600" fill="#3b2809">廊道行燈</text>
+<rect x="199.2" y="12.96" width="38.4" height="26.88" rx="3" fill="#f4f6f8" stroke="#8c96a0" stroke-width="1.2"/>
+<text x="218.39999999999998" y="30.400000000000002" text-anchor="middle" font-size="10.5" font-weight="600" fill="#24292f">牛奶冰箱</text>
 <rect x="202.56" y="103.19999999999999" width="31.68" height="79.19999999999999" rx="3" fill="#b8824e" stroke="#6c4623" stroke-width="1.2"/>
 <text x="218.39999999999998" y="146.79999999999998" text-anchor="middle" font-size="10.5" font-weight="600" fill="#fffaf3">緩衝歇腳長凳</text>
 <rect x="244.79999999999998" y="170.39999999999998" width="9.600000000000001" height="74.4" rx="3" fill="#f6efe2" stroke="#7b532f" stroke-width="1.2"/>
@@ -186,8 +186,8 @@
 <text x="720" y="24.4" text-anchor="middle" font-size="10.5" font-weight="600" fill="#ffffff">靛藍暖簾入口</text>
 <ellipse cx="727.2" cy="124.80000000000001" rx="12" ry="12" fill="#f7d26a" stroke="#9b7421" stroke-width="1.2"/>
 <text x="727.2" y="128.8" text-anchor="middle" font-size="10.5" font-weight="600" fill="#3b2809">玄關提燈</text>
-<rect x="771.8399999999999" y="100.80000000000001" width="29.759999999999998" height="115.19999999999999" rx="3" fill="#8a582f" stroke="#4d2f16" stroke-width="1.2"/>
-<text x="786.7199999999998" y="162.39999999999998" text-anchor="middle" font-size="10.5" font-weight="600" fill="#fffaf3">木製鞋櫃</text>
+<rect x="777.6" y="8.64" width="24" height="63.36" rx="3" fill="#8a582f" stroke="#4d2f16" stroke-width="1.2"/>
+<text x="789.6" y="44.32" transform="rotate(-90 789.6 40.32)" text-anchor="middle" font-size="10.5" font-weight="600" fill="#fffaf3">木製鞋櫃</text>
 <rect x="816.96" y="10.56" width="103.19999999999999" height="35.519999999999996" rx="3" fill="#8a582f" stroke="#4d2f16" stroke-width="1.2"/>
 <text x="868.56" y="32.32" text-anchor="middle" font-size="10.5" font-weight="600" fill="#fffaf3">黑膠唱片櫃＋唱機</text>
 <ellipse cx="943.1999999999999" cy="28.320000000000004" rx="12.96" ry="12.96" fill="#f7d26a" stroke="#9b7421" stroke-width="1.2"/>
@@ -354,18 +354,18 @@
 <text x="154.32000000000002" y="178" text-anchor="middle" font-size="10.5" font-weight="600" fill="#fffaf3">竹編躺椅 2</text>
 <ellipse cx="166.07999999999998" cy="225.12" rx="11.52" ry="11.52" fill="#f7d26a" stroke="#9b7421" stroke-width="1.2"/>
 <text x="166.07999999999998" y="229.12" text-anchor="middle" font-size="10.5" font-weight="600" fill="#3b2809">露台地燈</text>
-<rect x="227.52" y="79.19999999999999" width="136.8" height="144" rx="3" fill="#846aa8" stroke="#523c73" stroke-width="1.2"/>
-<text x="295.92" y="155.2" text-anchor="middle" font-size="10.5" font-weight="600" fill="#ffffff">紫色電玩地毯</text>
+<rect x="227.52" y="60" width="136.8" height="144" rx="3" fill="#846aa8" stroke="#523c73" stroke-width="1.2"/>
+<text x="295.92" y="198" text-anchor="middle" font-size="10.5" font-weight="600" fill="#ffffff">紫色電玩地毯</text>
 <rect x="192.95999999999998" y="57.599999999999994" width="27.839999999999996" height="136.8" rx="3" fill="#2a3040" stroke="#12151f" stroke-width="1.2"/>
 <text x="206.88" y="130" text-anchor="middle" font-size="10.5" font-weight="600" fill="#a6ebff">壁掛電視＋電視櫃／主機</text>
 <rect x="232.79999999999998" y="6.720000000000001" width="88.80000000000001" height="14.399999999999999" rx="3" fill="#d9536f" stroke="#88283e" stroke-width="1.2"/>
 <text x="277.2" y="17.92" text-anchor="middle" font-size="10.5" font-weight="600" fill="#ffffff">電玩海報牆</text>
 <rect x="333.6" y="10.56" width="47.04" height="45.599999999999994" rx="3" fill="#753ca8" stroke="#3f1c61" stroke-width="1.2"/>
 <text x="357.12" y="37.36" text-anchor="middle" font-size="10.5" font-weight="600" fill="#f6e8ff">紫色街機</text>
-<ellipse cx="269.28" cy="156.48000000000002" rx="26.880000000000003" ry="26.880000000000003" fill="#e0c292" stroke="#8b6839" stroke-width="1.2"/>
-<text x="269.28" y="160.48000000000002" text-anchor="middle" font-size="10.5" font-weight="600" fill="#352412">懶人沙發 1</text>
-<ellipse cx="333.12" cy="156.48000000000002" rx="26.880000000000003" ry="26.880000000000003" fill="#e0c292" stroke="#8b6839" stroke-width="1.2"/>
-<text x="333.12" y="160.48000000000002" text-anchor="middle" font-size="10.5" font-weight="600" fill="#352412">懶人沙發 2</text>
+<ellipse cx="312" cy="96" rx="26.880000000000003" ry="26.880000000000003" fill="#e0c292" stroke="#8b6839" stroke-width="1.2"/>
+<text x="312" y="111" text-anchor="middle" font-size="10.5" font-weight="600" fill="#352412">懶人沙發 1</text>
+<ellipse cx="312" cy="156" rx="26.880000000000003" ry="26.880000000000003" fill="#e0c292" stroke="#8b6839" stroke-width="1.2"/>
+<text x="312" y="171" text-anchor="middle" font-size="10.5" font-weight="600" fill="#352412">懶人沙發 2</text>
 <rect x="399.36" y="34.56" width="40.8" height="40.8" rx="3" fill="#b8824e" stroke="#6c4623" stroke-width="1.2"/>
 <text x="419.76000000000005" y="58.96" text-anchor="middle" font-size="10.5" font-weight="600" fill="#fffaf3">木製畫架</text>
 <rect x="444" y="62.4" width="55.2" height="121.92" rx="3" fill="#a36d3b" stroke="#5c3a1b" stroke-width="1.2"/>
@@ -386,10 +386,8 @@
 <text x="514.8000000000001" y="16.48" text-anchor="middle" font-size="10.5" font-weight="600" fill="#3b2809">大型發光圓窗（丸窓）</text>
 <rect x="504" y="59.04" width="64.32" height="36.48" rx="3" fill="#b8824e" stroke="#6c4623" stroke-width="1.2"/>
 <text x="536.16" y="81.28" text-anchor="middle" font-size="10.5" font-weight="600" fill="#fffaf3">書房長矮桌＋筆電</text>
-<rect x="504" y="100.8" width="29.28" height="26.88" rx="3" fill="#e0c292" stroke="#8b6839" stroke-width="1.2"/>
-<text x="518.64" y="118.24" text-anchor="middle" font-size="10.5" font-weight="600" fill="#352412">書房坐墊 1</text>
-<rect x="538.56" y="100.8" width="29.28" height="26.88" rx="3" fill="#e0c292" stroke="#8b6839" stroke-width="1.2"/>
-<text x="553.2" y="118.24" text-anchor="middle" font-size="10.5" font-weight="600" fill="#352412">書房坐墊 2</text>
+<rect x="504" y="98.4" width="64.32" height="31.68" rx="3" fill="#e0c292" stroke="#8b6839" stroke-width="1.2"/>
+<text x="536.16" y="118.24" text-anchor="middle" font-size="10.5" font-weight="600" fill="#352412">雙人長坐墊</text>
 <rect x="607.68" y="10.56" width="23.04" height="117.6" rx="3" fill="#8a582f" stroke="#4d2f16" stroke-width="1.2"/>
 <text x="619.2" y="73.36" text-anchor="middle" font-size="10.5" font-weight="600" fill="#fffaf3">雙座高木書櫃</text>
 <rect x="549.6" y="182.4" width="74.4" height="52.8" rx="3" fill="#b8824e" stroke="#6c4623" stroke-width="1.2"/>
@@ -453,10 +451,10 @@
 <text x="73.92" y="46.199999999999996" text-anchor="middle" font-size="11" font-weight="700" fill="#be123c" stroke="#fffdf8" stroke-width="2.6" paint-order="stroke">茶櫃泡茶</text>
 <circle cx="103.19999999999999" cy="229.44" r="5.5" fill="#e11d48" stroke="#ffffff" stroke-width="1.6"/>
 <text x="103.19999999999999" y="220.44" text-anchor="middle" font-size="11" font-weight="700" fill="#be123c" stroke="#fffdf8" stroke-width="2.6" paint-order="stroke">倚欄賞景</text>
-<circle cx="268.79999999999995" cy="156" r="5.5" fill="#e11d48" stroke="#ffffff" stroke-width="1.6"/>
-<text x="268.79999999999995" y="147" text-anchor="middle" font-size="11" font-weight="700" fill="#be123c" stroke="#fffdf8" stroke-width="2.6" paint-order="stroke">雙人打電動A</text>
-<circle cx="333.6" cy="156" r="5.5" fill="#e11d48" stroke="#ffffff" stroke-width="1.6"/>
-<text x="333.6" y="147" text-anchor="middle" font-size="11" font-weight="700" fill="#be123c" stroke="#fffdf8" stroke-width="2.6" paint-order="stroke">雙人打電動B</text>
+<circle cx="312" cy="96" r="5.5" fill="#e11d48" stroke="#ffffff" stroke-width="1.6"/>
+<text x="312" y="87" text-anchor="middle" font-size="11" font-weight="700" fill="#be123c" stroke="#fffdf8" stroke-width="2.6" paint-order="stroke">雙人打電動A</text>
+<circle cx="312" cy="156" r="5.5" fill="#e11d48" stroke="#ffffff" stroke-width="1.6"/>
+<text x="312" y="147" text-anchor="middle" font-size="11" font-weight="700" fill="#be123c" stroke="#fffdf8" stroke-width="2.6" paint-order="stroke">雙人打電動B</text>
 <circle cx="357.6" cy="72" r="5.5" fill="#e11d48" stroke="#ffffff" stroke-width="1.6"/>
 <text x="357.6" y="63" text-anchor="middle" font-size="11" font-weight="700" fill="#be123c" stroke="#fffdf8" stroke-width="2.6" paint-order="stroke">打復古街機</text>
 <circle cx="420" cy="91.19999999999999" r="5.5" fill="#e11d48" stroke="#ffffff" stroke-width="1.6"/>

@@ -1,0 +1,61 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>日式箱庭　協作紀錄</title>
+<style>
+:root{font-family:-apple-system,BlinkMacSystemFont,"PingFang TC",sans-serif;background:#f6f5ed;color:#203731;line-height:1.7;--g:#205f53}
+body{max-width:1120px;margin:0 auto;padding:28px 4% 80px}
+a{color:#23584e;text-underline-offset:4px}
+small,.meta{font-size:14px;color:#526961}h1{font-size:clamp(24px,4.4vw,38px);margin:8px 0 0;letter-spacing:.04em}
+header{border-top:4px solid var(--g);padding:20px 0}
+button,input,.file{font:inherit;cursor:pointer;background:white;color:var(--g);border:1px solid #bccbc3;border-radius:9px;padding:7px 14px}button.active{background:var(--g);color:white}
+nav{display:flex;flex-wrap:wrap;gap:8px;position:sticky;top:0;background:#f6f5ed;padding:10px 0;border-bottom:1px solid #ced6cd}
+input{flex:1;min-width:135px;cursor:text}
+article{background:white;border-radius:10px;padding:16px 21px;margin:12px 0;border:1px solid #dde1d9;overflow-wrap:anywhere}
+article h2{margin:2px 0;font-size:18px;display:flex;align-items:center;gap:13px;flex-wrap:wrap}
+article p{margin:7px 0}b{font-weight:600}.key{padding:1px 10px;background:#ebf3ed;color:#205e55;font-size:15px;border-radius:5px}
+.B{background:#fff1e1;color:#914614}
+.meta{display:flex;gap:14px;flex-wrap:wrap}.meta span{margin-left:auto}
+.next{border-top:1px dashed #d5ded9;padding-top:9px;color:#435c54;font-size:15px}
+#info{font-variant-numeric:tabular-nums}.file{font-size:14px;padding:4px 9px}.file input{display:none}
+@media(max-width:620px){button,input{padding:5px 9px;font-size:14px}article{padding:12px}}
+</style>
+<header><small>3D-pet　 /　日式箱庭　 /　雙人互動預覽</small>
+<h1>主代理 A、B 協作紀錄</h1>
+<p>A-019 記錄七組互動的穿模校正和複驗。獨立試看保留原動作開關。可搜尋任務、留言編號或關鍵字。</p>
+<a href="../INT-21-A/待補互動.html">尚無角色互動的物件</a>　<a href="../INT-18-A/書房試坐.html">書房試坐</a>　<a href="../INT-16-A/暖桌急須.html">朱泥急須與斟茶</a>　<a href="../日式箱庭－雙人VRM動作預覽.html#needs">打開清單</a>　<label class="file">讀取較新的協作簿<input type="file" id="file" accept=".md"></label>
+<p id="info" class="meta"></p></header>
+<nav id="nav"><input id="q" type="search" placeholder="例如 B-008、取傘或西瓜" aria-label="搜尋所有紀錄"></nav>
+<p class="meta" id="total"></p><main></main>
+<small>本頁依共用文件產生，顯示當次快照。最新留言以工作樹內 docs/sessions/house-assets/interaction-coordination.md 為準。選擇較新檔案可在本機重新檢視，原始檔案不會被改寫。</small>
+<script id="snap" type="application/json">__LOG__</script>
+<script>
+const el=x=>document.querySelector(x),m=el('main'),q=el('#q'),tabs=['討論區','工作分配','進度紀錄','決議與驗收']
+let which=0,sections=[]
+function node(n,t,c=''){const e=document.createElement(n);e.textContent=t;e.className=c;return e}
+tabs.forEach((s,i)=>{const b=node('button',s);b.onclick=()=>{which=i;q.value='';render();window.scrollTo(0,0)};el('nav').insertBefore(b,q)})
+function parse(txt){
+ const list=tabs.map((tab,i)=>{
+ const raw=txt.split('## '+tab+'\n')[1]?.split('\n## ')[0]||''
+ let rows=raw.split('\n').filter(r=>/^\| \d+ \|/.test(r)).map(row=>row.slice(1,-1).split('|').map(s=>s.trim().replaceAll('`','')))
+ return i===1?rows:rows.reverse()
+ })
+ if(list.some(a=>!a.length)){alert('請選擇完整的 interaction-coordination.md');return}
+ sections=list;el('#info').textContent='紀錄版本 '+(txt.match(/version: "([^"]+)"/)?.[1]||'—')+'　　更新 '+(txt.match(/updated_at: "([^"]+)"/)?.[1]||'—')+'　　文件時間採 UTC'
+ render()
+}
+function render(){
+ m.replaceChildren();const key=q.value.trim().toLowerCase();let count=0
+ document.querySelectorAll('nav button').forEach((b,i)=>{b.classList.toggle('active',i===which&&!key);b.textContent=tabs[i]+' '+sections[i].length})
+ sections.forEach((rows,i)=>{
+ if(!key&&i!==which)return
+ rows.forEach(r=>{
+ if(key&&!r.join(' ').toLowerCase().includes(key))return
+ const [id,when,who,topic,what,last]=[r.slice(1),[r[1],'',r[3],'',r[2],r[4]],['',r[1],r[2],r[3],r[4],r[5]],['',r[1],r[4],r[2],r[3],r[5]]][i]
+ const a=node('article',''),h=node('h2',''),d=node('div',tabs[i]+'　'+r[0]+'　'+who,'meta')
+ d.append(node('span',when));h.append(node('span',id||topic,'key '+(/^B|Master B/.test(who)?'B':'')),node('b',id?topic:''))
+ a.append(d,h,node('p',what.replace(/\[([^\]]+)\]\([^)]+\)/g,'$1')),node('div',(['狀態','進度','下一步','待確認'][i])+'　'+last,'next'));m.append(a);count++
+ })
+ })
+ el('#total').textContent=(key?'全部分類搜尋':tabs[which])+'　共 '+count+' 筆'+(!key&&which!==1?'　·　新到舊排列，歷史狀態保留，以最新具名回覆為準':'')
+}
+q.oninput=render;el('#file').onchange=async e=>{if(e.target.files.length)parse((await e.target.files[0].text()).replaceAll('\r',''))}
+parse(JSON.parse(el('#snap').textContent))
+</script></html>

@@ -1,0 +1,9 @@
+{
+  "title": "玄關",
+  "catalog": "../../catalog.json",
+  "files": [
+    "../../shared/basic.blend",
+    "../../shared/basic/stand.vrma",
+    "../../shared/basic/walk.vrma"
+  ]
+}

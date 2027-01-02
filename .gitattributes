@@ -11,3 +11,8 @@
 *.ico binary
 *.pdf binary
 *.zip binary
+*.blend binary
+*.glb binary
+
+/models/pet-house/rig-library/**/*.vrma binary
+/models/pet-house/rig-library/**/*.webp binary

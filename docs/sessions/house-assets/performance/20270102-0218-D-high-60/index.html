@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>高畫質空屋 · 測試項目與結果｜日式箱庭 · 2027-01-02</title>
+<link rel="stylesheet" href="閱讀/reader.css"></head>
+<body><main id="top">
+<nav class="top" aria-label="報告導覽"><a class="brand" href="index.html"><svg width="32" height="27" viewBox="0 0 36 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M2 14 12 4h12l10 10zm4 0v12h24V14m-16 12v-8h8v8M1 26h34M9 10h18"/></svg>日式箱庭 · 效能紀錄</a><a href="完整測試報告與趨勢圖.html">完整報告</a><a href="index.html" aria-current="page">項目與結果</a><a href="閱讀/記憶體診斷.html">記憶體診斷</a></nav>
+<header><small>D 版隔離試作　／　2027-01-02　02:18:53.924 至 03:18:53.940 UTC</small><h1>高畫質空屋 · 測試項目與結果</h1><p>Apple M4，32 GiB。高畫質 100%，1547 × 870，4× MSAA，2048 陰影，25 段動畫，無寵物。</p></header>
+<nav class="topics" aria-label="測試紀錄"><a href="閱讀/每五分鐘.html">每五分鐘</a><a href="閱讀/每分鐘.html">每分鐘</a><a href="閱讀/逐秒數據.html">逐秒數據</a><a href="閱讀/渲染紀錄.html">渲染紀錄</a><a href="閱讀/原始幀資料.html">原始幀資料</a><a href="閱讀/統計摘要.html">統計摘要</a><a href="閱讀/獨立驗證.html">獨立驗證</a><a href="閱讀/測試計畫.html">測試計畫</a><a href="閱讀/封存說明.html">封存說明</a></nav>
+<p class="callout">一小時量測完成。預檢 190 幀與原版一致。後半小時的渲染記憶體仍緩慢增加，尚無法判定是否洩漏。</p><div class="links"><a href="完整測試報告與趨勢圖.html">查看完整測試報告與趨勢圖 →</a></div><h2>八項測試</h2><div class="scroll" tabindex="0"><table class="read"><thead><tr><th scope="col">序</th><th scope="col">項目</th><th scope="col">開始與結束 UTC</th><th scope="col">判讀</th><th scope="col">結果</th></tr></thead><tbody><tr><td>1</td><td><a href="閱讀/獨立驗證.html">畫面一致性與復原</a></td><td><span>02:17:55.632</span><br>02:18:00.903</td><td><span class="tag">通過</span></td><td>預檢 190 幀與原版一致，重解貼圖與 WebGL 復原後雜湊相符</td></tr>
+<tr><td>2</td><td><a href="閱讀/獨立驗證.html">空屋連續運行</a></td><td><span>02:18:53.924</span><br>03:18:53.940</td><td><span class="tag">完成</span></td><td>3600.016 秒，3,593 筆量測，25 段動畫，無寵物</td></tr>
+<tr><td>3</td><td><a href="閱讀/每五分鐘.html">記憶體</a></td><td><span>02:18:53.924</span><br>03:18:53.940</td><td><span class="tag">已量測</span></td><td>平均 879.75 MiB，占 2.68%，峰值 950.85 MiB</td></tr>
+<tr><td>4</td><td><a href="閱讀/每五分鐘.html">CPU</a></td><td><span>02:18:53.924</span><br>03:18:53.940</td><td><span class="tag">已量測</span></td><td>平均 33.79%（單核心基準），占全機 3.38%</td></tr>
+<tr><td>5</td><td><a href="閱讀/每五分鐘.html">GPU</a></td><td><span>02:18:53.924</span><br>03:18:53.940</td><td><span class="tag">已量測</span></td><td>本實例 Metal 平均 105.19 ms/s，時間占比 10.52%，全機 GPU 平均 58.29%（含其他程式）</td></tr>
+<tr><td>6</td><td><a href="閱讀/渲染紀錄.html">幀率與間距</a></td><td><span>02:18:53.924</span><br>03:18:53.940</td><td><span class="tag">已量測</span></td><td>108,000 幀，平均 30.00 FPS，最長間距 48 ms，超過 50 ms 共 0 幀</td></tr>
+<tr><td>7</td><td><a href="閱讀/逐秒數據.html">系統熱狀態</a></td><td><span>02:18:53.924</span><br>03:18:53.940</td><td><span class="tag">已量測</span></td><td>正常 3,020 筆，略高 573 筆，無嚴重或危急狀態</td></tr>
+<tr><td>8</td><td><a href="閱讀/記憶體診斷.html">渲染頁面記憶體趨勢</a></td><td><span>02:18:53.924</span><br>03:18:53.940</td><td><span class="tag warn">待確認</span></td><td>第 31–35 分鐘與第 56–60 分鐘相比，程序中位數 +6.41 MiB，JS 已用量中位數 -0.11 MiB。無法判定洩漏</td></tr>
+</tbody></table></div><h2>開發注意事項</h2><p><b>熱負載目標（非強制）</b>　長時間運行盡量維持正常或略高，避免嚴重或危急。若發生，建議記錄起訖時間與場景，比對 CPU、GPU 及其他程式負載。此項供調校參考，不作為驗收或發布門檻。</p><p>本次未更動畫質或正式檔。隱藏視窗的結果只用於相同條件下的比較。</p>
+
+<footer><a href="閱讀/封存說明.html">← 封存說明</a><a href="#top">回到頁首 ↑</a><a href="完整測試報告與趨勢圖.html">完整報告 →</a></footer>
+</main></body></html>

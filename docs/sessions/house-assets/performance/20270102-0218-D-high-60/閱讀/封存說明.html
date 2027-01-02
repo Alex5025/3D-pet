@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>封存說明｜日式箱庭 · 2027-01-02</title>
+<link rel="stylesheet" href="reader.css"></head>
+<body><main id="top">
+<nav class="top" aria-label="報告導覽"><a class="brand" href="../index.html"><svg width="32" height="27" viewBox="0 0 36 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M2 14 12 4h12l10 10zm4 0v12h24V14m-16 12v-8h8v8M1 26h34M9 10h18"/></svg>日式箱庭 · 效能紀錄</a><a href="../完整測試報告與趨勢圖.html">完整報告</a><a href="../index.html">項目與結果</a><a href="記憶體診斷.html">記憶體診斷</a></nav>
+<header><small>D 版隔離試作　／　2027-01-02　02:18:53.924 至 03:18:53.940 UTC</small><h1>封存說明</h1><p>閱讀版、原始紀錄與離線復核方式。</p></header>
+<nav class="topics" aria-label="測試紀錄"><a href="每五分鐘.html">每五分鐘</a><a href="每分鐘.html">每分鐘</a><a href="逐秒數據.html">逐秒數據</a><a href="渲染紀錄.html">渲染紀錄</a><a href="原始幀資料.html">原始幀資料</a><a href="統計摘要.html">統計摘要</a><a href="獨立驗證.html">獨立驗證</a><a href="測試計畫.html">測試計畫</a><a href="封存說明.html" aria-current="page">封存說明</a></nav>
+<ol class="explain"><li>搬移時請複製整個 20270102-0218-D-high-60 資料夾，保留子目錄。雙擊 index.html 即可離線閱讀，不需要啟動小屋。</li><li>頁面導覽使用相對路徑。大型表格只在開啟該頁時解壓，請使用允許本機 JavaScript 且支援 gzip 串流解壓的新版瀏覽器。</li><li>正式統計僅使用 steady 階段。原始紀錄共 39 個檔案，22 個檔案保存在兩個壓縮檔內。查閱 HTML 無須還原。</li><li>需重算時，在本目錄使用 Python 3.10 以上執行下方指令。重算無須外部模型，完整重跑則需要原測試環境。</li><li>清冊分為兩層。頂層清冊核對閱讀版與壓縮檔，原始清冊核對還原後的量測資料。</li></ol><pre>shasum -a 256 -c SHA256SUMS.txt
+python3 -B restore.py
+(cd evidence &amp;&amp; shasum -a 256 -c SHA256SUMS.txt)
+python3 -B evidence/verify.py
+python3 -B diagnose.py</pre><h2 id="downloads">下載資料</h2><p>以下連結另存原始檔。上方導覽可開啟對應的 HTML 閱讀頁。</p><div class="links"><a class="download" download href="../測試項目與結果.csv">測試項目與結果 ↓</a><a class="download" download href="../evidence/每五分鐘.csv">每五分鐘統計 ↓</a><a class="download" download href="../evidence/每分鐘.csv">每分鐘統計 ↓</a><a class="download" download href="../逐秒紀錄.csv.gz">逐秒數據（gzip） ↓</a><a class="download" download href="../evidence/每十秒渲染.csv">每十秒渲染 ↓</a><a class="download" download href="../原始量測.tar.xz">原始量測及試作程式（tar.xz） ↓</a><a class="download" download href="../evidence/summary.json">統計摘要 ↓</a><a class="download" download href="../evidence/verification.json">獨立驗證 ↓</a><a class="download" download href="../evidence/test-plan.txt">測試計畫 ↓</a><a class="download" download href="../evidence/說明.txt">原始說明 ↓</a><a class="download" download href="../evidence/preflight/原版逐幀雜湊.csv">預檢雜湊 ↓</a><a class="download" download href="../evidence/manifest.json">量測版本 ↓</a><a class="download" download href="../analysis/十秒對照.csv">十秒對照 ↓</a><a class="download" download href="../analysis/每分鐘對照.csv">每分鐘對照 ↓</a><a class="download" download href="../analysis/每五分鐘對照.csv">每五分鐘對照 ↓</a><a class="download" download href="../analysis/diagnosis.json">診斷數值 ↓</a><a class="download" download href="../analysis/渲染記憶體趨勢.svg">渲染記憶體趨勢圖 ↓</a><a class="download" download href="../evidence/SHA256SUMS.txt">原始資料校驗清冊 ↓</a><a class="download" download href="../SHA256SUMS.txt">文件校驗清冊 ↓</a></div><h2>原始封存備註</h2><ol class="explain"><li>可直接打開「一小時測試報告.html」。逐秒紀錄保留載入、預熱和結束的原始分段。正式一小時的資料標為 steady。各欄位單位以表頭為準。圖表使用獨立座標。</li><li>raw/ 保存 Electron 程序、實體記憶體與常駐記憶體、Metal 與系統計數、每幀時間、熱狀態事件與收尾計時。preflight/ 保存原版逐幀雜湊、貼圖解碼與 WebGL 重建比對結果。session/ 是隔離試作組裝與量測程式。執行期快取和使用者資料未納入。</li><li>保留同層 20261231-1013/session/ 的 D 版試作 GLB、long.js、app.cjs、meter.py 及 20270102-0207-D-high/ 的 region.js、連續畫面.csv。session/inputs.json 內有原始檔 SHA-256。原程式與 GLB 保持不變。重算統計與驗證無需以上外部來源。</li><li>在本封存目錄依序使用 python3 -B offline.py、python3 -B verify.py、python3 -B report.py 可離線重算統計、驗證、輸出報告。只讀完整性檢查使用 shasum -a 256 -c SHA256SUMS.txt。上一層可使用 python3 -B catalog.py --search &#x27;一小時穩定性測試&#x27; --verify 查找。</li><li>實際取樣週期約 1.002 秒，首筆沒有前一個同階段時間點，CPU、GPU 時間差自第二筆計。未補值。每 10 秒記錄每幀間距與間隔一次的 GPU 查詢，跨區間查詢以發出幀序對齊。P10、P95、P99 採最近秩，P50 採中位數。趨勢按每分鐘中位數做線性迴歸。所有時間為 UTC。</li><li>測試中沒有強制回收記憶體。WebGL 恢復在獨立預檢程序驗證。原始標準錯誤有 Electron console-message 介面淘汰提示，未影響計時。</li></ol><details id="more"><summary>檢視量測條件與版本</summary><pre>{
+  &quot;title&quot;: &quot;高畫質 D 版空屋｜一小時穩定性測試&quot;,
+  &quot;condition&quot;: &quot;高畫質 100%・1547 × 870・4× MSAA・2048 陰影・25 段動畫・延伸螢幕隱藏視窗・零入住&quot;,
+  &quot;report&quot;: &quot;一小時測試報告.html&quot;,
+  &quot;availability&quot;: &quot;原始取樣、逐秒及每分鐘表、幀間距與 GPU 計時、靜態區域重用及貼圖釋放驗證、離線檢查。&quot;,
+  &quot;platform&quot;: &quot;27.3.1&quot;,
+  &quot;electron&quot;: &quot;45.8.1&quot;,
+  &quot;timeZone&quot;: &quot;UTC&quot;,
+  &quot;modelHashes&quot;: {
+    &quot;807a2085da0f9fa223d3bf425913bf56b547da4fa2aa6b51c7d88d2a9968e606&quot;: &quot;D 版空屋試作 GLB&quot;
+  },
+  &quot;start&quot;: &quot;2027-01-02T02:18:21.982Z&quot;,
+  &quot;end&quot;: &quot;2027-01-02T03:18:55.046Z&quot;,
+  &quot;steadyStart&quot;: &quot;2027-01-02T02:18:53.924+00:00&quot;,
+  &quot;steadyEnd&quot;: &quot;2027-01-02T03:18:53.940+00:00&quot;,
+  &quot;results&quot;: {
+    &quot;start&quot;: 1,
+    &quot;end&quot;: 60,
+    &quot;n&quot;: 3593,
+    &quot;total&quot;: 108000,
+    &quot;fps&quot;: 29.999993,
+    &quot;slow&quot;: 0,
+    &quot;maxGap&quot;: 48,
+    &quot;shader&quot;: {
+      &quot;n&quot;: 54000,
+      &quot;mean&quot;: 5.858778,
+      &quot;low&quot;: 1.635125,
+      &quot;p10&quot;: 2.492541,
+      &quot;p50&quot;: 5.470416,
+      &quot;p95&quot;: 11.530166,
+      &quot;p99&quot;: 13.924791,
+      &quot;peak&quot;: 24.407
+    },
+    &quot;lowHeap&quot;: 56.198595,
+    &quot;thermal&quot;: {
+      &quot;nominal&quot;: 3020,
+      &quot;fair&quot;: 573
+    },
+    &quot;foot&quot;: {
+      &quot;n&quot;: 3593,
+      &quot;mean&quot;: 879.75071,
+      &quot;low&quot;: 825.693176,
+      &quot;p10&quot;: 838.052551,
+      &quot;p50&quot;: 893.958801,
+      &quot;p95&quot;: 902.146301,
+      &quot;p99&quot;: 942.521301,
+      &quot;peak&quot;: 950.849426
+    },
+    &quot;rss&quot;: {
+      &quot;n&quot;: 3593,
+      &quot;mean&quot;: 763.86645,
+      &quot;low&quot;: 540.546875,
+      &quot;p10&quot;: 605.828125,
+      &quot;p50&quot;: 614.296875,
+      &quot;p95&quot;: 1013.0,
+      &quot;p99&quot;: 1038.5,
+      &quot;peak&quot;: 1039.171875
+    },
+    &quot;pct&quot;: {
+      &quot;n&quot;: 3593,
+      &quot;mean&quot;: 2.684786,
+      &quot;low&quot;: 2.519816,
+      &quot;p10&quot;: 2.557533,
+      &quot;p50&quot;: 2.728146,
+      &quot;p95&quot;: 2.753132,
+      &quot;p99&quot;: 2.876347,
+      &quot;peak&quot;: 2.901762
+    },
+    &quot;GPU&quot;: {
+      &quot;n&quot;: 3593,
+      &quot;mean&quot;: 639.077491,
+      &quot;low&quot;: 634.704453,
+      &quot;p10&quot;: 634.860703,
+      &quot;p50&quot;: 640.126328,
+      &quot;p95&quot;: 640.141953,
+      &quot;p99&quot;: 684.376328,
+      &quot;peak&quot;: 693.720078
+    },
+    &quot;Tab&quot;: {
+      &quot;n&quot;: 3593,
+      &quot;mean&quot;: 170.235347,
+      &quot;low&quot;: 120.720535,
+      &quot;p10&quot;: 133.11116,
+      &quot;p50&quot;: 183.033035,
+      &quot;p95&quot;: 190.32991,
+      &quot;p99&quot;: 191.17366,
+      &quot;peak&quot;: 191.533035
+    },
+    &quot;Browser&quot;: {
+      &quot;n&quot;: 3593,
+      &quot;mean&quot;: 62.248496,
+      &quot;low&quot;: 61.267387,
+      &quot;p10&quot;: 61.689262,
+      &quot;p50&quot;: 62.189262,
+      &quot;p95&quot;: 62.798637,
+      &quot;p99&quot;: 62.986137,
+      &quot;peak&quot;: 69.876762
+    },
+    &quot;Utility&quot;: {
+      &quot;n&quot;: 3593,
+      &quot;mean&quot;: 8.189375,
+      &quot;low&quot;: 8.157051,
+      &quot;p10&quot;: 8.157051,
+      &quot;p50&quot;: 8.188301,
+      &quot;p95&quot;: 8.219551,
+      &quot;p99&quot;: 8.235176,
+      &quot;peak&quot;: 8.453926
+    },
+    &quot;cpu&quot;: {
+      &quot;n&quot;: 3592,
+      &quot;mean&quot;: 33.789726,
+      &quot;low&quot;: 20.367932,
+      &quot;p10&quot;: 26.180339,
+      &quot;p50&quot;: 35.20983,
+      &quot;p95&quot;: 38.167864,
+      &quot;p99&quot;: 39.805489,
+      &quot;peak&quot;: 53.634497
+    },
+    &quot;norm&quot;: {
+      &quot;n&quot;: 3592,
+      &quot;mean&quot;: 3.378973,
+      &quot;low&quot;: 2.036793,
+      &quot;p10&quot;: 2.618034,
+      &quot;p50&quot;: 3.520983,
+      &quot;p95&quot;: 3.816786,
+      &quot;p99&quot;: 3.980549,
+      &quot;peak&quot;: 5.36345
+    },
+    &quot;metal&quot;: {
+      &quot;n&quot;: 3592,
+      &quot;mean&quot;: 105.186891,
+      &quot;low&quot;: 31.132639,
+      &quot;p10&quot;: 71.087195,
+      &quot;p50&quot;: 105.448926,
+      &quot;p95&quot;: 143.533407,
+      &quot;p99&quot;: 157.106445,
+      &quot;peak&quot;: 199.577746
+    },
+    &quot;gshare&quot;: {
+      &quot;n&quot;: 3592,
+      &quot;mean&quot;: 10.518689,
+      &quot;low&quot;: 3.113264,
+      &quot;p10&quot;: 7.10872,
+      &quot;p50&quot;: 10.544893,
+      &quot;p95&quot;: 14.353341,
+      &quot;p99&quot;: 15.710644,
+      &quot;peak&quot;: 19.957775
+    },
+    &quot;external&quot;: {
+      &quot;n&quot;: 3592,
+      &quot;mean&quot;: 393.48669,
+      &quot;low&quot;: 0.532018,
+      &quot;p10&quot;: 205.40508,
+      &quot;p50&quot;: 416.088679,
+      &quot;p95&quot;: 602.020432,
+      &quot;p99&quot;: 676.473746,
+      &quot;peak&quot;: 744.705398
+    },
+    &quot;device&quot;: {
+      &quot;n&quot;: 718,
+      &quot;mean&quot;: 58.289694,
+      &quot;low&quot;: 0,
+      &quot;p10&quot;: 49,
+      &quot;p50&quot;: 59.0,
+      &quot;p95&quot;: 71,
+      &quot;p99&quot;: 76,
+      &quot;peak&quot;: 81
+    },
+    &quot;pressure&quot;: {
+      &quot;n&quot;: 718,
+      &quot;mean&quot;: 1,
+      &quot;low&quot;: 1,
+      &quot;p10&quot;: 1,
+      &quot;p50&quot;: 1.0,
+      &quot;p95&quot;: 1,
+      &quot;p99&quot;: 1,
+      &quot;peak&quot;: 1
+    },
+    &quot;swap&quot;: {
+      &quot;n&quot;: 718,
+      &quot;mean&quot;: 0.0,
+      &quot;low&quot;: 0.0,
+      &quot;p10&quot;: 0.0,
+      &quot;p50&quot;: 0.0,
+      &quot;p95&quot;: 0.0,
+      &quot;p99&quot;: 0.0,
+      &quot;peak&quot;: 0.0
+    },
+    &quot;comp&quot;: {
+      &quot;n&quot;: 718,
+      &quot;mean&quot;: 4395.961808,
+      &quot;low&quot;: 3591.3125,
+      &quot;p10&quot;: 3639.796875,
+      &quot;p50&quot;: 4212.75,
+      &quot;p95&quot;: 5611.953125,
+      &quot;p99&quot;: 5968.578125,
+      &quot;peak&quot;: 6133.375
+    }
+  },
+  &quot;validated&quot;: {
+    &quot;samples&quot;: 3593,
+    &quot;frames&quot;: 108000,
+    &quot;validQueries&quot;: 54000,
+    &quot;wallSec&quot;: 3600.016,
+    &quot;meanFootMiB&quot;: 879.7507100157044,
+    &quot;sumCPUcheck&quot;: 33.78998965335977,
+    &quot;metalMsCheck&quot;: 105.18686344295116,
+    &quot;stablePIDs&quot;: true,
+    &quot;hidden&quot;: true,
+    &quot;framesMatch&quot;: 190
+  }
+}</pre></details>
+
+<footer><a href="測試計畫.html">← 測試計畫</a><a href="#top">回到頁首 ↑</a><a href="../index.html">項目與結果 →</a></footer>
+</main></body></html>

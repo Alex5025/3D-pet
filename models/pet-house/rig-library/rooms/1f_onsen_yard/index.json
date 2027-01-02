@@ -1,0 +1,14 @@
+{
+  "title": "露天溫泉",
+  "catalog": "../../catalog.json",
+  "files": [
+    "../../shared/basic.blend",
+    "../../shared/basic/stand.vrma",
+    "spring.blend",
+    "spring-A.vrma",
+    "spring-B.vrma",
+    "sake.blend",
+    "sake-A.vrma",
+    "sake-B.vrma"
+  ]
+}

@@ -1,4 +1,8 @@
 import { isAgentKind } from '../shared/agentEvents';
+import { isHouseQuality } from '../shared/houseQuality';
+import { isHouseSize } from '../shared/houseSize';
+import { isHousePosition } from '../shared/housePosition';
+import { isHouseDisplayId, readHouseProfiles, type HouseSettings } from '../shared/houseDisplay';
 import { cpSync, copyFileSync, constants, existsSync, mkdirSync, readFileSync, realpathSync, renameSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import { dirname, join, resolve, isAbsolute } from 'node:path';
@@ -10,7 +14,7 @@ import type { LocalPet, PetProject } from '../shared/projects';
 import type { AgentBinding } from '../shared/agentEvents';
 
 /** 記憶體中的完整快照；磁碟上的啟動 YAML 使用 schemaVersion 3。 */
-export interface BootSettings {
+export interface BootSettings extends HouseSettings {
   schemaVersion: 2;
   initialized: boolean;
   port: number;
@@ -21,10 +25,13 @@ export interface BootSettings {
   pets: LocalPet[];
 }
 /** 所有可即時修改的欄位只存在本地 SQLite。 */
-export type LiveSettings = Pick<BootSettings, 'initialized' | 'selectedPetId' | 'defaultWorkspaceRoot' | 'locale' | 'pets'>;
+export type LiveSettings = Pick<BootSettings, 'initialized' | 'selectedPetId' | 'defaultWorkspaceRoot' | 'locale'
+  | keyof HouseSettings | 'pets'>;
 function liveSettings(boot: BootSettings): LiveSettings {
   return { initialized: boot.initialized, selectedPetId: boot.selectedPetId,
-    defaultWorkspaceRoot: boot.defaultWorkspaceRoot, locale: boot.locale, pets: boot.pets };
+    defaultWorkspaceRoot: boot.defaultWorkspaceRoot, locale: boot.locale, houseQuality: boot.houseQuality,
+    houseSize: boot.houseSize, housePosition: boot.housePosition, houseDisplayId: boot.houseDisplayId,
+    houseProfiles: boot.houseProfiles, pets: boot.pets };
 }
 const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 export function parseBoot(raw: unknown): BootSettings {
@@ -52,6 +59,11 @@ export function parseBoot(raw: unknown): BootSettings {
     if (pet.workspacePath !== undefined && (typeof pet.workspacePath !== 'string' || !paths.has(pet.workspacePath))) throw new Error('選取專案不屬於角色');
   }
   if (raw.initialized && (!ids.size || typeof raw.selectedPetId !== 'string' || !ids.has(raw.selectedPetId))) throw new Error('設定選取角色無效');
+  if (!isHouseQuality(raw.houseQuality)) delete raw.houseQuality;
+  if (!isHouseSize(raw.houseSize)) delete raw.houseSize;
+  if (!isHousePosition(raw.housePosition)) delete raw.housePosition;
+  if (!isHouseDisplayId(raw.houseDisplayId)) delete raw.houseDisplayId;
+  if ('houseProfiles' in raw) raw.houseProfiles = readHouseProfiles(raw.houseProfiles);
   return raw as unknown as BootSettings;
 }
 export class SettingsStore {
@@ -241,6 +253,11 @@ export async function migrateSettings(store: SettingsStore, defaultModel: string
   const next: BootSettings = { schemaVersion: 2, initialized: true, port: Number(boot.port ?? 5173), charactersPath: sharedPath,
     pets: [...locals.values()], selectedPetId: oldToNew.get(String(global.selectedPetId)) ?? locals.keys().next().value,
     ...(typeof global.locale === 'string' ? { locale: global.locale } : {}),
+    ...(isHouseQuality(global.houseQuality) ? { houseQuality: global.houseQuality } : {}),
+    ...(isHouseSize(global.houseSize) ? { houseSize: global.houseSize } : {}),
+    ...(isHousePosition(global.housePosition) ? { housePosition: global.housePosition } : {}),
+    ...(isHouseDisplayId(global.houseDisplayId) ? { houseDisplayId: global.houseDisplayId } : {}),
+    houseProfiles: readHouseProfiles(global.houseProfiles),
     ...(typeof global.defaultWorkspaceRoot === 'string' ? { defaultWorkspaceRoot: global.defaultWorkspaceRoot } : {}),
   };
   parseBoot(next);

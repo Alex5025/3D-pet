@@ -1,4 +1,9 @@
 import { appDialog } from './appDialog';
+import { setupHousePosition } from './housePosition';
+import { setupHouseView } from './houseView';
+import { setupHouseDisplay } from './houseDisplay';
+import { HOUSE_QUALITY, isHouseQuality, type HouseQuality } from '../shared/houseQuality';
+import { DEFAULT_HOUSE_SIZE, MIN_HOUSE_SIZE, MAX_HOUSE_SIZE, MAX_HOUSE_AREA_PERCENT, houseScreenRatio } from '../shared/houseSize';
 import type { ControlPetStatus, ControlStatusSnapshot, ControlTaskRecord } from '../shared/chat';
 import { normalizeWorkspacePath, workspaceFolderName } from '../shared/petGroups';
 import { setLocale, t, type Locale } from '../shared/i18n';
@@ -668,6 +673,124 @@ el('system-quit').addEventListener('click', async () => {
   if (await appDialog({ message: t('control.confirmQuit'), buttons: [t('quit.cancel'), t('quit.confirm')], cancelId: 0 }) === 1) window.pet.systemQuit();
 });
 
+const qualityGroup = el('house-quality') as HTMLFieldSetElement;
+const qualityError = el('house-quality-error');
+let houseDisplayId = -1;
+let displayRevision = 0;
+let savedQuality: HouseQuality | null = null;
+function renderQuality(): void {
+  for (const radio of qualityGroup.querySelectorAll<HTMLInputElement>('input')) {
+    if (!isHouseQuality(radio.value)) continue;
+    const profile = HOUSE_QUALITY[radio.value];
+    radio.checked = radio.value === savedQuality;
+    radio.nextElementSibling!.textContent = t('settings.houseQualityDetail', {
+      percent: profile.scale * 100, fps: profile.idleFps,
+    });
+  }
+}
+async function updateQuality(value: HouseQuality): Promise<void> {
+  const request = displayRevision;
+  qualityGroup.disabled = true;
+  qualityError.hidden = true;
+  try {
+    const result = await window.pet.setHouseQuality(value, houseDisplayId);
+    if (request !== displayRevision) return;
+    if (result) savedQuality = result;
+    else qualityError.hidden = false;
+  } catch {
+    if (request === displayRevision) qualityError.hidden = false;
+  } finally {
+    if (request === displayRevision) {
+      renderQuality();
+      qualityGroup.disabled = false;
+    }
+  }
+}
+qualityGroup.addEventListener('change', event => {
+  const radio = event.target;
+  if (radio instanceof HTMLInputElement && isHouseQuality(radio.value)) void updateQuality(radio.value);
+});
+
+const sizeSlider = el('house-size') as HTMLInputElement;
+const sizeReset = el('house-size-reset') as HTMLButtonElement;
+const sizeError = el('house-size-error');
+sizeSlider.min = String(MIN_HOUSE_SIZE);
+sizeSlider.max = String(MAX_HOUSE_SIZE);
+sizeSlider.valueAsNumber = DEFAULT_HOUSE_SIZE;
+const housePosition = setupHousePosition(sizeSlider);
+const applyHouseView = setupHouseView();
+let savedSize = DEFAULT_HOUSE_SIZE;
+let previewTimer = 0;
+let previewing = false;
+
+function renderSize(): void {
+  const percent = Number((houseScreenRatio(sizeSlider.valueAsNumber) ** 2 * 100).toFixed(2));
+  const label = t('settings.houseSizeArea', { percent });
+  el('house-size-value').textContent = label;
+  el('house-size-note').textContent = t('settings.houseSizeNote', { percent: MAX_HOUSE_AREA_PERCENT });
+  sizeSlider.setAttribute('aria-valuetext', label);
+  housePosition.render();
+}
+function endPreview(): void {
+  window.clearTimeout(previewTimer);
+  previewTimer = 0;
+  previewing = false;
+}
+function cancelPreview(): void {
+  if (!previewing) return;
+  endPreview();
+  window.pet.previewHouseSize(null, houseDisplayId);
+  sizeSlider.valueAsNumber = savedSize;
+  renderSize();
+}
+async function updateSize(value: number): Promise<void> {
+  const request = displayRevision;
+  endPreview();
+  sizeError.hidden = true;
+  try {
+    const result = await window.pet.setHouseSize(value, houseDisplayId);
+    if (request !== displayRevision) return;
+    if (result === null) sizeError.hidden = false;
+    else savedSize = result;
+  } catch {
+    if (request !== displayRevision) return;
+    sizeError.hidden = false;
+    window.pet.previewHouseSize(null, houseDisplayId);
+  } finally {
+    if (request === displayRevision) {
+      if (!previewing) sizeSlider.valueAsNumber = savedSize;
+      renderSize();
+    }
+  }
+}
+sizeSlider.addEventListener('input', () => {
+  previewing = true;
+  renderSize();
+  // 限制拖曳時重新配置繪圖緩衝區的頻率，滑桿本身仍逐次更新。
+  if (!previewTimer) previewTimer = window.setTimeout(() => {
+    previewTimer = 0;
+    window.pet.previewHouseSize(sizeSlider.valueAsNumber, houseDisplayId);
+  }, 40);
+});
+sizeSlider.addEventListener('change', () => void updateSize(sizeSlider.valueAsNumber));
+sizeSlider.addEventListener('pointercancel', cancelPreview);
+window.addEventListener('pagehide', cancelPreview);
+sizeReset.addEventListener('click', () => void updateSize(DEFAULT_HOUSE_SIZE));
+// 切換螢幕時同步換掉整組控制項，避免沿用上一台的預覽或延遲回覆。
+const renderDisplay = setupHouseDisplay(({ activeId, profile }) => {
+  displayRevision++;
+  endPreview();
+  houseDisplayId = activeId;
+  qualityError.hidden = sizeError.hidden = true;
+  qualityGroup.disabled = sizeSlider.disabled = sizeReset.disabled = false;
+  savedQuality = profile.quality;
+  sizeSlider.valueAsNumber = savedSize = profile.size;
+  housePosition.apply(activeId, profile.position);
+  applyHouseView(activeId, profile.view);
+  renderQuality();
+  renderSize();
+});
+
 /* ---------- 語言下拉(全域設定,存 registry.locale) ---------- */
 const localeSelect = el('ui-locale') as HTMLSelectElement;
 localeSelect.addEventListener('change', () => {
@@ -678,6 +801,9 @@ localeSelect.addEventListener('change', () => {
 window.pet.onLocale((next) => {
   setLocale(next as Locale);
   applyI18nDom();
+  renderQuality();
+  renderSize();
+  renderDisplay();
   sandboxSignature = ''; // 沙盒列文字含翻譯:強制繞過簽名快取,applySnapshot 內會重建
   applySnapshot(snapshot); // 全量快照重繪天然支援換語言
 });
@@ -685,6 +811,9 @@ window.pet.onControlStatus(applySnapshot);
 void window.pet.getLocale().then((locale) => {
   setLocale(locale as Locale);
   applyI18nDom();
+  renderQuality();
+  renderSize();
+  renderDisplay();
   return Promise.all([window.pet.getControlStatus(), window.pet.getLocalePref()]);
 }).then(([initial, pref]) => {
   localeSelect.value = pref; // ''=跟隨系統

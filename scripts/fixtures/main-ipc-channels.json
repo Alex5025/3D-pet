@@ -125,6 +125,54 @@
   },
   {
     "kind": "handle",
+    "name": "house-display-get"
+  },
+  {
+    "kind": "handle",
+    "name": "house-display-set"
+  },
+  {
+    "kind": "handle",
+    "name": "house-position-get"
+  },
+  {
+    "kind": "on",
+    "name": "house-position-preview"
+  },
+  {
+    "kind": "handle",
+    "name": "house-position-set"
+  },
+  {
+    "kind": "handle",
+    "name": "house-quality-get"
+  },
+  {
+    "kind": "handle",
+    "name": "house-quality-set"
+  },
+  {
+    "kind": "handle",
+    "name": "house-size-get"
+  },
+  {
+    "kind": "on",
+    "name": "house-size-preview"
+  },
+  {
+    "kind": "handle",
+    "name": "house-size-set"
+  },
+  {
+    "kind": "on",
+    "name": "house-view-preview"
+  },
+  {
+    "kind": "handle",
+    "name": "house-view-set"
+  },
+  {
+    "kind": "handle",
     "name": "list-library-models"
   },
   {

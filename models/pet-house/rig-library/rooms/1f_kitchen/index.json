@@ -1,0 +1,16 @@
+{
+  "title": "開放式廚房",
+  "catalog": "../../catalog.json",
+  "files": [
+    "../../shared/basic.blend",
+    "../../shared/basic/stretch.vrma",
+    "cook.blend",
+    "cook-A.vrma",
+    "serve.blend",
+    "serve-A.vrma",
+    "serve-B.vrma",
+    "serve-C.vrma",
+    "cleanup.blend",
+    "cleanup-A.vrma"
+  ]
+}

@@ -1,0 +1,18 @@
+--- a/tools/pet-house/build.py
++++ b/tools/pet-house/build.py
+@@ -3592,6 +3592,7 @@
+             cyl(beam,x+a,y+.04,t,.015,h*2)
+             box(beam,x+.518,y+.05,t+(i-1)*.291,.586,.031,.028)
+         point(x,y+.305,t,43,.78,col=upper)
++        junctions_b.moon_reveal(part,moon,x,y-.114,t,back_wall_face,R-.6)
+     elif k=='low_desk':
+         table(x,y,z,w,d,.456,wood[1])
+     elif k=='bookshelf':
+@@ -4434,6 +4435,7 @@
+ turntable.refine(scene)
+ house_assets_a.split_a3(scene, palette)
+ house_assets_b.split_b2(scene, palette)
++junctions_b.seat_lamps(scene)
+ house_assets_b.split_b3(scene, palette)
+ inlet_plants.refine(scene)
+ koi_leaves.refine(scene)

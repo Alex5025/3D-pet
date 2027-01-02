@@ -3,40 +3,44 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MToonMaterial, VRMLoaderPlugin, VRMUtils, type VRM } from '@pixiv/three-vrm';
 import { fixSphereOverlayMaterials } from './vrmMaterials';
 import { createHouseScene } from './petHouseScene';
+import { createHouseRenderer } from './houseRenderer';
+import { frameHouseCamera } from './houseCamera';
+import { DEFAULT_HOUSE_VIEW, sameHouseView } from '../shared/houseView';
+import { loadDiorama } from './petHouseDiorama';
+import { DEFAULT_HOUSE_QUALITY, HOUSE_QUALITY, type HouseQuality } from '../shared/houseQuality';
 
-const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-document.body.append(renderer.domElement);
+let quality: HouseQuality = DEFAULT_HOUSE_QUALITY;
 const scene = new THREE.Scene();
 scene.add(new THREE.HemisphereLight(0xfff0da, 0xe0bda3, 1.65));
 const sun = new THREE.DirectionalLight(0xffecd4, 2);
 sun.position.set(-3, 6, 4);
 scene.add(sun);
 const camera = new THREE.OrthographicCamera();
+const { render: draw, resize, configureRoom, invalidateBackground } = createHouseRenderer(scene, camera, sun);
 const loader = new GLTFLoader();
 loader.register(parser => new VRMLoaderPlugin(parser));
 const residents = new Map<string, Resident>();
 let ids: string[] = [];
-let house = createHouseScene(0);
-scene.add(house.room);
+let house: ReturnType<typeof createHouseScene>;
+let diorama: Awaited<ReturnType<typeof loadDiorama>> = null;
+const bounds = new THREE.Box3();
+let view = DEFAULT_HOUSE_VIEW;
+let viewDirty = true;
 
-function render() { renderer.render(scene, camera); }
-function frame(): void {
-  renderer.setSize(innerWidth, innerHeight);
-  const bounds = new THREE.Box3().setFromObject(house.room);
-  const center = bounds.getCenter(new THREE.Vector3());
-  camera.position.copy(center).add(new THREE.Vector3(2, 3.3, 8).normalize().multiplyScalar(bounds.max.distanceTo(bounds.min) + 5));
-  camera.lookAt(center);
-  camera.updateMatrixWorld();
-  const projected = bounds.clone().makeEmpty();
-  for (const x of [bounds.min.x, bounds.max.x]) for (const y of [bounds.min.y, bounds.max.y]) for (const z of [bounds.min.z, bounds.max.z]) {
-    projected.expandByPoint(new THREE.Vector3(x, y, z).applyMatrix4(camera.matrixWorldInverse));
+function render(): void {
+  if (!house || !innerWidth || !innerHeight) return;
+  if (viewDirty) {
+    frameHouseCamera(camera, bounds, innerWidth / innerHeight, view);
+    invalidateBackground();
+    viewDirty = false;
   }
-  const aspect = innerWidth / innerHeight;
-  const height = Math.max(projected.max.y - projected.min.y, (projected.max.x - projected.min.x) / aspect) * 0.52;
-  camera.top = height; camera.bottom = -height; camera.left = -height * aspect; camera.right = height * aspect;
-  camera.far = 3 * bounds.max.distanceTo(bounds.min) + 20;
-  camera.updateProjectionMatrix();
+  draw();
+}
+
+function frame(): void {
+  if (!house || !innerWidth || !innerHeight) return;
+  resize(quality);
+  viewDirty = true;
   render();
 }
 
@@ -98,19 +102,29 @@ async function loadResident(id: string) {
 type Resident = NonNullable<Awaited<ReturnType<typeof loadResident>>>;
 
 function place(resident: Resident, index: number) {
-  resident.spot = resident.target = index * 2;
+  resident.spot = resident.target = house === diorama ? diorama.starts[index] : index * 2;
   const spot = house.spots[resident.spot]!;
   resident.group.position.copy(spot.position);
   resident.group.rotation.y = spot.facing;
   resident.pause = 1 + Math.random() * 5;
 }
 
-let last = performance.now();
-function tick() {
-  const now = performance.now();
-  const dt = Math.min(0.15, (now - last) / 1000);
+let last = performance.now(), nextFrame = 0, request = 0;
+function schedule(): void {
+  if (!request && !document.hidden && (residents.size || house === diorama)) {
+    request = requestAnimationFrame(tick);
+  }
+}
+function tick(now: number) {
+  request = 0;
+  if (document.hidden || (!residents.size && house !== diorama)) return;
+  schedule();
+  if (now + 0.5 < nextFrame) return;
+  const elapsed = Math.max(0, (now - last) / 1000);
+  const dt = Math.min(0.15, elapsed);
   last = now;
-  if (document.hidden || !residents.size) return;
+  if (house === diorama) diorama.mixer.update(elapsed);
+  let moving = false;
   const busy = new Set<number>();
   for (const r of residents.values()) { busy.add(r.spot); busy.add(r.target); }
   for (const spot of house.spots) {
@@ -122,12 +136,13 @@ function tick() {
     if (r.spot === r.target && (r.pause -= dt) <= 0) {
       const direction = Math.random() < 0.7 ? 1 : -1;
       const options = [direction, -direction].map(d => (r.spot + d + house.spots.length) % house.spots.length);
-      const free = options.find(i => !busy.has(i));
+      const free = house === diorama ? diorama.destinations.get(r.spot) : options.find(i => !busy.has(i));
       if (free !== undefined) { r.target = free; busy.add(free); }
       else r.pause = 0.8;
     }
     const spot = house.spots[r.target]!;
     const walking = r.spot !== r.target;
+    moving ||= walking;
     let facing = spot.facing;
     if (walking) {
       const dx = spot.position.x - group.position.x, dz = spot.position.z - group.position.z;
@@ -151,9 +166,17 @@ function tick() {
       }
     }
   }
+  // 累積下一幀的時間，讓 60 Hz 與 120 Hz 螢幕上的動畫維持同樣速度。
+  const interval = 1000 / (moving ? 30 : HOUSE_QUALITY[quality].idleFps);
+  nextFrame = (now - nextFrame >= interval ? now : nextFrame) + interval;
   render();
 }
-window.setInterval(tick, 80);
+document.addEventListener('visibilitychange', () => {
+  cancelAnimationFrame(request);
+  request = nextFrame = 0;
+  last = performance.now();
+  if (!document.hidden && house) { render(); schedule(); }
+});
 
 // 以一條載入佇列限制解碼記憶體；每次完成均重新核對最新名單。
 let loading = false;
@@ -171,23 +194,70 @@ async function populate(): Promise<void> {
         if (!resident) { if (index >= 0) failed.add(id); continue; }
         if (index < 0) { VRMUtils.deepDispose(resident.group); continue; }
         place(resident, index);
-        residents.set(id, resident); scene.add(resident.group); render();
+        residents.set(id, resident); scene.add(resident.group); render(); schedule();
       } catch (error) { failed.add(id); console.error('[pet-house]', id, error); }
     }
   } finally { loading = false; }
 }
-window.pet.onHouseRoster(next => {
-  ids = next;
-  for (const [id, { group }] of residents) {
-    if (ids.includes(id)) continue;
-    scene.remove(group); VRMUtils.deepDispose(group); residents.delete(id);
+function updateRoom(): void {
+  const next = diorama && ids.length <= diorama.starts.length ? diorama : createHouseScene(ids.length);
+  const changed = house !== next;
+  if (changed) {
+    if (house) {
+      scene.remove(house.room);
+      if (house !== diorama) VRMUtils.deepDispose(house.room);
+    }
+    house = next;
+    if (house === diorama) diorama.textures(quality);
+    scene.add(house.room);
+    bounds.setFromObject(house.room);
+    configureRoom(house.room, bounds, quality, house === diorama);
   }
-  failed.clear();
-  scene.remove(house.room); VRMUtils.deepDispose(house.room);
-  house = createHouseScene(ids.length); scene.add(house.room);
   ids.forEach((id, i) => { const resident = residents.get(id); if (resident) place(resident, i); });
-  frame(); void populate();
+  if (changed) frame();
+  else render();
+  schedule();
+}
+window.pet.onHouseView(next => {
+  if (sameHouseView(next, view)) return;
+  view = next;
+  viewDirty = true;
+  // 有動畫時併入下一次繪製，靜止的小屋才需要另畫一次。
+  if (!request && !document.hidden) render();
 });
-window.pet.requestHouseRoster();
+window.pet.onHouseQuality(next => {
+  if (quality === next) return;
+  quality = next;
+  if (!house) return;
+  if (house === diorama) diorama.textures(quality);
+  configureRoom(house.room, bounds, quality, house === diorama);
+  nextFrame = 0;
+  resize(quality);
+  render();
+});
+// 模型讀取期間名單可能變動，完成後才要求最新名單，避免先閃出備用房間。
+async function start(): Promise<void> {
+  try { diorama = await loadDiorama(); }
+  catch (error) { console.error('[pet-house] 小屋模型載入失敗', error); }
+  last = performance.now();
+  window.pet.onHouseRoster(next => {
+    ids = next;
+    for (const [id, { group }] of residents) {
+      if (ids.includes(id)) continue;
+      scene.remove(group); VRMUtils.deepDispose(group); residents.delete(id);
+    }
+    failed.clear();
+    updateRoom();
+    void populate();
+  });
+  window.pet.requestHouseRoster();
+}
 window.addEventListener('resize', frame);
-frame();
+function watchPixelRatio(): void {
+  matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener('change', () => {
+    watchPixelRatio();
+    frame();
+  }, { once: true });
+}
+watchPixelRatio();
+void start();
