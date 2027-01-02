@@ -34,7 +34,8 @@ export const app = Object.assign(new EventEmitter(), {
   focus() {}, getLocale: () => 'zh-TW', getPath: () => ${JSON.stringify(scratch)}, getAppPath: () => ${JSON.stringify(scratch)}, isPackaged: false,
 });
 export const screen = Object.assign(new EventEmitter(), {
-  getPrimaryDisplay: () => ({ bounds: { x: 0, y: 0, width: 800, height: 600 }, workArea: { x: 0, y: 0, width: 800, height: 560 } }),
+  getPrimaryDisplay: () => ({ id: 0, label: 'Main', bounds: { x: 0, y: 0, width: 800, height: 600 }, workArea: { x: 0, y: 0, width: 800, height: 560 } }),
+  getAllDisplays: () => [screen.getPrimaryDisplay()],
   getCursorScreenPoint: () => ({ x: 10, y: 20 }),
 });
 export const powerMonitor = Object.assign(new EventEmitter(), {
@@ -73,7 +74,8 @@ export class Tray {}
 `;
 const modules = ['petHouse', 'modelFile', 'runtimeStorage', 'diagnostics', 'windows', 'resourceScope', 'power', 'lifecycle', 'motions', 'characters', 'drop', 'chatQueue', 'historyStore', 'characterStore'];
 const ipcNames = ['overlay', 'pets', 'references', 'chat', 'settings', 'control', 'menu'];
-const entry = [...modules.map(n => `export * from './src/main/${n}';`), ...ipcNames.map(n => `export * from './src/main/ipc/${n}';`), `export * from 'electron';`].join('\n');
+const entry = [...modules.map(n => `export * from './src/main/${n}';`), ...ipcNames.map(n => `export * from './src/main/ipc/${n}';`),
+  `export * from './src/shared/houseDisplay';`, `export * from './src/renderer/houseCamera';`, `export * from 'electron';`].join('\n');
 try {
   const output = join(scratch, 'modules.cjs');
   await build({ stdin: { contents: entry, resolveDir: process.cwd(), loader: 'ts' }, outfile: output,
@@ -86,6 +88,30 @@ try {
     } }],
   });
   const api = createRequire(import.meta.url)(output);
+  const originalView = { yaw: -20, tilt: 17 };
+  const petsView = { yaw: -5, tilt: 17 };
+  const gardenView = { yaw: 0, tilt: 30 };
+  {
+    const legacy = { size: 73, quality: 'low', position: { x: 43, y: 27 } };
+    for (const view of [undefined, null, { yaw: 80, tilt: 20 }, { yaw: 10 }]) {
+      assert.deepEqual(api.readHouseProfiles({ 7: { ...legacy, view } }), { 7: { ...legacy, view: originalView } });
+    }
+    const { Box3, OrthographicCamera, Vector3 } = require('three');
+    const bounds = new Box3(new Vector3(-1, -2, -4), new Vector3(21, 8, 12));
+    const camera = new OrthographicCamera();
+    for (const aspect of [16 / 9, 9 / 16, 1728 / 1117, 21 / 9]) {
+      for (const yaw of [-30, -25, -20, -5, 0, 25, 30]) for (const tilt of [10, 15, 17, 30]) {
+        api.frameHouseCamera(camera, bounds, aspect, { yaw, tilt });
+        const dir = camera.position.clone().sub(bounds.getCenter(new Vector3())).normalize();
+        assert.ok(Math.abs(Math.atan2(dir.x, dir.z) * 180 / Math.PI - yaw) < 0.21);
+        assert.ok(Math.abs(Math.asin(dir.y) * 180 / Math.PI - tilt) < 0.05);
+        for (const x of [-1, 21]) for (const y of [-2, 8]) for (const z of [-4, 12]) {
+          const point = new Vector3(x, y, z).project(camera);
+          assert.ok(Math.abs(point.x) < 1 && Math.abs(point.y) < 1 && Math.abs(point.z) < 1);
+        }
+      }
+    }
+  }
   for (const [name, limit] of [['test.vrm', 256], ['test.vrma', 32]]) {
     const path = join(scratch, name);
     await writeFile(path, '');
@@ -575,14 +601,185 @@ try {
   assert.equal(history.projectBinding('fox', sessionWorkspace).sessionId, undefined);
   assert.notEqual(history.conversation('fox', sessionWorkspace), conversation);
   assert.equal(characterService.storageError, '');
+  // 實際注入即時設定寫入失敗，確認畫質、資料庫和送往小屋的通知一致。
+  {
+    const controlWin = new api.BrowserWindow({});
+    const event = { sender: controlWin.webContents, senderFrame: controlWin.webContents.mainFrame };
+    const registry = characterService.registry;
+    const applied = [];
+    const sizes = [];
+    const positions = [];
+    const views = [];
+    const service = api.createIpcSettings({
+      controlWin, registry,
+      persistConfigSync: characterService.persistConfigSync,
+      applyHouseQuality() { applied.push(getDisplays(event).profile.quality); },
+      applyHouseSize(value = getDisplays(event).profile.size) { sizes.push(value); },
+      applyHousePosition(value = getDisplays(event).profile.position) { positions.push(value); },
+      applyHouseView(value = getDisplays(event).profile.view) { views.push(value); },
+    });
+    await service.start();
+    const get = api.ipcMain.handlers.get('house-quality-get');
+    const getDisplays = api.ipcMain.handlers.get('house-display-get');
+    const set = api.ipcMain.handlers.get('house-quality-set');
+    assert.equal(get(event), 'medium');
+    assert.equal(get({ ...event, senderFrame: {} }), null);
+    assert.equal(set({ ...event, senderFrame: {} }, 'high'), null);
+    for (const invalid of ['ultra', 'constructor', '__proto__', null, 1]) assert.equal(set(event, invalid), null);
+    assert.equal(set(event, 'high'), 'high');
+    assert.equal(set(event, 'high'), 'high');
+    const getSize = api.ipcMain.handlers.get('house-size-get');
+    const setSize = api.ipcMain.handlers.get('house-size-set');
+    assert.equal(getSize(event), 40);
+    const foreignFrame = { ...event, senderFrame: {} };
+    assert.equal(getSize(foreignFrame), null);
+    assert.equal(setSize(foreignFrame, 100), null);
+    api.ipcMain.emit('house-size-preview', foreignFrame, 100);
+    for (const invalid of [-1, 0, 19, 50.5, 101, NaN, Infinity, '90', {}, null]) {
+      assert.equal(setSize(event, invalid), null);
+    }
+    api.ipcMain.emit('house-size-preview', event, 80);
+    assert.equal(getSize(event), 40);
+    assert.equal(history.liveSettings().houseProfiles[0].size, 40);
+    assert.equal(setSize(event, 100), 100);
+    assert.equal(history.liveSettings().houseProfiles[0].size, 100);
+    const getPosition = api.ipcMain.handlers.get('house-position-get');
+    const setPosition = api.ipcMain.handlers.get('house-position-set');
+    const topLeft = { x: 0, y: 0 };
+    const custom = { x: 37, y: 82 };
+    assert.deepEqual(getPosition(event), { x: 100, y: 100 });
+    assert.equal(getPosition(foreignFrame), null);
+    assert.equal(setPosition(foreignFrame, topLeft), null);
+    api.ipcMain.emit('house-position-preview', foreignFrame, topLeft);
+    for (const invalid of [null, 10, [], {}, { x: 0 }, { ...custom, z: 1 }, ...[-1, 1.5, 101, NaN, Infinity, '50'].flatMap(n =>
+      [{ x: n, y: 50 }, { x: 50, y: n }])]) {
+      assert.equal(setPosition(event, invalid), null);
+      if (invalid !== null) api.ipcMain.emit('house-position-preview', event, invalid);
+    }
+    api.ipcMain.emit('house-position-preview', event, topLeft);
+    assert.deepEqual(getPosition(event), { x: 100, y: 100 });
+    assert.deepEqual(history.liveSettings().houseProfiles[0].position, { x: 100, y: 100 });
+    assert.deepEqual(setPosition(event, custom), custom);
+    assert.deepEqual(history.liveSettings().houseProfiles[0].position, custom);
+    api.ipcMain.emit('house-position-preview', event, topLeft);
+    api.ipcMain.emit('house-position-preview', event, null);
+    assert.deepEqual(positions, [topLeft, custom, topLeft, custom]);
+    const setView = api.ipcMain.handlers.get('house-view-set');
+    const previewView = (view, id) => api.ipcMain.emit('house-view-preview', event, view, id);
+    for (const invalid of [undefined, null, {}, [], { ...petsView, extra: 0 }, { yaw: 0 }, { tilt: 20 },
+      ...[-31, 31, 0.1, '0', NaN, Infinity].map(yaw => ({ yaw, tilt: 15 })),
+      ...[9, 31, 17.5, '15', NaN, Infinity].map(tilt => ({ yaw: 0, tilt }))]) {
+      assert.equal(setView(event, invalid, 0), null);
+      if (invalid !== null) previewView(invalid, 0);
+    }
+    assert.equal(setView(foreignFrame, petsView, 0), null);
+    assert.equal(setView(event, petsView), null);
+    api.ipcMain.emit('house-view-preview', foreignFrame, petsView, 0);
+    previewView(petsView, 34);
+    assert.deepEqual(views, []);
+    previewView({ yaw: -30, tilt: 10 }, 0);
+    assert.deepEqual(history.liveSettings().houseProfiles[0].view, originalView);
+    previewView(null, 0);
+    assert.deepEqual(views, [{ yaw: -30, tilt: 10 }, originalView]);
+    assert.deepEqual(setView(event, petsView, 0), petsView);
+    const setDisplay = api.ipcMain.handlers.get('house-display-set');
+    const primary = api.screen.getPrimaryDisplay();
+    const external = { id: 34, label: 'External', bounds: { x: -1280, y: 0, width: 1280, height: 720 } };
+    let displays = [primary, external];
+    api.screen.getAllDisplays = () => displays;
+    assert.equal(getDisplays(foreignFrame), null);
+    assert.equal(setDisplay(foreignFrame, 34), null);
+    for (const invalid of [undefined, -1, 90, 34.1, '34', { id: 34 }, NaN, Infinity]) {
+      assert.equal(setDisplay(event, invalid), null);
+    }
+    assert.equal(getDisplays(event).selectedId, null);
+    assert.deepEqual(setDisplay(event, 34), { selectedId: 34, activeId: 34,
+      profile: { size: 40, quality: 'medium', position: { x: 100, y: 100 }, view: originalView }, displays: [
+      { id: 0, label: 'Main', primary: true, width: 800, height: 600 },
+      { id: 34, label: 'External', primary: false, width: 1280, height: 720 },
+    ] });
+    const primaryProfile = { quality: 'high', size: 100, position: custom, view: petsView };
+    const externalProfile = { quality: 'low', size: 60, position: { x: 15, y: 85 }, view: gardenView };
+    assert.deepEqual(views.at(-1), originalView);
+    assert.deepEqual(setView(event, gardenView, 34), gardenView);
+    assert.equal(setSize(event, 60, 34), 60);
+    assert.equal(set(event, 'low', 34), 'low');
+    assert.deepEqual(setPosition(event, externalProfile.position, 34), externalProfile.position);
+    assert.deepEqual(history.liveSettings().houseProfiles, { 0: primaryProfile, 34: externalProfile });
+    displays = [primary];
+    api.screen.emit('display-removed');
+    assert.deepEqual(controlWin.sent.at(-1), ['house-displays-changed', getDisplays(event)]);
+    assert.equal(getDisplays(event).selectedId, 34);
+    assert.equal(getDisplays(event).activeId, 0);
+    assert.deepEqual(getDisplays(event).profile, primaryProfile);
+    assert.equal(setSize(event, 24, 34), null);
+    const beforeStale = views.length;
+    assert.equal(setView(event, originalView, 34), null);
+    previewView(originalView, 34);
+    assert.equal(views.length, beforeStale);
+    assert.equal(setPosition(event, topLeft, 34), null);
+    assert.equal(set(event, 'medium', 34), null);
+    api.ipcMain.emit('house-size-preview', event, 24, 34);
+    assert.deepEqual(sizes, [80, 100, 60]);
+    assert.equal(setSize(event, 84, 0), 84);
+    displays = [primary, external];
+    api.screen.emit('display-added');
+    assert.equal(getDisplays(event).activeId, 34);
+    assert.deepEqual(getDisplays(event).profile, externalProfile);
+    displays = [primary];
+    api.screen.emit('display-removed');
+    assert.equal(setDisplay(event, 34), null);
+    assert.equal(setDisplay(event, null).selectedId, null);
+    assert.equal(history.liveSettings().houseDisplayId, undefined);
+    displays = [primary, external];
+    api.screen.emit('display-added');
+    assert.deepEqual(controlWin.sent.at(-1), ['house-displays-changed', getDisplays(event)]);
+    assert.deepEqual(setDisplay(event, 0).profile, { ...primaryProfile, size: 84 });
+    assert.deepEqual(setDisplay(event, 34).profile, externalProfile);
+    assert.equal(history.liveSettings().houseDisplayId, 34);
+    assert.deepEqual(getPosition(event), externalProfile.position);
+    inspector.exec("CREATE TRIGGER fail_quality BEFORE UPDATE ON live_settings BEGIN SELECT RAISE(ABORT, 'quality failure'); END;");
+    assert.equal(setDisplay(event, null), null);
+    assert.equal(getDisplays(event).selectedId, 34);
+    assert.equal(history.liveSettings().houseDisplayId, 34);
+    api.ipcMain.emit('house-position-preview', event, topLeft);
+    assert.equal(setPosition(event, topLeft), null);
+    assert.deepEqual(getPosition(event), externalProfile.position);
+    assert.deepEqual(positions.slice(-2), [topLeft, externalProfile.position]);
+    previewView(petsView, 34);
+    assert.equal(setView(event, petsView, 34), null);
+    assert.deepEqual(views.slice(-2), [petsView, gardenView]);
+    assert.deepEqual(getDisplays(event).profile.view, gardenView);
+    assert.equal(set(event, 'medium'), null);
+    assert.equal(get(event), 'low');
+    api.ipcMain.emit('house-size-preview', event, 20);
+    assert.equal(setSize(event, 20), null);
+    assert.equal(getSize(event), 60);
+    assert.deepEqual(history.liveSettings().houseProfiles, { 0: { ...primaryProfile, size: 84 }, 34: externalProfile });
+    assert.deepEqual(sizes, [80, 100, 60, 84, 20, 60]);
+    assert.deepEqual(applied, ['high', 'medium', 'low', 'high', 'high', 'low']);
+    service.dispose();
+    controlWin.destroy();
+  }
   inspector.close(); history.close();
   characterService.dispose();
-
   for (const platform of ['win32', 'darwin']) {
     let workArea = { x: 0, y: 0, width: 1920, height: 1040 };
-    api.screen.getPrimaryDisplay = () => ({ workArea });
+    let bounds = { ...workArea, height: 1080 };
+    api.screen.getPrimaryDisplay = () => ({ id: 0, workArea, bounds });
+    const external = {
+      id: 34, bounds: { x: -1080, y: -600, width: 1080, height: 1920 },
+      workArea: { x: -1080, y: -560, width: 1080, height: 1880 },
+    };
+    let connected = true;
+    api.screen.getAllDisplays = () => [api.screen.getPrimaryDisplay(), ...(connected ? [external] : [])];
+    let displayId;
+    let size;
+    let position;
+    let houseProfiles;
     const pets = new Map(['a', 'b'].map(id => [id, { id, enabled: true }]));
     const house = api.createPetHouse({
+      get settings() { return { houseSize: size, housePosition: position, houseDisplayId: displayId, houseProfiles }; },
       pets, appearance: () => null, defaultVrmPath: () => resolve('models/AvatarSample_A.vrm'),
     }, platform);
     const count = api.BrowserWindow.instances.length;
@@ -597,13 +794,54 @@ try {
     assert.equal(win.ignoreMouse, true);
     win.emit('ready-to-show');
     assert.equal(win.shownInactive, true);
-    assert.deepEqual(win.bounds, { x: 1448, y: 672, width: 460, height: 360 });
-    workArea = { x: -1280, y: 40, width: 1280, height: 680 };
-    api.screen.emit('display-metrics-changed');
-    assert.deepEqual(win.bounds, { x: -472, y: 352, width: 460, height: 360 });
-    workArea = { x: 40, y: 0, width: 400, height: 320 };
+    const { x, y, width, height } = win.getBounds();
+    assert.deepEqual({ x, y, width, height }, { x: 1289, y: 684, width: 619, height: 348 });
+    house.applyPosition({ x: 0, y: 0 });
+    assert.deepEqual(win.bounds, { x: 12, y: 8, width, height });
+    position = { x: 50, y: 50 };
+    house.applyPosition();
+    assert.deepEqual(win.bounds, { x: 651, y: 346, width, height });
+    house.applySize(100);
+    assert.deepEqual(win.bounds, { x: 187, y: 85, width: 1547, height: 870 });
+    size = 100;
+    displayId = 34;
+    house.applyPosition();
+    assert.deepEqual(win.bounds, { x: -975, y: -393, width: 870, height: 1547 });
+    house.applyPosition({ x: 100, y: 100 });
+    assert.deepEqual(win.bounds, { x: -882, y: -235, width: 870, height: 1547 });
+    connected = false;
     api.screen.emit('display-removed');
-    assert.deepEqual(win.bounds, workArea);
+    assert.deepEqual(win.bounds, { x: 187, y: 85, width: 1547, height: 870 });
+    connected = true;
+    api.screen.emit('display-added');
+    assert.deepEqual(win.bounds, { x: -975, y: -393, width: 870, height: 1547 });
+    displayId = undefined;
+    position = undefined;
+    house.applySize(20);
+    assert.deepEqual(win.bounds, { x: 1599, y: 858, width: 309, height: 174 });
+    size = 100;
+    house.applySize();
+    assert.deepEqual(win.bounds, { x: 361, y: 162, width: 1547, height: 870 });
+    workArea = { x: -1280, y: 40, width: 1280, height: 680 };
+    bounds = { x: -1280, y: 0, width: 1280, height: 720 };
+    api.screen.emit('display-metrics-changed');
+    assert.deepEqual(win.bounds, { x: -1043, y: 132, width: 1031, height: 580 });
+    position = { x: 25, y: 75 };
+    api.screen.emit('display-metrics-changed');
+    assert.deepEqual(win.bounds, { x: -1212, y: 111, width: 1031, height: 580 });
+    position = undefined;
+    workArea = { x: 40, y: 0, width: 400, height: 320 };
+    bounds = { ...workArea };
+    api.screen.emit('display-removed');
+    assert.deepEqual(win.bounds, { x: 106, y: 55, width: 322, height: 257 });
+    for (const [width, height] of [[1728, 1117], [1366, 768], [900, 1600], [3440, 1440], [3840, 2160]]) {
+      bounds = { x: 0, y: 0, width, height };
+      workArea = { ...bounds, y: 32, height: height - 80 };
+      api.screen.emit('display-added');
+      assert.equal(win.bounds.width, Math.floor(width * Math.sqrt(0.65)));
+      assert.equal(win.bounds.height, Math.floor(height * Math.sqrt(0.65)));
+      assert.ok(win.bounds.width * win.bounds.height * 100 <= width * height * 65);
+    }
 
     const event = { sender: win.webContents, senderFrame: win.webContents.mainFrame };
     const model = api.ipcMain.handlers.get('get-pet-house-model');
@@ -619,7 +857,30 @@ try {
     assert.equal(await model(event, 'a'), null);
     pets.get('b').enabled = true;
     house.sync();
+    assert.deepEqual(win.sent.shift(), ['house-quality-apply', 'medium']);
+    assert.deepEqual(win.sent.shift(), ['house-view-apply', originalView]);
     assert.deepEqual(win.sent, [[], ['a'], ['a', 'b'], ['b'], []].map(ids => ['pet-house-roster', ids]));
+    const beforeView = win.getBounds();
+    const beforeMessages = win.sent.length;
+    house.applyView(petsView);
+    house.applyView(petsView);
+    assert.equal(win.sent.length, beforeMessages + 1);
+    assert.deepEqual(win.sent.at(-1), ['house-view-apply', petsView]);
+    assert.deepEqual(win.getBounds(), beforeView);
+    displayId = 34;
+    houseProfiles = { 34: { quality: 'low', size: 50, position: { x: 0, y: 0 }, view: gardenView } };
+    api.screen.emit('display-added');
+    assert.deepEqual(win.bounds, { x: -1068, y: -552, width: 435, height: 773 });
+    assert.deepEqual(win.sent.at(-2), ['house-view-apply', gardenView]);
+    assert.deepEqual(win.sent.at(-1), ['house-quality-apply', 'low']);
+    connected = false;
+    api.screen.emit('display-removed');
+    assert.deepEqual(win.sent.at(-2), ['house-view-apply', originalView]);
+    assert.deepEqual(win.sent.at(-1), ['house-quality-apply', 'medium']);
+    connected = true;
+    api.screen.emit('display-added');
+    assert.deepEqual(win.sent.at(-2), ['house-view-apply', gardenView]);
+    assert.deepEqual(win.sent.at(-1), ['house-quality-apply', 'low']);
     if (platform === 'win32') win.close();
     house.dispose(); house.dispose();
     assert.ok(win.isDestroyed());
