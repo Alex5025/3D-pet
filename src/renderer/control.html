@@ -103,6 +103,57 @@
       .publish-row button:hover { background: var(--accent-hover); }
       .publish-feedback { min-height: 16px; margin-top: 6px; font-size: 12px; color: var(--text-2); }
       .publish-feedback.error { color: var(--err); }
+      #house-quality { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; border: 0; padding: 0; margin: 0; }
+      #house-quality label { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 5px; padding: 12px 16px; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--r-md); cursor: pointer; font-size: 14px; font-weight: 600; }
+      #house-quality label:hover { border-color: var(--border-strong); }
+      #house-quality label:has(:checked) { background: var(--accent-soft); border-color: var(--accent); }
+      #house-quality input { accent-color: var(--accent); margin: 0; }
+      #house-quality small { grid-column: 1 / -1; color: var(--text-2); font-size: 12px; font-weight: 400; }
+      #house-quality-note { margin: 8px 0 0; color: var(--text-2); font-size: 12px; }
+      #house-quality-error, #house-size-error, #house-position-error, #house-display-error, #house-view-error { color: var(--err); font-size: 13px; }
+      .house-size-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 10px 0 7px; }
+      .house-size-heading + .publish-card { padding-block: 10px; }
+      .house-size-heading h2 { margin: 0; }
+      .house-size-heading output { color: var(--accent); font-size: 13px; font-variant-numeric: tabular-nums; }
+      .house-size-heading button { margin-left: auto; min-height: 26px; font-size: 12px; }
+      .house-display-choice { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 14px; color: var(--text-2); font-size: 13px; }
+      .house-display-choice label { font-size: 14px; font-weight: 600; }
+      #house-display-note { font-size: 12px; }
+      #house-quality-title { margin-top: 12px; }
+      #house-display { max-width: min(42cqw, 310px); min-height: 26px; text-overflow: ellipsis; }
+      #house-display-fallback { margin: 8px 0 0; color: var(--warn); font-size: 12px; }
+      #house-size, #house-view input { display: block; width: 100%; margin: 0; accent-color: var(--accent); cursor: pointer; }
+      #house-size-note, #house-position-note, #house-view-note { margin: 8px 0 0; color: var(--text-2); font-size: 12px; }
+      #house-view { margin: 0; min-width: 0; }
+      .house-view-axes { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+      .house-view-axes label { display: flex; justify-content: space-between; margin-bottom: 5px; font-size: 13px; }
+      .house-view-axes output { font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; }
+      #house-view-presets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
+      #house-view-presets button { padding: 5px 4px; white-space: normal; }
+      #house-view-presets small { display: block; margin-top: 2px; color: var(--text-2); font-weight: 400; font-variant-numeric: tabular-nums; }
+      .house-position-controls { display: grid; grid-template-columns: 176px 1fr; gap: 16px; }
+      #house-position {
+        position: relative; place-self: center; width: min(100%, var(--map-width, 176px)); aspect-ratio: 16 / 10;
+        background: var(--bg-inset); border-radius: 4px;
+        box-shadow: inset 0 0 0 1px var(--border-strong); cursor: crosshair; touch-action: none; user-select: none;
+      }
+      #house-position::before, #house-position::after { content: ""; position: absolute; inset: 0; }
+      #house-position::before { left: 50%; border-left: 1px dashed var(--border); }
+      #house-position::after { top: 50%; border-top: 1px dashed var(--border); }
+      #house-marker {
+        position: absolute; z-index: 1; display: grid; place-items: center; border-radius: 6px;
+        color: var(--on-accent); background: var(--accent); cursor: grab;
+      }
+      #house-marker svg { width: 60%; height: 60%; max-width: 26px; max-height: 26px; }
+      #house-position:active, #house-position:active #house-marker { cursor: grabbing; }
+      #house-presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0; padding: 0; border: 0; }
+      #house-presets button { padding: 0 4px; }
+      #house-presets button[aria-pressed="true"], #house-view-presets button[aria-pressed="true"] { font-weight: 600; background: var(--accent-soft); border-color: var(--accent); }
+      @container (max-width: 560px) {
+        #house-quality, .house-position-controls { grid-template-columns: 1fr; }
+        #house-display-note { width: 100%; }
+        #house-display { flex: 1; max-width: none; }
+      }
       .publish-feedback.success { color: var(--ok); }
       .publish-hint { margin-top: 4px; color: var(--text-3); font-size: 11px; }
       #workspace-root { display: block; margin-top: 8px; padding: 6px 8px; border-radius: 8px; background: var(--bg-inset); color: var(--text-2); font-size: 12px; overflow-wrap: anywhere; }
@@ -235,6 +286,79 @@
 
       <!-- 全域設定:不屬於任何一隻寵物,獨立分頁才不會跟逐寵的操作混在一起 -->
       <div class="tab" id="tab-global">
+        <div class="house-display-choice">
+          <label for="house-display" data-i18n="settings.houseDisplay">小屋螢幕</label>
+          <select id="house-display" aria-describedby="house-display-note" disabled></select>
+          <span id="house-display-note" data-i18n="settings.houseDisplayNote">每個螢幕會分別記住畫質、大小、位置和視角。</span>
+        </div>
+        <p id="house-display-fallback" role="status" data-i18n="settings.houseDisplayFallback" hidden>所選螢幕未連接，暫時顯示在主螢幕。重新連接後小屋會自動移回。</p>
+        <div id="house-display-error" role="alert" data-i18n="settings.houseDisplayError" hidden>無法切換螢幕，請重試。</div>
+        <h2 id="house-quality-title" data-i18n="settings.houseQuality">小屋畫質</h2>
+        <fieldset id="house-quality" aria-labelledby="house-quality-title" aria-describedby="house-quality-note" disabled>
+          <label><span data-i18n="settings.houseHigh">高清</span><input type="radio" name="house-quality" value="high"><small></small></label>
+          <label><span data-i18n="settings.houseMedium">中等（預設）</span><input type="radio" name="house-quality" value="medium"><small></small></label>
+          <label><span data-i18n="settings.houseLow">低耗能</span><input type="radio" name="house-quality" value="low"><small></small></label>
+        </fieldset>
+        <p id="house-quality-note" data-i18n="settings.houseQualityNote">切換後立即生效。小屋大小和動畫速度維持不變。</p>
+        <div id="house-quality-error" role="alert" data-i18n="settings.houseQualityError" hidden>無法套用小屋畫質，請重試。</div>
+        <div class="house-size-heading">
+          <h2><label for="house-size" data-i18n="settings.houseSize">小屋大小</label></h2>
+          <output id="house-size-value" for="house-size"></output>
+          <button id="house-size-reset" data-i18n="settings.resetSection" disabled>還原預設</button>
+        </div>
+        <div class="publish-card">
+          <input type="range" id="house-size" aria-describedby="house-size-note" disabled>
+          <p id="house-size-note">拖曳即可預覽小屋大小。</p>
+          <div id="house-size-error" role="alert" data-i18n="settings.houseSizeError" hidden>無法套用小屋大小，請重試。</div>
+        </div>
+        <div class="house-size-heading">
+          <h2 id="house-view-title" data-i18n="settings.houseView">小屋觀看角度</h2>
+          <button id="house-view-reset" data-i18n="settings.resetSection" disabled>還原預設</button>
+        </div>
+        <fieldset id="house-view" class="publish-card" aria-labelledby="house-view-title" aria-describedby="house-view-note" disabled>
+          <div class="house-view-axes">
+            <div>
+              <label for="house-yaw"><span data-i18n="settings.houseYaw">左右旋轉</span><output id="house-yaw-value" for="house-yaw"></output></label>
+              <input type="range" id="house-yaw" step="1">
+            </div>
+            <div>
+              <label for="house-tilt"><span data-i18n="settings.houseTilt">俯視角度</span><output id="house-tilt-value" for="house-tilt"></output></label>
+              <input type="range" id="house-tilt" step="1">
+            </div>
+          </div>
+          <div id="house-view-presets"></div>
+          <p id="house-view-note" data-i18n="settings.houseViewNote">拖曳預覽，放開即儲存。俯角越大，越容易看清庭園，屋頂也可能遮住室內。</p>
+          <div id="house-view-error" role="alert" data-i18n="settings.houseViewError" hidden>無法儲存視角，請重試。</div>
+        </fieldset>
+        <div class="house-size-heading">
+          <h2 id="house-position-title" data-i18n="settings.housePosition">小屋位置</h2>
+          <output id="house-position-value"></output>
+          <button id="house-position-reset" data-i18n="settings.houseResetPosition" disabled>重設位置</button>
+        </div>
+        <div class="publish-card">
+          <div class="house-position-controls">
+            <div id="house-position" role="group" tabindex="0" aria-labelledby="house-position-title" aria-describedby="house-position-value house-position-note">
+              <div id="house-marker" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+                  <path d="M2 11L12 3L22 11M5 9V21H10V14H14V21H19V9" />
+                </svg>
+              </div>
+            </div>
+            <fieldset id="house-presets" aria-labelledby="house-position-title" disabled>
+              <button data-x="0" data-y="0" data-i18n="settings.houseTopLeft">左上</button>
+              <button data-x="50" data-y="0" data-i18n="settings.houseTop">上方</button>
+              <button data-x="100" data-y="0" data-i18n="settings.houseTopRight">右上</button>
+              <button data-x="0" data-y="50" data-i18n="settings.houseLeft">靠左</button>
+              <button data-x="50" data-y="50" data-i18n="settings.houseCenter">置中</button>
+              <button data-x="100" data-y="50" data-i18n="settings.houseRight">靠右</button>
+              <button data-x="0" data-y="100" data-i18n="settings.houseBottomLeft">左下</button>
+              <button data-x="50" data-y="100" data-i18n="settings.houseBottom">下方</button>
+              <button data-x="100" data-y="100" data-i18n="settings.houseBottomRight">右下</button>
+            </fieldset>
+          </div>
+          <p id="house-position-note" data-i18n="settings.housePositionNote">在示意圖上點選或拖曳，放開即儲存，也可以用方向鍵微調。</p>
+          <div id="house-position-error" role="alert" data-i18n="settings.housePositionError" hidden>無法套用小屋位置，請重試。</div>
+        </div>
         <h2 data-i18n="settings.globalWorkspaceRoot">全域：新寵物預設位置</h2>
         <div class="publish-card">
           <div class="publish-hint" data-i18n="settings.workspaceRootNote">新增寵物時會自動在此根目錄下建立「寵物名_時間」資料夾（只影響之後新增的寵物）</div>
