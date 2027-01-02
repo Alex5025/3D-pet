@@ -69,7 +69,18 @@ header{flex-wrap:wrap;row-gap:9px}header>b{white-space:nowrap}
 @media(max-width:340px){.preview-links span{display:none}}
 .reviewSummary{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:2px 8px;font-variant-numeric:tabular-nums}
 #reviewCount{font-size:13px;font-weight:600;color:#145b47}
-#reviewWarning{color:#93431d;font-size:13px;margin:6px 0 0}
+.reviewFiles{display:flex;gap:8px;margin-top:9px}
+.reviewFiles button{display:flex;align-items:center;justify-content:center;gap:6px;flex:1;padding:6px 2px;font-size:13px;color:#175844;border-radius:9px}
+.reviewFiles button:disabled{opacity:.55;cursor:default}
+.reviewFiles svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#reviewMessage,#reviewWarning{font-size:13px;color:#175844;margin:7px 0 0}
+#reviewMessage:empty{display:none}
+#reviewWarning,#reviewMessage.error{color:#93431d}
+#reviewConfirm{max-width:min(400px,94vw)}
+#reviewConfirm h2{font-size:20px}
+#reviewConfirm p{margin:10px 0 18px}
+#reviewConfirm .row{justify-content:flex-end}
+@media(min-width:851px){aside{display:flex;flex-direction:column;height:max(480px,calc(100dvh - 118px))}aside>*{flex:none}#items{flex:1;min-height:110px;height:auto}}
 .reviewRow{display:flex;align-items:stretch;border-radius:11px}
 .reviewRow:hover{background:#f0f6f1}
 .reviewRow:has(.sel){background:#deeee3}
@@ -87,7 +98,20 @@ header{flex-wrap:wrap;row-gap:9px}header>b{white-space:nowrap}
 <a id="pendingList" href="INT-21-A/待補互動.html" target="_blank" rel="noopener" onclick="window.lab?.play(false)" title="另開待補互動清單，逐件填寫互動構想">待補互動清單<span>86 組</span><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"/></svg></a>
 </div></header>
 <main><aside><nav><button id="role" class="on">角色互動</button><button id="prop">物件動作</button></nav>
-<input id="search" type="search" placeholder="搜尋動作、區域或物件 ID" aria-label="搜尋動作"><div class="reviewSummary"><span id="num"></span><span id="reviewCount" role="status" title="此分頁全部動作的審核進度，勾選後儲存在本機瀏覽器"></span></div><p id="reviewWarning" hidden role="alert">瀏覽器無法儲存勾選，重新整理後可能遺失。</p><div id="items"></div></aside>
+<input id="search" type="search" placeholder="搜尋動作、區域或物件 ID" aria-label="搜尋動作"><div class="reviewSummary"><span id="num"></span><span id="reviewCount" role="status" title="此分頁全部動作的審核進度，勾選後儲存在本機瀏覽器"></span></div>
+<div class="reviewFiles">
+<button type="button" id="reviewExport" disabled title="將角色互動和物件動作的全部勾選下載為 JSON"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4"/></svg>匯出進度</button>
+<button type="button" id="reviewImport" disabled title="載入進度檔，僅補上尚未勾選的動作"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 12V2M6 6l4-4 4 4M3 13v4h14v-4"/></svg>載入進度</button>
+<input id="reviewFile" type="file" accept=".json,application/json" hidden>
+</div>
+<p id="reviewMessage" role="status"></p>
+<p id="reviewWarning" hidden role="alert">瀏覽器無法完整儲存勾選，關閉前請先匯出進度。</p>
+<div id="items"></div></aside>
+<dialog id="reviewConfirm" aria-labelledby="reviewTitle" aria-describedby="reviewPreview">
+<h2 id="reviewTitle">合併審核進度</h2>
+<p id="reviewPreview"></p>
+<div class="row"><button type="button" id="reviewCancel" autofocus>取消</button><button type="button" class="on" id="reviewMerge">合併進度</button></div>
+</dialog>
 <section id="view"><div id="area"></div><div class="row"><h1 id="name">小屋動作預覽</h1><span class="right"></span><select hidden id="variant" aria-label="選擇物件"></select><label><input type="checkbox" id="sha" checked> 投影</label><label><input type="checkbox" id="cut" checked> 剖視</label><button id="plan" title="從正上方查看整段動線">俯看動線</button><button id="wide">看全屋</button><button id="reset">回到近景</button><button id="full">全螢幕</button></div>
 <div class="row" id="profile">
 <div class="who"><b>A</b><strong id="who0">角色 A</strong><label><input type="checkbox" id="bones0"> 骨架</label><label><input type="checkbox" id="route0" checked> 動線</label><label class="file" id="whose0">換 VRM<input hidden type="file" accept=".vrm" id="replace0"></label></div>
@@ -126,7 +150,7 @@ header{flex-wrap:wrap;row-gap:9px}header>b{white-space:nowrap}
 <label>主泡座位 <select id="teaOrigin"><option value="0">左側</option><option value="1">後側</option><option value="2">右側</option><option value="3">前側</option></select></label>
 <label>倒茶 <select id="teaMode"><option value="group">替大家倒</option><option value="self">只替自己倒</option></select></label>
 <label>同桌 <select id="teaCount"><option value="1">一人</option><option value="2" selected>兩人</option><option value="4">四人（A、B 各兩席）</option></select></label>
-<label>鏡頭 <select id="teaLens"><option value="table">全桌</option><option value="host">主泡近景</option><option value="tray">茶盤近景</option></select></label></div>
+<label>鏡頭 <select id="teaLens"><option value="table">全桌</option><option value="host">主泡近景</option><option value="clay">壺型特寫</option><option value="grip">握壺近景</option><option value="tray">茶盤近景</option></select></label></div>
 <div class="row" style="margin-top:8px"><span class="row" id="teaMove"></span><strong id="teaPhase" style="color:#9b5025" aria-live="polite"></strong></div></section><div id="warmSeats" hidden><div class="row">暖桌坐姿<label>A <select id="tatami0"><option value="kneel">正坐（跪坐）</option><option value="left">左側坐</option><option value="right">右側坐</option></select></label><label>B <select id="tatami1"><option value="kneel">正坐（跪坐）</option><option value="left" selected>左側坐</option><option value="right">右側坐</option></select></label><label>鏡頭 <select id="teaView"><option value="both">兩人</option><option value="l">左座近景</option><option value="r">右座近景</option></select></label><span id="orangeSteps"><button data-step=".95">剝橘皮</button> <button data-step="5.33">取橘瓣</button> <button data-step="6.43">吃一瓣</button> <button data-step="8.3">再吃一瓣</button></span></div></div><div id="deckSeats" hidden><div class="row">坐姿<label>A <select id="seat0"><option value="kneel">跪坐</option><option value="left">左側坐</option><option value="right">右側坐</option></select></label><label>B <select id="seat1"><option value="kneel">跪坐</option><option value="left" selected>左側坐</option><option value="right">右側坐</option></select></label><span id="melonSteps"><label>鏡頭 <select id="melonLens"><option value="both">雙人</option><option value="left">左座近景</option><option value="right">右座近景</option></select></label> <button data-step=".75">拿起</button> <button data-step="2.36">第一口</button> <button data-step="4.76">第二口</button> <button data-step="6.82">放回</button> <button id="melonBite" class="brown">定格看咬合</button></span></div></div><div id="bathSteps" hidden><div class="row"><button data-step="0">取毛巾</button><button data-step="5.45">搭巾提桶</button><button data-step="8.6">搬到凳旁</button><button data-step="12.28">坐下</button><button data-step="16.24">拿巾擦洗</button><button data-step="20.3">放巾提桶</button><button data-step="22.62">坐著沖水</button><button data-step="26.7">擦乾</button><button data-step="30.1">離座</button><button data-step="38.42">掛回晾乾</button><strong id="bathStatus" style="color:#9b5025" aria-live="polite"></strong></div></div><div id="sakeSteps" hidden><div class="row"><button data-step="0">取酒壺</button><button data-step="2.2">斟藍杯</button><button data-step="5.8">斟紅杯</button><button data-step="8.7">放回酒壺</button><button data-step="10.3">舉杯啜飲</button></div></div><p id="notes"></p><details><summary>場景物件 ID 與動線說明</summary><p>動線顯示角色在地面上的位置與朝向，距離為水平累計值。起、終、返分別標示起點、終點與往返位置。重疊的雙人路線分色顯示。路線會透過遮擋物顯示，穿模仍需從側面檢查。左鍵旋轉、右鍵平移、滾輪縮放。</p><div id="names"></div></details>
 </section></main>
 <dialog id="missing"><div class="row"><h2>物件與互動試看</h2><a class="listLink" href="INT-21-A/待補互動.html" target="_blank" rel="noopener">待補互動清單 ↗</a><button id="close">關閉</button></div><p>本機預覽<strong id="propCount"></strong>。點選動作可暫停在該時刻，再按播放繼續。</p><div class="trial-links"><span>獨立試看</span><a href="INT-18-A/書房試坐.html" target="_blank" rel="noopener">書房雙人坐姿 ↗</a><a href="INT-16-A/暖桌急須.html" target="_blank" rel="noopener">橫手急須斟茶 ↗</a></div><div id="missing-body"></div></dialog>

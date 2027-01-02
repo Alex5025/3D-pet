@@ -2,7 +2,7 @@
   "schema": 2,
   "space": "VRM1",
   "unit": "m",
-  "sourceSHA256": "2ddd2842983c53c02c004e9937143300df4d7b25e6900bea0306563c5a0efa31",
+  "sourceSHA256": "f8ef4345f5310412118db54af037ea28cabcaf34babcbb13600be643bdd191cc",
   "rooms": [
     {
       "id": "1f_genkan",
@@ -1150,8 +1150,8 @@
         "1f_zabuton_l",
         "1f_zabuton_r"
       ],
-      "seconds": 18.009999999999998,
-      "samples": 272,
+      "seconds": 20.95,
+      "samples": 316,
       "clips": [
         {
           "file": "rooms/1f_tatami/tea-A.vrma",

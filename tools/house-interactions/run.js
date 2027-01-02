@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {makeKyusu,teaContact} from './kyusu.js';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
 import {VRMLoaderPlugin,VRMUtils,MToonMaterial} from '@pixiv/three-vrm';
@@ -28,6 +29,7 @@ function put(id,p,quat=null,scale=1,show=true){if(capturing)return get(id);
 function morph(id,w){if(capturing)return;const o=get(id);mutated.add(o);o.traverse(v=>{if(v.morphTargetInfluences)v.morphTargetInfluences[0]=w})}
 function hide(id){if(get(id))put(id,null,null,1,false)}
 function clearMoved(){
+ for(const a of people)a.adjustTea?.()
  resetBedding()
  sakeReset()
  for(const o of mutated){const m=cache.get(o);o.position.copy(m.position);o.scale.copy(m.scale);o.quaternion.copy(m.quaternion);o.visible=m.visible
@@ -684,6 +686,11 @@ function sakePour(nozzle,into,rate){
 }
 // 坐姿時把低於座面的衣襬折回台面。只修正試看用的頂點，離開片段前還原。
 function seatCloth(a,bed=false){
+ const tea=bed==='tea'
+ const arms=new Set()
+ if(tea)for(const side of ['left','right']){
+  a.vrm.humanoid.getRawBoneNode(side+'LowerArm')?.traverse(b=>arms.add(b))
+ }
  const pool=bed==='spring'
  const edits=[],meshes=[],seen=new Map(),v=V(),delta=V()
  const mat=new T.Matrix4(),pre=new T.Matrix4(),inv=new T.Matrix3()
@@ -693,22 +700,33 @@ function seatCloth(a,bed=false){
   if(!skinWeight||!skinIndex)return
   const mats=Array.isArray(n.material)?n.material:[n.material]
   const rows=groups.length?groups:[{start:0,count:index?.count??position.count,materialIndex:0}]
-  const verts=new Set()
-  for(const g of rows){
+  const known=seen.get(position),verts=known?.verts??new Set()
+  const hair=known?.hair??(bed===true?new Uint8Array(position.count):null)
+  if(tea){
+   // 只記錄跟隨前臂、手腕及手指的頂點，角色交換後各自還原。
+   const arm=n.skeleton.bones.map(b=>arms.has(b))
+   for(let i=0;i<position.count;i++)for(let j=0;j<4;j++){
+    if(arm[skinIndex.getComponent(i,j)]&&skinWeight.getComponent(i,j)>0){verts.add(i);break}
+   }
+  }else for(const g of rows){
    if(!(pool?/(?:CLOTH|HAIR|coat|skirt|tail|髮|髪|裳|裙|服|衣|尾)/i:bed?/(Hair|Tops|Bottoms|Onepiece|Shoes).*_(?:CLOTH|HAIR)(?:_\d+)?(?: \(Instance\))?$/:/(Tops|Bottoms).*CLOTH$/).test(mats[g.materialIndex]?.name))continue
-   for(let k=g.start;k<g.start+g.count;k++)verts.add(index?index.getX(k):k)
+   const strand=hair&&/hair/i.test(mats[g.materialIndex]?.name)
+   for(let k=g.start;k<g.start+g.count;k++){
+    const i=index?index.getX(k):k
+    verts.add(i)
+    if(strand)hair[i]=1
+   }
   }
-  if(!verts.size)return
-  if(seen.has(position)){for(const j of verts)seen.get(position).add(j);return}
-  seen.set(position,verts)
-  meshes.push({n,verts,position,skinWeight,skinIndex,matrix:n.skeleton.bones.map(()=>new T.Matrix4())})
+  if(!verts.size||known)return
+  seen.set(position,{verts,hair})
+  meshes.push({n,verts,hair,position,skinWeight,skinIndex,matrix:n.skeleton.bones.map(()=>new T.Matrix4())})
  })
  return floor=>{
   for(const [pos,i,x,y,z]of edits)pos.setXYZ(i,x,y,z)
   if(edits.length)for(const {position} of meshes)position.needsUpdate=true
   edits.length=0
   if(floor===undefined)return
-  for(const {n,verts,position,skinWeight,skinIndex,matrix} of meshes){
+  for(const {n,verts,hair,position,skinWeight,skinIndex,matrix} of meshes){
    pre.multiplyMatrices(n.matrixWorld,n.bindMatrixInverse)
    for(const [k,b] of n.skeleton.bones.entries())matrix[k].multiplyMatrices(pre,b.matrixWorld).multiply(n.skeleton.boneInverses[k]).multiply(n.bindMatrix)
    const m=mat.elements
@@ -723,15 +741,21 @@ function seatCloth(a,bed=false){
     v.fromBufferAttribute(position,i)
       const y=m[1]*v.x+m[5]*v.y+m[9]*v.z+m[13]
     let h=bed?0:y-floor,dy,dx=0
-    if(pool){
+    if(tea){
+     const x=m[0]*v.x+m[4]*v.y+m[8]*v.z+m[12],z=m[2]*v.x+m[6]*v.y+m[10]*v.z+m[14]
+     if(!floor(x,y,z,delta))continue
+    }else if(pool){
      if(y>.889)continue
      const x=m[0]*v.x+m[4]*v.y+m[8]*v.z+m[12],z=m[2]*v.x+m[6]*v.y+m[10]*v.z+m[14]
      if(!spaContact(floor,x,y,z,delta))continue
      dx=delta.x;dy=delta.y
     }else if(bed){
      const X=m[0]*v.x+m[4]*v.y+m[8]*v.z+m[12],Z=m[2]*v.x+m[6]*v.y+m[10]*v.z+m[14]
-     const bottom=floor.floor(X,Z),top=Math.max(bottom+.014,floor.ceiling(X,Z,y))
+     const bottom=floor.floor(X,Z)
      h=y-bottom
+     // 頭髮只貼合枕面和床墊。坐起時瀏海會越過被緣，不能把它往下壓到被內。
+     if(hair[i]&&h>.023)continue
+     const top=Math.max(bottom+.014,floor.ceiling(X,Z,y))
      if(h>.023&&y<top-.014)continue
      const neck=Z>2.14&&Z<2.335&&Math.abs(X-floor.x)<.104
      if(neck&&h>.009)continue
@@ -741,12 +765,13 @@ function seatCloth(a,bed=false){
      dy=.004+.01*Math.exp((h-.014)*100)-h
     }
     inv.setFromMatrix4(mat).invert()
-    delta.set(dx,dy,0).applyMatrix3(inv)
+    if(!tea)delta.set(dx,dy,0)
+    delta.applyMatrix3(inv)
     if(delta.lengthSq()>(pool?1:.16))continue
     edits.push([position,i,v.x,v.y,v.z])
     v.add(delta);position.setXYZ(i,v.x,v.y,v.z)
    }
-   position.needsUpdate=true
+   if(!tea||edits.length)position.needsUpdate=true
   }
  }
 }
@@ -1119,7 +1144,11 @@ function pose(r,k){
  if(k.feed){fishHand(r,l,k.feed);continue}
  if(k.cards){picnicHand(r,l,k.cards);continue}
  if(snack){melonGrip(r,l,snack);continue}
- if(k.service){if(service&&l.pref===(k.pourer?"right":"left"))serveGrip(r,l,service);else clothReach(r,0,l,wp(l.UpperArm),r.f,Y,0,r.side.clone().multiplyScalar(l.side).addScaledVector(r.f,-.38).addScaledVector(Y,-.3));continue}
+ if(service){
+  if(l.pref==='right')serveGrip(r,l,service)
+  else clothReach(r,0,l,wp(l.UpperArm),r.f,Y,0,r.side.clone().multiplyScalar(l.side).addScaledVector(r.f,-.38).addScaledVector(Y,-.3))
+  continue
+ }
  if(k.controller){holdGamepad(r,l,k.controller);continue}
  const sign=l.side,arm=wp(l.UpperArm),rest=arm.clone().addScaledVector(side,.087*sign).addScaledVector(f,.079-.104*gait*sign)
  rest.y-=.46
@@ -1149,6 +1178,10 @@ function pose(r,k){
  if(k.stone)stoneFit(r,k.stone)
  if(k.spa){r.adjustSpa??=seatCloth(r,"spring");r.adjustSpa(k.spa)}
  if(k.deck){r.adjustCloth??=seatCloth(r);r.adjustCloth(y)}
+ if(infuse?.i===0){
+  r.adjustTea??=seatCloth(r,'tea')
+  r.adjustTea(teaContact(infuse.pt))
+ }
  r.rig.show($('bones'+r.i).checked)
 }
 
@@ -1160,7 +1193,7 @@ const shows=[
 ['bench','在長凳並排坐下','一樓・湯前廊道',9,[4.56,1.31,2.98,2.55,1.37,2.49],['1f_buffer_bench'],'兩個獨立座位，錯開坐下、轉頭與起身。'],
 ['bath','洗澡・取巾、搬桶、坐洗與沖水','一樓・更衣區與沖洗間',41.2,[2.63,1.423,1.575,-1.6,1.84,-3.29],['1f_towel_rack','1f_towel_rack_towel_1','1f_towel_rack_towel_2','1f_bath_slide_door','1f_stool_1','1f_stool_2','1f_bucket_1','1f_bucket_2','1f_faucet_l','1f_faucet_r'],'各取一巾，搭在桶沿後搬到木凳前的托架。坐穩再擦洗，毛巾放在膝上，雙手舉桶沖水。放下空桶後擦乾，回更衣區掛回原位。'],
 ['spring','雙人泡腳與入池','露天溫泉',12,[2.09,.726,10.08,.86,2.12,4.05],['1f_onsen_pool','1f_floating_tray'],'坐在原有池石上泡腳，雙手撐住池邊直接滑入水中。屈膝坐穩後，再撐回池邊。'],
-['sake','捧杯與斟酒','露天溫泉',16,[2.49,.758,9.305,2.07,1.073,.724],['1f_floating_tray','1f_floating_tray_inner_tray','1f_floating_tray_sake_flask','1f_floating_tray_cup_1','1f_floating_tray_cup_2'],'右手持壺往胸前內轉，先斟藍杯，再斟紅杯。酒壺放回後，兩人各自拿起酒杯、小口啜飲再放下。可交換斟酒角色。'],
+['sake','捧杯與斟酒','露天溫泉',16,[2.49,.758,9.305,2.07,1.073,.724],['1f_floating_tray','1f_floating_tray_inner_tray','1f_floating_tray_sake_flask','1f_floating_tray_cup_1','1f_floating_tray_cup_2'],'右手持壺往胸前內轉，先斟藍杯，再斟紅杯。酒壺放回後，兩人都用右手拿起自己的酒杯、小口啜飲再放回原位。可交換斟酒角色。'],
 ['path','走過玄關踏步石','玄關參道',9,[15.7,1.1,7.81,2.5,2.51,5.32],['1f_path_stones',...[2,3,4,5,6].map(i=>'1f_path_stones_'+i)],'兩人錯開起步，沿石面可踩穩的位置走近路。箭頭顯示身體朝向，可用「俯看動線」核對前進方向。'],
 ['fish','過拱橋、看錦鯉與餵魚','枯山水前庭',9.65,[12.33,1.08,8.61,1.62,2.48,6.41],['1f_bridge','1f_fish_deck','1f_koi_pond','1f_koi_1','1f_koi_3'],'兩人站穩後按「餵魚」。主操作角色分兩次撒料，錦鯉會靠近覓食再游開。按「交換」可換另一人餵。'],
 ['parasol','取傘、安裝與收回','側庭竹林區',27,[18.77,1.92,8.74,-4.85,2.13,5.10],['1f_side_deck','1f_side_parasol','1f_side_parasol_holder','1f_side_parasol_base'],'雙手提傘離筒，原地轉身，面向木台走近後先抬腳再上台。轉向黃銅座插傘，收傘後轉身走回。分段顯示去程與回程。'],
@@ -1170,7 +1203,7 @@ const shows=[
 ['serve','上菜分菜與吃飯','一樓・開放式廚房',26,[12.05,1.53,2.84,2.36,2.02,-2.44],['1f_kitchen_counter_stove','1f_kitchen_pot','1f_kitchen_pot_lid','1f_island','1f_bar_stool_1','1f_bar_stool_2','1f_bar_stool_3','1f_kitchen_pot_chikuzenni','1f_kitchen_counter_sink','1f_kitchen_counter_faucet'],'勾選用餐座位，第一個勾選席位留給分菜者。先為同桌舀菜，最後盛自己的一碗，繞到高腳凳坐好再一起吃。'],
 ['cleanup','收拾清洗','一樓・開放式廚房',37,[11.83,1.36,1.93,3.39,2.66,1.69],['1f_kitchen_counter_stove','1f_kitchen_pot','1f_kitchen_pot_lid','1f_island','1f_bar_stool_1','1f_bar_stool_2','1f_bar_stool_3','1f_kitchen_pot_chikuzenni','1f_kitchen_counter_sink','1f_kitchen_counter_faucet'],'用餐結束，先刷洗空鍋並沖淨。依本餐選位逐一收回餐碗，刷洗、沖水後放到瀝水區。'],
 ['mikan','暖桌剝橘子','一樓・榻榻米茶室',11.65,[7.37,1.122,3.225,.1,1.47,4.87],['1f_kotatsu','1f_kotatsu_mandarin_1','1f_kotatsu_mandarin_2','1f_kotatsu_fruit_bowl','1f_zabuton_l','1f_zabuton_r'],'從手中已有一顆橘子開始。左手在胸前托住，右手剝皮，分兩次將單瓣送到嘴邊。可各自切換坐姿。'],
-['tea','暖桌倒茶與喝茶','一樓・榻榻米茶室',15.8,[7.375,1.11,3.225,.73,2.12,4.64],['1f_kotatsu','1f_kotatsu_tray','1f_kotatsu_teapot','1f_kotatsu_cup_1','1f_kotatsu_cup_2','1f_zabuton_l','1f_zabuton_r'],'可從四邊任一席主泡。自斟只取自己的杯子，替大家倒時會依序斟滿，放壺、推盤後一起取杯。加座沿用兩名角色及茶具副本。'],
+['tea','暖桌倒茶與喝茶','一樓・榻榻米茶室',20.95,[7.375,1.11,3.225,.73,2.12,4.64],['1f_kotatsu','1f_kotatsu_tray','1f_kotatsu_teapot','1f_kotatsu_cup_1','1f_kotatsu_cup_2','1f_zabuton_l','1f_zabuton_r'],'四邊皆可主泡。右手握朱泥急須的橫柄，拇指按蓋，左手持茶濾。多人換杯先放茶濾再轉盤，斟完放回茶具，一起取杯。'],
 ['melon','拿起與吃西瓜','一樓・木製緣側',9,[9.50,1.04,5.9,1.10,1.1,3.5],['1f_watermelon','1f_watermelon_slice_1','1f_watermelon_slice_2','1f_engawa'],'雙手捧瓜，咬第一口後調整握姿，第二口吃完將瓜皮放回。'],
 ['study','掀蓋、打字與看螢幕','二樓・圓窗書房',16,[11.10,4.26,2.037,-1.855,1.178,-1.24],['2f_laptop','2f_laptop_lid','2f_laptop_display','2f_low_desk','2f_study_pad'],'使用調整後的 16 吋筆電，左座開機輸入、右座一起看。'],
 ['sleep','三床・躺下、蓋被與起身','二樓・星飾臥室',12,[15.05,4.04,3.04,.97,3.93,2.37],['2f_futon_1','2f_futon_2','2f_futon_3','2f_futon_1_quilt','2f_futon_2_quilt','2f_futon_3_quilt','2f_futon_1_pillow','2f_futon_2_pillow','2f_futon_3_pillow'],'黃、藍、綠三床可同時使用。每床各自壓枕、蓋被與起身，空床恢復平整。選單可換床或留空，點床面可單獨操作。']
@@ -1196,7 +1229,7 @@ function previewFocus(id,x){
   meal:[18.4,.98,8.57,-.55,1.1,2.76],
   mikan:[...point('蜜柑外皮-0'),.34,.17,.435],
   melon:x<6?[...point('1f_watermelon_slice_1'),.354,.18,.504]:[9.5,.636,5.9,.13,.52,.42],
-  tea:[$('teaOrigin').value==='0'?6.75:7.409,1.34,3.22,.51,.32,.58],
+  tea:id==='tea'?teaCamera():null,
   sake:[2.534,.698,9.456,.808,.855,.119],
   cook:[12.272,1.674,.857,-1.16,.93,.42],
   serve:id!=='serve'?null:x>10?[12.04,1.762,3.12,1.12,1.47,-2.67]:[kitchenKit.group.userData.focusX,1.737,2.68,-1.42,1.12,-.18],
@@ -1237,7 +1270,7 @@ function featureList(){
    btn.type='button';btn.textContent=name;btn.dataset.visit=id;btn.dataset.at=time
    btn.onclick=()=>{
     if(dialog.open)dialog.close();planView=false;$('search').value=''
-    if(id==='tea'){$('teaMode').value='group';$('teaLens').value='tray';$('teaOrigin').value='0';if($('teaCount').value==='1')$('teaCount').value='2'}
+    if(id==='tea'){$('teaMode').value='group';$('teaLens').value='grip';$('teaOrigin').value='0';if($('teaCount').value==='1')$('teaCount').value='2'}
     if(id==='melon')$('melonLens').value='both'
     const v=id==='drink'&&now?.id==='drink'?$('variant').selectedIndex:0
     select(shows.find(d=>d.id===id),false)
@@ -1453,10 +1486,10 @@ function serveSake(duo){
   const gaze=.186+.15*(i?raised:reach)-.19*pour-.243*sip-.066*tilt
   const view=yaw-side*P/2
   const sitY=a.longSleeves?.36:.388
-  act(a,{...pair(at.x,at.z,view,sitY,.263),low:1,lean,pourer:!i,nod:gaze,turn:(i?.107:-.075)*(1-sip),
+  act(a,{...pair(at.x,at.z,view,sitY,.263),low:1,lean,nod:gaze,turn:(i?.107:-.075)*(1-sip),
    service:r=>{
-    const out=local(-side,0,0),h=local(0,0,1)
-    const b=wp(r.chest).addScaledVector(out,.238).addScaledVector(h,.071)
+    // 兩席相向，舉杯時朝各自右肩收回，最後再將杯沿對準嘴唇。
+    const out=r.f, b=wp(r.chest).addScaledVector(out,.238).addScaledVector(r.side,-.071)
     b.y=r.headPos.y-.158+.016*s(t*2.74+i)
     const cup=cups[j].clone().lerp(b,up)
     cup.y+=.062*s(P*up)
@@ -2268,9 +2301,10 @@ function teaPlan(){
  const n=hostOnly?1:number,yaw=(1-seat)*P/2,dist=seat%2?.620:.730
  const F=dir(yaw),S=dir(yaw+P/2)
  const start=teaTable.clone().addScaledVector(F,.292-dist)
- const step=2.47+(n===2?.79:0),last=2.38+step*(n-1),down=last+2.45,pick=down+(n>1?3.36:1.72),len=pick+6.56
+ // 換杯前留時間放下茶濾，左手轉盤後才取回。
+ const extra=2.94,step=2.47+(n===2?.79:0)+extra,last=2.38+step*(n-1),down=last+2.45,pick=down+(n>1?3.36:1.72),len=pick+6.56
  const tilt=j=>pulse(2.38+j*step,2.95+j*step,3.74+j*step,4.24+j*step)
- let angle=0,turn=0,tiltPot=0,flow=0,rolling=0,easePot=0
+ let angle=0,turn=0,tiltPot=0,flow=0,rolling=0,easePot=0,park=0,free=0
  const fills=[]
  for(let j=0;j<n;j++){
   const x=2.38+j*step,u=t-x
@@ -2278,9 +2312,12 @@ function teaPlan(){
   tiltPot+=tilt(j);flow+=pulse(x+.425,x+.57,x+1.295,x+1.45)
   if(j===n-1)continue
   const beats=n===2?2:1
-  easePot+=ramp(1.48,1.87,u)-ramp(1.78+beats*.81,2.08+beats*.81,u)
+  const end=3.22+beats*.81
+  easePot+=ramp(1.48,1.87,u)-ramp(end+.82,end+1.34,u)
+  park+=ramp(1.50,2.42,u)-ramp(end+.47,end+1.32,u)
+  free+=ramp(2.42,3.17,u)-ramp(end,end+.47,u)
   for(let l=0;l<beats;l++){
-   const v=u-1.75-l*.81,k=ramp(.09,.645,v)
+   const v=u-1.75-extra/2-l*.81,k=ramp(.09,.645,v)
    angle+=(k-1)*P/2
    rolling+=ramp(-.04,.095,v)-ramp(.645,.81,v)
    turn+=(-.785+k*1.57)*(ramp(-.04,.095,v)-ramp(.645,.81,v))
@@ -2288,7 +2325,7 @@ function teaPlan(){
  }
  const slide=n>1?ramp(down+.87,down+2.54):0
  const tray=keyV(start,teaTable,slide)
- return {seat,number,n,yaw,dist,F,S,start,last,down,pick,len,angle,rolling,turn,easePot,fills,flow,tiltPot,tray,slide}
+ return {step,park,free,seat,number,n,yaw,dist,F,S,start,last,down,pick,len,angle,rolling,turn,easePot,fills,flow,tiltPot,tray,slide}
 }
 function teaAt(i,plan){
  const off=[0,2,1,3][i],seat=(plan.seat+off)%4,yaw=(1-seat)*P/2
@@ -2303,8 +2340,6 @@ function teaAt(i,plan){
 }
 function buildTeaKit(){
  const group=new T.Group();group.name='暖桌・輪流斟茶';scene.add(group)
- const stream=new T.Mesh(new T.CylinderGeometry(.0035,.0026,1,10),new T.MeshStandardMaterial({color:0xc8d954,roughness:.18,transparent:true,opacity:.89}))
- group.add(stream);stream.name='煎茶水柱'
  const inner=new T.MeshStandardMaterial({color:0xf3e7cf,roughness:.41,side:T.DoubleSide})
  const bowl=new T.LatheGeometry([[0,.012],[.017,.012],[.028,.019],[.035,.029],[.039,.046]].map(a=>new T.Vector2(...a)),32)
  const tea=new T.MeshStandardMaterial({color:0x92a638,roughness:.16,side:T.DoubleSide})
@@ -2331,7 +2366,7 @@ function buildTeaKit(){
   extra.add(inside,water);water.frustumCulled=false;group.add(extra)
   return {glass,cloth,water,extra,name,pad}
  })
- return {group,cups,stream}
+ return {group,cups,kyusu:makeKyusu(group)}
 }
 function setTeaCup(i,pos,q,level,angle){
  const {glass,water,extra,name}=teaKit.cups[i]
@@ -2354,28 +2389,65 @@ function setTeaCup(i,pos,q,level,angle){
  }
  a.needsUpdate=true;water.geometry.computeVertexNormals()
 }
-function teapotPose(p){
+function kyusuPose(p){
  const {F,S,start,tiltPot:w,flow,down}=p
+ const k=teaKit.kyusu
+ hide(teaPot)
  const pick=pulse(.38,1.07,down+.06,down+.68),lift=pulse(1.08,1.77,down-.50,down),move=pulse(1.28,2.3,down-.71,down-.22)
- const rest=start.clone().addScaledVector(S,-.334).addScaledVector(F,-.198);rest.y+=.001
+ // 主泡右側留出壺腹及把手的寬度，與半徑 279 mm 的盤緣錯開。
+ const rest=start.clone().addScaledVector(S,-.339).addScaledVector(F,-.155)
  const dest=start.clone().addScaledVector(F,-teaRadius)
- const tilt=.77*w,q=axisQ(0,p.yaw,0).multiply(axisQ(tilt,0,0)).multiply(axisQ(0,-P/4-.77*(1-move),0))
- const spout=V(.091,.09,.091).applyQuaternion(q)
- const goal=dest.clone().addScaledVector(F,-.128*c(tilt)-.09*s(tilt))
- const pos=keyV(rest,goal,move).addScaledVector(S,-.148*p.easePot)
- pos.y=rest.y+.172*lift-.034*w
- const lip=spout.add(pos),shaft=V(-.098,.08,.098).applyQuaternion(q).add(pos)
- put(teaPot,pos,q)
- const {stream}=teaKit
- stream.visible=flow>.005
- if(stream.visible){
-  const level=p.fills[Math.max(0,p.fills.findLastIndex(x=>x>0))]||0
-  const hit=dest.clone().addScaledVector(Y,.034+.032*level)
-  const d=lip.clone().sub(hit)
-  stream.position.copy(lip).lerp(hit,.5);stream.scale.set(flow,d.length(),flow)
-  stream.quaternion.setFromUnitVectors(Y,d.normalize())
+ const tilt=1.06*w,q=axisQ(tilt,p.yaw-.38+.71*move,0)
+ const spout=k.lip.clone().applyQuaternion(q)
+ const goal=dest.clone().sub(spout)
+ // 換杯時把壺移向主泡右前方，留出胸前與另一手轉盤的空間。
+ const pos=keyV(rest,goal,move).addScaledVector(S,-.139*p.easePot).addScaledVector(F,.116*p.easePot)
+ pos.y=rest.y+.169*lift+.045*w
+ const lip=spout.add(pos),shaft=k.shaft.clone().applyQuaternion(q).add(pos)
+ k.pot.position.copy(pos);k.pot.quaternion.copy(q)
+ // 網底比濾圈低 29 mm。先垂直離開托碟口，再橫移，歸位時反向播放同一條路徑。
+ const raised=lift*(1-p.park)
+ const fm=move*(1-p.park)*ramp(.20,.52,raised)
+ const q2=axisQ(0,p.yaw+mix(1.23,-.09,fm),0)
+ // 左側托碟和斜向握柄都須在桌面內，先提離再向杯口移動。
+ const plate=start.clone().addScaledVector(S,.320).addScaledVector(F,-.119)
+ k.holder.position.copy(plate)
+ const filter=keyV(plate,dest,fm)
+ filter.y=plate.y+.033+.084*raised+.049*s(P*fm)+.012*s(P*raised)
+ k.sieve.position.copy(filter);k.sieve.quaternion.copy(q2)
+ const stick=filter.clone().add(V(.111,.008,0).applyQuaternion(q2))
+ const level=p.fills[Math.max(0,p.fills.findLastIndex(x=>x>0))]||0
+ const hit=dest.clone().addScaledVector(Y,.034+.032*level)
+ const flowPts=[[lip,filter.clone().addScaledVector(Y,-.025)],[filter.clone().addScaledVector(Y,-.029),hit]]
+ for(const [j,a] of k.stream.entries()){
+  a.visible=flow>.005
+  if(!a.visible)continue
+  const [high,low]=flowPts[j],delta=high.clone().sub(low)
+  a.position.copy(high).lerp(low,.5);a.scale.set(flow,delta.length(),flow);a.quaternion.setFromUnitVectors(Y,delta.normalize())
  }
- return {pos,q,lip,shaft,pick,lift,move}
+ return {pos,q,lip,shaft,pick,lift,move,filter,stick,q2,dest,plate}
+}
+function teaGrip(a,l,pt,free){
+ const right=l.pref==='right',q=right?pt.q:pt.q2,anchor=right?pt.shaft:pt.stick
+ const v=(x,y,z)=>V(right?x:-x,y,z).applyQuaternion(q)
+ const goal=anchor.clone().add(v(.001,right?.022:.016,.009))
+ const forward=v(.07,-.2,1).normalize(),up=v(1,0,0)
+ const fingers=()=>{
+  const aim=(id,next,where)=>{
+   const b=a.bone(l.pref+id),n=a.bone(l.pref+next)
+   if(!b||!n)return
+   const prev=b.quaternion.clone();point(b,n,where);b.quaternion.copy(prev.slerp(b.quaternion,pt.pick*(right?1:1-free)))
+  }
+  for(const [j,name] of ['Index','Middle','Ring','Little'].entries()){
+   const rel=anchor.clone().add(v((1-j)*.014,0,0))
+   aim(name+'Proximal',name+'Intermediate',rel.clone().add(v(0,.003,right?.023:.016)))
+   aim(name+'Intermediate',name+'Distal',rel.clone().add(v(0,right?-.021:-.014,.009)))
+  }
+  const thumb=right?pt.pos.clone().add(v(-.042,.081,-.009)):anchor.clone().add(v(.023,.009,-.007))
+  aim('ThumbMetacarpal','ThumbProximal',thumb)
+  aim('ThumbProximal','ThumbDistal',thumb)
+ }
+ return {goal,forward,up,fingers}
 }
 
 function teaPosture(a,i,p,seat){
@@ -2393,10 +2465,11 @@ function teaPosture(a,i,p,seat){
  const extend=cl(slide+late)
  const load=cl(stretch+pot+tray)
  const armScale=1-T.MathUtils.clamp((a.headY-1.256)*8,0,1)
- const lean=.065+.101*pot+.128*grip+.055*(tray+stretch)+extend*(dist>.7?.391+.077*armScale:.209+.083*armScale)-.032*sip
+ const armHelp=serve?Math.max(grip,p.park*.88):0
+ const lean=.065+.060*armHelp+.101*pot+.128*grip+.055*(tray+stretch)+extend*(dist>.7?.391+.077*armScale:.209+.083*armScale)-.032*sip
  const leg=a.limbs[0],h=wp(leg.UpperLeg).distanceTo(wp(leg.LowerLeg)),dy=a.teaHipDelta
- const advance=mix(-.864*h,-.041,load)+.102*grip+.057*tray+.055*stretch+extend*(dist>.7?.181:.12)
- const shift=-.101*grip
+ const advance=mix(-.864*h,-.041,load)+.102*grip+.036*armHelp+.071*(serve?p.park:0)+.057*tray+.055*stretch+extend*(dist>.7?.181:.12)
+ const shift=-.017*grip
  const y=.749
  const height=.016+dy+Math.sqrt(Math.max(.002,h*h-advance*advance-shift*shift))
  const hip=edge.clone().addScaledVector(f,advance-.265).addScaledVector(side,shift)
@@ -2425,17 +2498,18 @@ function teaHands(a,l,o){
   if(weight<=0)return
   goal.lerp(g,weight);dirHand.lerp(d,weight);curl=mix(curl,close,weight)
  }
- if(i===0&&sg<0){
-  const g=pt.shaft.clone().addScaledVector(Y,.019).addScaledVector(S,-.014)
-  const d=F.clone().multiplyScalar(.65).addScaledVector(S,.57-.8*(1-pt.move)).addScaledVector(Y,-.49).normalize()
-  reach(pt.pick,g,d,.99)
- }else if(i===0&&sg>0){
-  const hold=pt.pick*pt.move
-  const q=.59-p.turn
-  const hand=p.start.clone().addScaledVector(F,-.262*c(q)).addScaledVector(S,.262*s(q));hand.y+=.06
-  const cap=pt.pos.clone().add(V(0,.132,0).applyQuaternion(pt.q)).addScaledVector(S,.043).addScaledVector(Y,.026)
-  const rr=p.rolling
-  reach(hold,keyV(cap,hand,rr),F.clone().multiplyScalar(.49).addScaledVector(S,-.65*(1-rr)).addScaledVector(Y,-.32).normalize(),.42)
+ const grip=i===0&&pt.pick>0?teaGrip(a,l,pt,p.free):null
+ if(grip){
+  reach(pt.pick,grip.goal,grip.forward,.75)
+  top.lerp(grip.up,pt.pick)
+  if(sg>0&&p.free>0){
+   const u=.12-p.turn
+   const dest=p.start.clone().addScaledVector(F,-.261*c(u)).addScaledVector(S,.261*s(u))
+   dest.y+=.047
+   reach(p.free,dest,F.clone().addScaledVector(S,-.28).addScaledVector(Y,-.47).normalize(),.43)
+   goal.y+=.045*s(P*p.free)
+   top.lerp(Y,p.free)
+  }
  }
  const pass=ctrl.tray*(i?ramp(p.down+1.52,p.down+2.33):1)
  if(pass>0){
@@ -2449,25 +2523,12 @@ function teaHands(a,l,o){
  }
  const reachDepth=goal.clone().sub(seat.edge).dot(F)
  const air=s(P*ctrl.take)
- goal.y+=.063*air
+ // 鬆手時先抬指越過壺肩，再伸向茶盤。
+ goal.y+=.063*air+(grip ? .062*s(P*pt.pick) : 0)
  if(reachDepth>-.125)goal.y=Math.max(goal.y,1.077+.159*ramp(-.125,-.012,reachDepth))
  const elbow=out.clone().multiplyScalar(.59+.24*ctrl.load).addScaledVector(F,-.39).addScaledVector(Y,-1.12+.95*cl(ctrl.extend+.36*ctrl.stretch))
  clothReach(a,1,l,goal,dirHand.normalize(),top,curl,elbow)
- if(i===0&&sg<0&&pt.pick>.01){
-  const handleDir=V(-1,0,1).normalize().applyQuaternion(pt.q)
-  const toward=V(1,0,1).normalize().applyQuaternion(pt.q)
-  const aim=(b,next,pt2)=>{
-   if(!b||!next)return
-   const before=b.quaternion.clone();point(b,next,pt2);b.quaternion.copy(before.slerp(b.quaternion,pt.pick))
-  }
-  for(const [j,name] of ['Index','Middle','Ring','Little'].entries()){
-   const rel=pt.shaft.clone().addScaledVector(handleDir,(j-1.5)*.014)
-   const bone=n=>a.bone('right'+name+n)
-   aim(bone('Proximal'),bone('Intermediate'),rel.clone().addScaledVector(toward,.024).addScaledVector(Y,.009))
-   aim(bone('Intermediate'),bone('Distal'),rel.clone().addScaledVector(toward,.012).addScaledVector(Y,-.021))
-  }
-  aim(a.bone('rightThumbProximal'),a.bone('rightThumbDistal'),pt.shaft.clone().addScaledVector(toward,-.021))
- }
+ if(grip)grip.fingers()
  if(ctrl.take>.15){
   const bone=n=>a.bone(l.pref+n)
   const aim=(b,next,xyz)=>{
@@ -2510,7 +2571,7 @@ function pourTea(duo){
    if(it.glass.parent===teaKit.group)it.glass.visible=it.cloth.visible=false
   }
   put(teaTray,p.tray,axisQ(0,p.angle,0))
-  pt=teapotPose(p)
+  pt=kyusuPose(p)
   const bowl=origin('1f_kotatsu_fruit_bowl')
   const corner=teaTable.clone().addScaledVector(p.F,.382).addScaledVector(p.S,.375)
   for(const tag of ['1f_kotatsu_fruit_bowl',...Array.from({length:6},(_,j)=>'1f_kotatsu_mandarin_'+(j+1))]){
@@ -2537,7 +2598,7 @@ function pourTea(duo){
  }
  if(!capturing){
   const n=p.fills.findIndex(x=>x<1)
-  $('teaPhase').textContent=t<1.11?'準備提壺':t<2.38?'壺嘴對杯':n>=0?'斟茶　'+(n+1)+' / '+p.n:t<p.down+.35?'放回茶壺':t<p.pick-.66?(p.n>1?'把茶盤推向桌心':'準備取杯'):t<p.pick+1.31?'取杯':t<p.pick+3.6?'喝茶':t<p.pick+5.33?'放回茶杯':'茶敘'
+  $('teaPhase').textContent=t<1.11?'準備提壺':t<2.38?'壺嘴對杯':p.rolling>.1?'轉盤換杯':p.park>.01?'安放茶濾':n>=0?'斟茶　'+(n+1)+' / '+p.n:t<p.down+.35?'放回茶壺':t<p.pick-.66?(p.n>1?'把茶盤推向桌心':'準備取杯'):t<p.pick+1.31?'取杯':t<p.pick+3.6?'喝茶':t<p.pick+5.33?'放回茶杯':'茶敘'
  }
 }
 
@@ -2547,6 +2608,11 @@ function teaCamera(){
  const focus=p.start.clone().addScaledVector(p.F,-.364).addScaledVector(p.S,-.09)
  focus.y=1.387
  const ray=p.F.clone().multiplyScalar(.604).addScaledVector(p.S,-1.679);ray.y=.541
+ if(s==='clay'){
+  focus.copy(p.start).addScaledVector(p.S,-.375).addScaledVector(p.F,-.138)
+  focus.y=1.247;ray.copy(p.F).multiplyScalar(.29).addScaledVector(p.S,-.13);ray.y=.246
+ }
+ if(s==='grip'){focus.copy(p.start).addScaledVector(p.F,-.263);focus.y=1.356;ray.copy(p.F).multiplyScalar(.47).addScaledVector(p.S,-.32);ray.y=.24}
  if(s==='tray'){focus.copy(p.start).addScaledVector(p.F,-.142);focus.y=1.287;ray.copy(p.F).multiplyScalar(.58).addScaledVector(p.S,-.75);ray.y=.96}
  return [...focus.toArray(),...ray.toArray()]
 }
@@ -2554,8 +2620,14 @@ function teaButtons(){
  const p=teaPlan()
  now.len=p.len;$('slider').max=now.len
  $('teaMove').innerHTML=''
- for(const [tag,u] of [['提壺',.45],...p.fills.map((v,j)=>['斟第'+(j+1)+'杯',2.4+j*(p.n===2?3.26:2.47)]),['放壺',p.down-.65],['取杯',p.pick-.7],['喝茶',p.pick+1.32],['放杯',p.pick+3.73]]){
-  const b=document.createElement('button');b.textContent=tag;b.onclick=()=>{seek(u);play(true)};$('teaMove').append(b)
+ for(const [name,time] of [['看壺',0],['握柄',1.08],['按蓋',2.32],['看茶流',3.43],['看歸位',p.pick]]){
+  const b=document.createElement('button');b.textContent=name;b.onclick=()=>{play(false);seek(time);$('teaLens').value=time<1.2?'clay':time>p.down?'tray':'grip';$('reset').click()};$('teaMove').append(b)
+ }
+ for(const [tag,u] of [['提壺',.45],...p.fills.map((v,j)=>['斟第'+(j+1)+'杯',2.4+j*p.step]),['放壺',p.down-.65],['取杯',p.pick-.7],['喝茶',p.pick+1.32],['放杯',p.pick+3.73]]){
+  const b=document.createElement('button');b.textContent=tag;b.onclick=()=>{
+   if(['clay','grip'].includes($('teaLens').value)){$('teaLens').value='host';frame()}
+   seek(u);play(true)
+  };$('teaMove').append(b)
  }
 }
 function teaGuestsReset(){
@@ -3442,7 +3514,7 @@ function render(){
  const basket=get('1f_basket_clothes')
  if(basket.material)basket.material.visible=true
  const [A,B]=swap?[people[1],people[0]]:people
- for(const a of people){a.adjustSpa?.();a.adjustBed?.();a.adjustCloth?.();if(now.id==="cleanup"||now.id==="serve"){a.sakeCuff?.(false);a.sinkCuff?.(a===A)}else{a.sinkCuff?.(false);a.sakeCuff?.(now.id==="sake"&&a===A)};a.rollUp(now.id==="parasol"||now.id==="tea"||now.id==="mikan"||isKitchen(now.id)||now.id==="sofa"||now.id==="meal"||now.id==="melon"||now.id==="cards"||now.id==="sake"||now.id==="spring"||now.id==="bath"||(a===A&&(now.id==="drink"||now.id==="dry")));a.root.visible=!now.raw;if(now.raw)a.rig.show(false)}
+ for(const a of people){a.adjustSpa?.();a.adjustBed?.();a.adjustCloth?.();if(now.id==="cleanup"||now.id==="serve"){a.sakeCuff?.(false);a.sinkCuff?.(a===A)}else{a.sinkCuff?.(false);a.sakeCuff?.(now.id==="sake")};a.rollUp(now.id==="parasol"||now.id==="tea"||now.id==="mikan"||isKitchen(now.id)||now.id==="sofa"||now.id==="meal"||now.id==="melon"||now.id==="cards"||now.id==="sake"||now.id==="spring"||now.id==="bath"||(a===A&&(now.id==="drink"||now.id==="dry")));a.root.visible=!now.raw;if(now.raw)a.rig.show(false)}
  for(const a of clips)if(a!==now.id&&/^(1f_(koi_\d+_(route|swim)|.*_flow))$/.test(a))anim(a,t,true)
  if(now.raw){
  anim(now.id,t/now.len)
@@ -3487,8 +3559,78 @@ function restoreReviews(){
 function syncReviews(){
  if(!$('reviewWarning').hidden)return
  restoreReviews()
+ refreshReviews()
+}
+function refreshReviews(){
  for(const box of $('items').querySelectorAll('input[data-review]'))box.checked=passed.has(box.dataset.review)
  reviewProgress()
+}
+function setReview(key,checked){
+ if(checked)passed.add(key)
+ else passed.delete(key)
+ try{
+  if(checked)localStorage.setItem(key,'1')
+  else localStorage.removeItem(key)
+ }catch{
+  $('reviewWarning').hidden=false
+ }
+}
+function reviewMessage(text,error=false){
+ $('reviewMessage').textContent=text
+ $('reviewMessage').classList.toggle('error',error)
+}
+// 備份只含兩類已勾選的動作 ID，與目前的分頁、搜尋及播放位置無關。
+const reviewFormat='3d-pet:house:motion-review'
+function exportReviews(){
+ syncReviews()
+ const ids=rows=>rows.filter(d=>passed.has(reviewKey(d))).map(d=>d.id)
+ const data={format:reviewFormat,version:1,exportedAt:new Date().toISOString(),actors:ids(shows),props:ids(clipRows)}
+ const link=document.createElement('a')
+ link.download='日式箱庭－審核進度-'+data.exportedAt.replace(/[:.]/g,'-')+'.json'
+ link.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}))
+ document.body.append(link)
+ link.click()
+ link.remove()
+ setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+ reviewMessage('匯出內容含角色互動 '+data.actors.length+' 筆、物件動作 '+data.props.length+' 筆。')
+}
+async function loadReviews(file){
+ if(!file)return
+ if(file.size>1024*1024)return reviewMessage('檔案超過 1 MB，請選擇審核進度檔。',true)
+ let data
+ try{
+  data=JSON.parse(await file.text())
+ }catch{
+  return reviewMessage('無法讀取進度檔，請重新選擇 JSON 檔。',true)
+ }
+ const valid=ids=>Array.isArray(ids)&&ids.every(id=>typeof id==='string'&&id.length>0)
+ if(data?.format!==reviewFormat||data.version!==1||!valid(data.actors)||!valid(data.props)){
+  return reviewMessage('檔案格式或版本不符，請選擇本頁匯出的進度檔。',true)
+ }
+ syncReviews()
+ // 只從本頁的動作清單建立儲存鍵，略過其他版本的 ID 和重複項目。
+ let skipped=0
+ const additions=(rows,ids)=>{
+  const remaining=new Set(ids)
+  const matches=rows.filter(d=>remaining.delete(d.id))
+  skipped+=remaining.size
+  return matches.map(reviewKey).filter(key=>!passed.has(key))
+ }
+ const actors=additions(shows,data.actors),props=additions(clipRows,data.props)
+ const keys=[...actors,...props]
+ const extra=skipped?'已略過 '+skipped+' 筆本頁沒有的動作。':''
+ if(!keys.length)return reviewMessage('沒有需要補勾的動作。'+extra)
+ const dialog=$('reviewConfirm')
+ $('reviewPreview').textContent='將補勾角色互動 '+actors.length+' 筆、物件動作 '+props.length+' 筆。現有勾選全部保留。'+extra
+ $('reviewMerge').onclick=()=>{
+  syncReviews()
+  const missing=keys.filter(key=>!passed.has(key))
+  for(const key of missing)setReview(key,true)
+  refreshReviews()
+  reviewMessage('已補勾 '+missing.length+' 筆，原有勾選已保留。'+extra)
+  dialog.close()
+ }
+ dialog.showModal()
 }
 function reviewControl(d){
  const key=reviewKey(d)
@@ -3501,14 +3643,8 @@ function reviewControl(d){
  box.setAttribute('aria-label',label.title)
  box.checked=passed.has(key)
  box.onchange=()=>{
-  if(box.checked)passed.add(key)
-  else passed.delete(key)
-  try{
-   if(box.checked)localStorage.setItem(key,'1')
-   else localStorage.removeItem(key)
-  }catch{
-   $('reviewWarning').hidden=false
-  }
+  setReview(key,box.checked)
+  reviewMessage('')
   reviewProgress()
  }
  label.append(box)
@@ -3647,6 +3783,16 @@ async function bind(){
  $('reset').onclick=()=>{planView=false;updateRouteBar();big=false;$('wide').classList.remove('on');frame();render()}
  $('sha').onchange=render;$('cut').onchange=()=>{cut=$('cut').checked;cutPlanes();render()}
  restoreReviews()
+ $('reviewExport').disabled=$('reviewImport').disabled=false
+ $('reviewExport').onclick=exportReviews
+ $('reviewImport').onclick=()=>$('reviewFile').click()
+ $('reviewCancel').onclick=()=>$('reviewConfirm').close()
+ $('reviewFile').onchange=async ev=>{
+  const file=ev.target.files[0]
+  ev.target.value=''
+  $('reviewImport').disabled=true
+  try{await loadReviews(file)}finally{$('reviewImport').disabled=false}
+ }
  window.addEventListener('storage',ev=>{if(ev.key===null||ev.key.startsWith(reviewPrefix))syncReviews()})
  window.addEventListener('pageshow',ev=>{if(ev.persisted)syncReviews()})
  $('search').oninput=list
