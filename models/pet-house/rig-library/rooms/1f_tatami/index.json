@@ -1,0 +1,14 @@
+{
+  "title": "榻榻米茶室",
+  "catalog": "../../catalog.json",
+  "files": [
+    "../../shared/basic.blend",
+    "../../shared/basic/tea.vrma",
+    "mikan.blend",
+    "mikan-A.vrma",
+    "mikan-B.vrma",
+    "tea.blend",
+    "tea-A.vrma",
+    "tea-B.vrma"
+  ]
+}

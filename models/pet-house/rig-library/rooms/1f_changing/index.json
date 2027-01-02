@@ -1,0 +1,17 @@
+{
+  "title": "更衣區",
+  "catalog": "../../catalog.json",
+  "files": [
+    "../../shared/basic.blend",
+    "../../shared/basic/stand.vrma",
+    "wash.blend",
+    "wash-A.vrma",
+    "wash-B.vrma",
+    "dry.blend",
+    "dry-A.vrma",
+    "dry-B.vrma",
+    "../1f_wash/bath.blend",
+    "../1f_wash/bath-A.vrma",
+    "../1f_wash/bath-B.vrma"
+  ]
+}

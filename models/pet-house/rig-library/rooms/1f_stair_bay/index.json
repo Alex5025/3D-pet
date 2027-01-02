@@ -1,0 +1,8 @@
+{
+  "title": "箱階段木梯",
+  "catalog": "../../catalog.json",
+  "files": [
+    "../../shared/basic.blend",
+    "../../shared/basic/stand.vrma"
+  ]
+}

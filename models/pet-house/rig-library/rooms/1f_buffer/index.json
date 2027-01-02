@@ -1,0 +1,26 @@
+{
+  "title": "湯前廊道",
+  "catalog": "../../catalog.json",
+  "files": [
+    "../../shared/basic.blend",
+    "../../shared/chairs.blend",
+    "../../shared/basic/stand.vrma",
+    "../../shared/seated/chair-01.vrma",
+    "../../shared/seated/chair-02.vrma",
+    "../../shared/seated/chair-03.vrma",
+    "../../shared/seated/chair-04.vrma",
+    "../../shared/seated/chair-05.vrma",
+    "../../shared/seated/chair-06.vrma",
+    "../../shared/seated/chair-07.vrma",
+    "../../shared/seated/chair-08.vrma",
+    "../../shared/seated/chair-09.vrma",
+    "../../shared/seated/chair-10.vrma",
+    "../../shared/seated/chair-11.vrma",
+    "drink.blend",
+    "drink-A.vrma",
+    "drink-B.vrma",
+    "bench.blend",
+    "bench-A.vrma",
+    "bench-B.vrma"
+  ]
+}

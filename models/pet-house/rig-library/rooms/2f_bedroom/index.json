@@ -1,0 +1,12 @@
+{
+  "title": "星飾臥室",
+  "catalog": "../../catalog.json",
+  "files": [
+    "../../shared/basic.blend",
+    "../../shared/basic/stand.vrma",
+    "sleep.blend",
+    "sleep-A.vrma",
+    "sleep-B.vrma",
+    "sleep-C.vrma"
+  ]
+}

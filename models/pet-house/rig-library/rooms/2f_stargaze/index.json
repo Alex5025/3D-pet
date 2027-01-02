@@ -1,0 +1,8 @@
+{
+  "title": "觀星露台",
+  "catalog": "../../catalog.json",
+  "files": [
+    "../../shared/basic.blend",
+    "../../shared/basic/stretch.vrma"
+  ]
+}

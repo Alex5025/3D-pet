@@ -1,0 +1,32 @@
+{
+  "title": "側庭竹林與木台",
+  "catalog": "../../catalog.json",
+  "files": [
+    "../../shared/basic.blend",
+    "../../shared/basic/flowers.vrma",
+    "../1f_changing/dry.blend",
+    "../1f_changing/dry-A.vrma",
+    "../1f_changing/dry-B.vrma",
+    "parasol.blend",
+    "parasol-A.vrma",
+    "parasol-B.vrma",
+    "cards.blend",
+    "cards-A.vrma",
+    "cards-B.vrma",
+    "cards-left.blend",
+    "cards-left-A.vrma",
+    "cards-left-B.vrma",
+    "cards-right.blend",
+    "cards-right-A.vrma",
+    "cards-right-B.vrma",
+    "meal.blend",
+    "meal-A.vrma",
+    "meal-B.vrma",
+    "meal-left.blend",
+    "meal-left-A.vrma",
+    "meal-left-B.vrma",
+    "meal-right.blend",
+    "meal-right-A.vrma",
+    "meal-right-B.vrma"
+  ]
+}

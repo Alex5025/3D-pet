@@ -1,0 +1,17 @@
+{
+  "title": "木製緣側",
+  "catalog": "../../catalog.json",
+  "files": [
+    "../../shared/basic.blend",
+    "../../shared/basic/stand.vrma",
+    "melon.blend",
+    "melon-A.vrma",
+    "melon-B.vrma",
+    "melon-left.blend",
+    "melon-left-A.vrma",
+    "melon-left-B.vrma",
+    "melon-right.blend",
+    "melon-right-A.vrma",
+    "melon-right-B.vrma"
+  ]
+}

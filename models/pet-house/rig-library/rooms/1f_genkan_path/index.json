@@ -1,0 +1,11 @@
+{
+  "title": "玄關參道",
+  "catalog": "../../catalog.json",
+  "files": [
+    "../../shared/basic.blend",
+    "../../shared/basic/walk.vrma",
+    "path.blend",
+    "path-A.vrma",
+    "path-B.vrma"
+  ]
+}

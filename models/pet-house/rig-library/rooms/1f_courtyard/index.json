@@ -1,0 +1,11 @@
+{
+  "title": "錦鯉池與拱橋",
+  "catalog": "../../catalog.json",
+  "files": [
+    "../../shared/basic.blend",
+    "../../shared/basic/stand.vrma",
+    "fish.blend",
+    "fish-A.vrma",
+    "fish-B.vrma"
+  ]
+}
