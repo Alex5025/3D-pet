@@ -1,6 +1,39 @@
 # 離線資產處理工具
 
-此目錄存放不參與 Electron 主程式建置與執行的離線模型／動作處理工具。所有工具腳本納入 Git 版控；產出的版權模型、動作檔與 Python 虛擬環境由 `.gitignore` 忽略。
+此目錄存放不參與 Electron 主程式建置與執行的離線模型／動作處理工具。所有工具腳本納入 Git 版控；個人匯入的模型、動作檔與 Python 虛擬環境由 `.gitignore` 忽略。
+
+## `house-interactions/` 箱庭互動試看
+
+[重建與驗證](house-interactions/README.md) · [共用互動程式](house-interactions/run.js) · [版本雜湊](house-interactions/reference.json)
+
+在重新取樣時，請先用本機 B、E 範例檔重建互動頁並完成逐位元核對。以試看說明中的 `page` 指向重建的 HTML，再依序執行下列命令。取樣資料只保留在本機。第一步會載入網頁並執行其中的程式，只使用自行重建的可信檔案。
+
+```sh
+frames=$(mktemp -d tmp/cache-for-ai/house-frames.XXXXXXXX)
+node_modules/.bin/electron --user-data-dir="$frames/data" tools/house-rigs/capture.cjs "$page" "$frames"
+node tools/house-rigs/rooms.cjs "$frames"
+node tools/house-rigs/compare.cjs "$frames"
+```
+
+完成後由下方的 `index.cjs` 開始，重建播放器、Blender 檔並驗證。若增減情境或演員，需核對清冊和檔案數，移出已退役的輸出。清冊第 2 版沿用 `pairs` 欄名，每組 `clips` 依出場順序包含一至三個角色。煮飯與清洗各一人，分菜與睡覺各三人。餵魚會等角色抵達觀魚區後再觸發。
+
+## `house-rigs/` 小屋專用骨架
+
+[離線圖鑑與使用說明](../models/pet-house/rig-library/index.html) · [共用椅坐](../models/pet-house/rig-library/shared/chairs.blend) · [房間清冊](../models/pet-house/rig-library/catalog.json)
+
+1. 小屋專用的編輯檔、VRMA、清冊和預覽位於 `models/pet-house/rig-library/`。共用姿勢只存一份，`rooms/<平面圖房間 ID>/index.json` 用相對路徑引用。三個挑空區不另建房間。資料不接入已啟用的小屋、桌寵喚醒或角色動作選單。
+2. 11 個坐姿由 `shared/seat-specs.json` 定義，左右以角色自身為準。身體、頭和腳的轉角用度數，手腕位置及腿部位移用毫米。先列左側，再列右側。骨架與動作輸出用公尺。範例座高 0.432 m，換角色或座面後需重新確認接觸。
+3. 情境動作以各房間已收錄的 VRMA 為來源，原始試作版本見清冊的 `sourceSHA256`。一般重建不需要讀取個人角色、試作網頁或暫存取樣。每次重新製作會覆寫對應的輸出檔，先保留在 Blender 中另外手調的內容。後續編修 VRMA 要同步重建骨架圖鑑和 Blender 編輯檔。
+4. 在工作樹根目錄依序執行下列命令。第一步僅在重新計算椅坐時執行，第二步會依小屋動作規格重新產生共用基礎動作與房間索引。驗證會從磁碟讀回 Blender 檔，逐一比對 VRMA 骨骼座標及朝向。最後以專案範例角色驗證載入並更新三視角預覽。
+
+```sh
+node tools/house-rigs/seated.cjs
+node tools/house-rigs/rooms.cjs
+node tools/house-rigs/index.cjs
+blender -b --factory-startup -t 6 --python-exit-code 1 -P tools/house-rigs/blender.py
+blender -b --factory-startup -t 6 --python-exit-code 1 -P tools/house-rigs/verify.py
+node tools/house-rigs/render.cjs
+```
 
 ## `pet-house/` — 日式雙層箱庭
 

@@ -7,7 +7,7 @@ config.json
 models/*
 !models/AvatarSample_A.vrm
 
-# 日式箱庭只追蹤房屋、建模來源與正式素材庫，其他本機輸出維持忽略。
+# 日式箱庭追蹤房屋、建模來源、正式素材庫與獨立骨架庫，其他本機輸出維持忽略。
 !/models/pet-house/
 /models/pet-house/*
 !/models/pet-house/pet-house.blend
@@ -17,6 +17,19 @@ models/*
 !/models/pet-house/sources/
 /models/pet-house/sources/*
 !/models/pet-house/sources/sleeping-curled-cat.glb
+# 小屋骨架庫只收離線素材，與執行期角色、桌寵動作分開。
+!/models/pet-house/rig-library/
+/models/pet-house/rig-library/**
+!/models/pet-house/rig-library/**/
+!/models/pet-house/rig-library/**/*.vrma
+!/models/pet-house/rig-library/**/*.blend
+!/models/pet-house/rig-library/**/*.json
+!/models/pet-house/rig-library/**/*.webp
+!/models/pet-house/rig-library/index.html
+!/models/pet-house/rig-library/viewer.js
+!/models/pet-house/rig-library/previews/motion.js
+!/models/pet-house/rig-library/previews/catalog.js
+!/models/pet-house/rig-library/style.css
 !/models/pet-house/asset-library/
 /models/pet-house/asset-library/**
 !/models/pet-house/asset-library/**/
