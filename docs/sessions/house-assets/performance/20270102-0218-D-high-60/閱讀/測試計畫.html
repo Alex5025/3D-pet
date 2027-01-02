@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>測試計畫｜日式箱庭 · 2027-01-02</title>
+<link rel="stylesheet" href="reader.css"></head>
+<body><main id="top">
+<nav class="top" aria-label="報告導覽"><a class="brand" href="../index.html"><svg width="32" height="27" viewBox="0 0 36 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M2 14 12 4h12l10 10zm4 0v12h24V14m-16 12v-8h8v8M1 26h34M9 10h18"/></svg>日式箱庭 · 效能紀錄</a><a href="../完整測試報告與趨勢圖.html">完整報告</a><a href="../index.html">項目與結果</a><a href="記憶體診斷.html">記憶體診斷</a></nav>
+<header><small>D 版隔離試作　／　2027-01-02　02:18:53.924 至 03:18:53.940 UTC</small><h1>測試計畫</h1><p>高畫質 D 版空屋一小時測試計畫。預熱 30 秒另計，正式量測 3,600 秒。</p></header>
+<nav class="topics" aria-label="測試紀錄"><a href="每五分鐘.html">每五分鐘</a><a href="每分鐘.html">每分鐘</a><a href="逐秒數據.html">逐秒數據</a><a href="渲染紀錄.html">渲染紀錄</a><a href="原始幀資料.html">原始幀資料</a><a href="統計摘要.html">統計摘要</a><a href="獨立驗證.html">獨立驗證</a><a href="測試計畫.html" aria-current="page">測試計畫</a><a href="封存說明.html">封存說明</a></nav>
+<div class="grid"><article><h3>1　執行環境</h3><p>隔離執行，不改正式程式、主檔、GLB、素材庫或原始封存。只跑一個測試實例。使用延伸螢幕隱藏視窗，不顯示也不取得焦點。</p></article><article><h3>2　場景與畫質</h3><p>使用已驗證 D 版 GLB、原 25 段動畫，空屋無角色，視角 -20° / 17°，1920 × 1080 螢幕上的 100% 尺寸為 1547 × 870，30 FPS、4× MSAA、2048 陰影及高畫質原貼圖。優化只釋放已上傳的解碼影像，保留壓縮來源，且固定鏡頭只重繪動態範圍。重新取樣、重建 GPU 資源或動畫離開範圍時完整重繪。</p></article><article><h3>3　預檢及計時</h3><p>獨立預檢逐幀比對先前全幅版本，檢查回復貼圖及局部重繪，確認程序與硬體圖形計數。另開乾淨程序預熱 30 秒，前兩段每段 10 秒驗證後，持續 3600 秒不中斷。不強制記憶體回收，載入、預熱及收尾不計入這一小時。無額外原版長測。</p></article><article><h3>4　取樣項目</h3><p>每秒記錄本實例所有程序的 physical footprint、常駐記憶體、累計 CPU、Metal GPU 時間、外部 GPU 時間、供電與熱狀態。每五秒附全機 GPU、壓縮及交換、記憶體壓力。每十秒保存幀間距、WebGL 每兩幀一次查詢、JS heap、幾何與貼圖計數、動畫進度、繪製次數和回退。原始採樣即時落盤，用相同封存可離線重算。</p></article><article><h3>5　判讀方式</h3><p>主要評估首尾五分鐘、末段趨勢、P10、P50、P95、峰值、程序分布與回落。分開報告單核心與全機 CPU、程序 GPU 毫秒/秒與全機 GPU、溫度狀態和幀率。缺樣和外部負載保留並註明。比對短測只作參考，不把不同場次當成同條件長測。</p></article><article><h3>6　完整性與中止條件</h3><p>逐一複核 360 段、時間、動畫、尺寸、各 PID、計數、熱事件、斷線或中斷與原始資料雜湊。若視窗跑到主螢幕、系統睡眠、GPU 上下文丟失或溫度進入危急狀態，停止並保存已收集紀錄。程序結束即解除本次防閒置休眠。</p></article></div><h2>開發注意事項</h2><p class="callout">日常調校以避免嚴重或危急熱狀態為目標，不強制列為驗收門檻。本次測試原有的危急中止條件仍保留。</p>
+
+<footer><a href="獨立驗證.html">← 獨立驗證</a><a href="#top">回到頁首 ↑</a><a href="封存說明.html">封存說明 →</a></footer>
+</main></body></html>
